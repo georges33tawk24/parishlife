@@ -868,6 +868,8 @@ export function Portal() {
     try {
       await hydrate().finally(() => setSwitching(null));
       closeOverlays();
+      // from the ParishLife administration (no parish), open the parish's own start page
+      if (!previous && ['workspace', 'insights'].includes(S.route)) location.hash = '#/dashboard';
       renderAll();
       const here = role();
       toast(

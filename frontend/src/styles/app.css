@@ -1649,3 +1649,6 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 [dir=rtl] .request-queues-fold>summary::before{transform:rotate(135deg)}
 .request-queues-fold[open]>summary::before{transform:rotate(45deg)}
 .request-queues-fold .request-queues{margin-top:8px}
+/* New sacrament request: one boxed line per person not in People */
+.srq-row{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+#srq-add-row{justify-self:start;margin-bottom:8px}
