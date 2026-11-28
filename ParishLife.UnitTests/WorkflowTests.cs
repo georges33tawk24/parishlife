@@ -46,7 +46,7 @@ public sealed class WorkflowTests
             Parishes = new(Store, Access, Actor, Platform, Store, new ChurchAdministrationAuthority(Platform, null!, new LegacyOnlyStaffAccess(), Store, Actor), Clock);
             Billing = new(Store, Store, Store, Access, Actor, Platform, Clock);
             // The authenticator check is used only by the office edit, which the integration tests cover with real accounts.
-            People = new(Store, Access, Actor, null!, Clock);
+            People = new(Store, Access, Actor, null!, Clock, null!); // records: only the erase and account-link reads use it (integration tests)
         }
 
         internal async Task<string> Parish(bool verified = true)
