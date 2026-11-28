@@ -49,7 +49,7 @@ public class LiveController(LiveHub hub, CallService calls, ICurrentActor actor)
     }
 
     [HttpGet("api/calls/settings")]
-    public ActionResult<CallSettingsDto> CallSettings() => Ok(calls.Settings());
+    public async Task<ActionResult<CallSettingsDto>> CallSettings(CancellationToken ct) => Ok(await calls.SettingsAsync(ct));
 
     [HttpPost("api/parishes/{parishId:guid}/inbox/{conversationId:guid}/calls")]
     public async Task<ActionResult<CallDto>> Place(Guid parishId, Guid conversationId, PlaceCallDto request, CancellationToken ct)

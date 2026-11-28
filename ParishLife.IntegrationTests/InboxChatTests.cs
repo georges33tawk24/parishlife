@@ -139,6 +139,12 @@ public class InboxChatTests
         var member = await LinkedMemberAsync(x);
 
         f.As(member, mfa: false);
+        // Without an Azure relay configured, the browser gets the STUN servers only (no credentials).
+        Assert.All((await x.Calls.SettingsAsync(default)).IceServers, server =>
+        {
+            Assert.All(server.Urls, url => Assert.StartsWith("stun:", url));
+            Assert.Null(server.Credential);
+        });
         var office = await x.Inbox.StartAsync(x.Parish, Start(null, "Hello office"), default);
         await Assert.ThrowsAsync<DomainException>(() => x.Calls.PlaceAsync(x.Parish, office.Id, new PlaceCallDto { Sdp = "v=0" }, default));
 

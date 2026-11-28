@@ -1,9 +1,13 @@
 // Purpose: voice and video calls between the two people of a conversation, peer to peer (WebRTC). The API only passes the offer and the
 // answer between the two portals (LiveHub) and never carries the audio or video; nothing about a call is stored except a "missed call"
 // message when a call goes unanswered.
-// Main functions: Settings (STUN/TURN servers from Calls:IceServers), PlaceAsync (rings the other person's open portal), AnswerAsync, EndAsync.
+// Main functions: SettingsAsync (STUN servers from Calls:IceServers; with Calls:RelayEndpoint, the Azure Communication Services TURN relay
+// with credentials issued to the API's own Azure identity, cached until shortly before they expire, so two strict networks still connect
+// through Azure), PlaceAsync (rings the other person's open portal), AnswerAsync, EndAsync.
 // A call is with one person: a direct chat, or staff calling the member of an office conversation; a member cannot ring "the parish office".
 
+using Azure.Communication.NetworkTraversal;
+using Azure.Core;
 using ParishLife.Api.DTOs.Communications;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Models;
@@ -11,17 +15,47 @@ using ParishLife.Api.Models.Enums;
 
 namespace ParishLife.Api.Services.Communications;
 
-public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, TimeProvider clock, IConfiguration configuration)
+public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, TimeProvider clock, IConfiguration configuration, TokenCredential credential,
+    ILogger<CallService> log)
 {
     private static readonly TimeSpan RingFor = TimeSpan.FromSeconds(60), LastsAtMost = TimeSpan.FromHours(4);
     private static DomainException Missing() => new("resource_not_found", "The requested call is unavailable.", FailureKind.NotFound);
 
-    public CallSettingsDto Settings() => new()
+    // The relay credentials last 48 hours; they are asked for again a day before they end. ponytail: one cache per API instance.
+    private static (DateTimeOffset Until, CallIceServerDto[] Servers) relay;
+
+    public async Task<CallSettingsDto> SettingsAsync(CancellationToken ct)
     {
-        IceServers = (configuration.GetSection("Calls:IceServers").Get<string[]>() ?? [])
-            .Where(url => url.StartsWith("stun:", StringComparison.Ordinal) || url.StartsWith("turn:", StringComparison.Ordinal) || url.StartsWith("turns:", StringComparison.Ordinal))
-            .ToArray()
-    };
+        var stun = (configuration.GetSection("Calls:IceServers").Get<string[]>() ?? [])
+            .Where(url => url.StartsWith("stun:", StringComparison.Ordinal))
+            .Select(url => new CallIceServerDto { Urls = [url] });
+        return new CallSettingsDto { IceServers = [.. stun, .. await RelayAsync(ct)] };
+    }
+
+    private async Task<CallIceServerDto[]> RelayAsync(CancellationToken ct)
+    {
+        var endpoint = configuration["Calls:RelayEndpoint"];
+        if (string.IsNullOrWhiteSpace(endpoint))
+            return [];
+        var now = clock.GetUtcNow();
+        if (relay.Until > now)
+            return relay.Servers;
+        try
+        {
+            var issued = (await new CommunicationRelayClient(new Uri(endpoint), credential).GetRelayConfigurationAsync(cancellationToken: ct)).Value;
+            var servers = issued.IceServers
+                .Select(server => new CallIceServerDto { Urls = [.. server.Urls], Username = server.Username, Credential = server.Credential })
+                .ToArray();
+            relay = (issued.ExpiresOn.AddDays(-1) > now ? issued.ExpiresOn.AddDays(-1) : now.AddMinutes(30), servers);
+            return servers;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // Calls still try direct and STUN connections; the relay is asked for again on the next call.
+            log.LogWarning(error, "The Azure Communication Services relay configuration could not be issued.");
+            return [];
+        }
+    }
 
     public async Task<CallDto> PlaceAsync(string parish, string conversation, PlaceCallDto request, CancellationToken ct)
     {

@@ -1,8 +1,8 @@
 /* Purpose: voice and video calls between the two people of a chat (owner, 28 November 2026), peer to peer over WebRTC.
    The API only passes the offer and the answer between the two portals over the live channel (model/live.js); the
    sound and picture go straight between the two browsers, found through the STUN servers the API names
-   (Calls:IceServers). There is no TURN relay yet, so a call between two very restrictive networks may not connect;
-   the screen then says so. A call rings only where the other person has ParishLife open; otherwise, or when nobody
+   (Calls:IceServers); when the Azure relay is set up (Calls:RelayEndpoint), a call between two very restrictive
+   networks goes through Azure's TURN relay instead of failing. A call rings only where the other person has ParishLife open; otherwise, or when nobody
    answers, the API leaves a "missed call" message in the chat.
    Main members: startCall (a chat's call buttons), hangUp, CallLayer (mounted once by the shell: the incoming ring
    and the call screen). Network candidates are gathered before the offer or answer is sent (no trickle), so the API
@@ -32,10 +32,19 @@ const subscribe = fn => {
 };
 const snapshot = () => call;
 
-let servers = null;
+/* The STUN servers and, when the parish's Azure relay is set up, its TURN servers with short-lived credentials: read for each
+   call (kept ten minutes), so a page left open never offers expired credentials. */
+let servers = { at: 0, list: [] };
 async function iceServers() {
-  if (!servers) servers = (await callSettings().catch(() => null))?.iceServers || [];
-  return servers.map(urls => ({ urls }));
+  if (Date.now() - servers.at > 600000) {
+    const fresh = (await callSettings().catch(() => null))?.iceServers;
+    if (fresh) servers = { at: Date.now(), list: fresh };
+  }
+  return servers.list.map(x =>
+    typeof x === 'string'
+      ? { urls: x }
+      : { urls: x.urls, ...(x.username ? { username: x.username, credential: x.credential } : {}) }
+  );
 }
 
 /* Every candidate found, or the wait is over: the description then carries what was found. */
