@@ -1,13 +1,12 @@
-/* Calendar actions: moving through months and days, duplicating an event, moving an event through its
-   lifecycle (confirm, publish, unpublish, cancel) and saving the member's schedule as .ics. Lifecycle steps
+/* Calendar actions: duplicating an event, moving an event through its lifecycle (confirm, publish, unpublish,
+   cancel) and saving the member's schedule as .ics. Moving through the calendar is CalendarView's own state. Lifecycle steps
    are calls to the API followed by a reload, not edits to the list. */
 import { t } from '../../../lib/i18n.js';
-import { S } from '../../model/store.js';
 import { closeOverlays, openModal, toast } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { download } from '../../shell/actions.jsx';
-import { ok, refresh, today, val } from '../../shared/dialog-helpers.jsx';
+import { ok, refresh, val } from '../../shared/dialog-helpers.jsx';
 import { hydrate, persist } from '../../model/persist.js';
 import { downloadSchedule, eventAction } from '../../model/modules/calendar.js';
 
@@ -30,18 +29,6 @@ export async function downloadICS() {
   } catch (error) {
     toast(L('The schedule could not be downloaded', 'تعذّر تنزيل الجدول'), error.message, 'warning');
   }
-}
-
-export function calShift(n) {
-  S.ui.calOffset = n === 0 ? 0 : S.ui.calOffset + n;
-  refresh();
-}
-
-export function calDay(n) {
-  const [y, m, d] = (S.ui.calDay || today).split('-').map(Number);
-  const x = n ? new Date(y, m - 1, d + n) : new Date(D.TODAY);
-  S.ui.calDay = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-  refresh();
 }
 
 /* A copy a week later, saved as a new draft. */

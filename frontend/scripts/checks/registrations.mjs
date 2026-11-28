@@ -125,22 +125,27 @@ const form = {
 };
 
 let denyDoorFor = null,
+  denyCalendar = false,
   policyStatus = 'Open';
+const PRIVATE = '66666666-6666-4666-8666-666666666666';
 const calls = [];
 const handler = (method, path, body) => {
   calls.push(`${method} ${path}`);
   const [route, query = ''] = path.split('?');
   if (route === 'parishes/P/people') return json(200, { items: [], continuationToken: null }); // the People module loads too
   if (route === 'parishes/P/calendar/events')
-    return json(200, {
-      items: [
-        ev(E1),
-        ev(E2),
-        ev('44444444-4444-4444-8444-444444444444', 'Mass'),
-        ev('55555555-5555-4555-8555-555555555555', 'ParishActivity', 'Cancelled')
-      ],
-      continuationToken: null
-    });
+    return denyCalendar
+      ? json(403, { status: 403, title: 'forbidden', detail: 'No schedule.read.' })
+      : json(200, {
+          items: [
+            ev(E1),
+            ev(E2),
+            ev('44444444-4444-4444-8444-444444444444', 'Mass'),
+            ev('55555555-5555-4555-8555-555555555555', 'ParishActivity', 'Cancelled'),
+            { ...ev(PRIVATE), value: { ...ev(PRIVATE).value, visibility: 'Private' } }
+          ],
+          continuationToken: null
+        });
   if (route === `${base}/registration`)
     return method === 'GET' ? json(200, policy(policyStatus)) : json(200, policy('Draft').value);
   if (method === 'GET' && route.startsWith(`parishes/P/calendar/events/${E2}/`))
@@ -275,8 +280,20 @@ assert.deepEqual(
 assert.deepEqual(
   M.availableEvents.map(e => e.id),
   [E2],
-  'the event with no policy can be configured; Masses and cancelled events are left out'
+  'the event with no policy can be configured; Masses, cancelled and private events are left out'
 );
+assert.equal(M.calendarUnreadable, false);
+{
+  const lists = calls.filter(c => c.startsWith('GET parishes/P/calendar/events?start=')); // the calendar module asks with size= first
+  assert.equal(lists.length, 1, 'the activities are read in one request');
+  const q = new URLSearchParams(lists[0].split('?')[1]),
+    days = (Date.parse(q.get('end')) - Date.parse(q.get('start'))) / 86400000;
+  assert.ok(
+    days >= M.WINDOW_BEFORE + M.WINDOW_AFTER && days <= 366,
+    `from ${M.WINDOW_BEFORE} days ago to ${M.WINDOW_AFTER} days ahead, within the API's 366 days`
+  );
+  assert.equal(M.WINDOW_AFTER, 180, 'about six months ahead');
+}
 assert.equal(D.REGISTRANTS.length, 2, 'both pages of registrations are read (paged by cursor)');
 const r1 = D.REGISTRANTS.find(r => r.id === R1);
 assert.deepEqual(
@@ -301,8 +318,8 @@ for (const [k, v] of [
   assert.equal(v, k, 'no demo text is left over');
 assert.equal(D.EVACUATION.rooms.length, 0, 'no rooms');
 assert.ok(
-  !calls.some(c => c.includes('/55555555') || c.includes('/44444444')),
-  'a Mass and a cancelled event are not asked for a policy'
+  !calls.some(c => c.includes('/55555555') || c.includes('/44444444') || c.includes('/66666666')),
+  'a Mass, a cancelled and a private event are not asked for a policy'
 );
 
 /* ---- writes ---- */
@@ -331,6 +348,25 @@ assert.ok(
   b.operationId && b.capacity === 10 && b.childAgeThreshold === 12 && Array.isArray(b.fields),
   'configure body'
 );
+await M.draftRegistration(E2);
+[m, p, b] = lastWrite();
+assert.deepEqual(
+  [
+    m,
+    p,
+    b.capacity,
+    b.fee,
+    b.currency,
+    b.precision,
+    b.childAgeThreshold,
+    b.consentRequired,
+    b.fields,
+    b.doorAccountIds
+  ],
+  ['POST', `parishes/P/calendar/events/${E2}/registration`, 100, 0, 'USD', 2, 18, false, [], []],
+  'a new event’s form: the configure call with starting terms the office edits later'
+);
+assert.ok(b.operationId, 'with an operation id');
 await M.setRegistrationOpen(f, false);
 [, p, b] = lastWrite();
 assert.deepEqual([p.endsWith('/registration/actions'), b.action, b.version], [true, 'close', 'pv1']);
@@ -511,6 +547,16 @@ assert.deepEqual(
 );
 assert.equal(D.CHECKIN.sessions[E1].present, 1);
 assert.equal(D.PICKUP[R1].canEdit, false, 'collectors are read-only at the door');
+/* ---- a calendar the account cannot read: the new-form list is empty, and says why ---- */
+signedIn(session, { roles: ['priest'] });
+denyCalendar = true;
+await hydrate();
+assert.deepEqual([M.availableEvents.length, M.calendarUnreadable], [0, true], 'empty because unreadable');
+denyCalendar = false;
+await hydrate();
+assert.equal(M.calendarUnreadable, false, 'reset by the next load');
+signedIn(session, { roles: [], capabilities: ['registrations.checkin', 'schedule.read'] });
+
 denyDoorFor = E1;
 await hydrate();
 assert.equal(D.REGISTRATIONS.length, 0, 'not assigned: nothing to show');

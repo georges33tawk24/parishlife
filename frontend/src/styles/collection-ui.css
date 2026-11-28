@@ -11,14 +11,37 @@
 .collection-event:hover,.collection-event:focus-visible{outline:2px solid var(--primary,#233b32);outline-offset:1px}.collection-event small{opacity:.85}
 .collection-list{display:grid;gap:10px}.collection-list-item{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;border:1px solid var(--border,#d8dfdb);border-radius:12px;padding:14px;background:var(--surface,#fff)}
 .collection-list-item .collection-event{margin:0}.collection-list-item>time{font-size:13px}
+/* The list: one card per day, its events under its date. */
+.collection-list-day{display:block}.collection-list-day h3{margin:0 0 10px;font:600 15px/22px var(--sans)}
+.collection-list-events{display:grid;gap:8px}
+.collection-list-events .collection-event{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;white-space:normal}
+.collection-list-events .collection-event time{font-weight:600;font-variant-numeric:tabular-nums}
+.collection-list-events .collection-event small{flex-basis:100%}
 @media(max-width:650px){.collection-toolbar .input{max-width:none;flex:1 1 150px}.collection-list-item{grid-template-columns:1fr}.collection-pages{justify-content:center}}
 
 /* An event in the grid reads from the start of its line and wraps rather than losing both ends. */
 .collection-calendar .collection-event{align-items:flex-start;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 
-/* The day under the month on a phone: the grid fits the screen and marks the days that have events
-   with a dot; tapping a day lists its events below. Wider screens show the events in the grid. */
-.collection-day{display:none}
+/* A month day keeps one height: up to three one-line events, or two and "+N more"; the day's button opens
+   them all in the side panel. The events behind "+N more" are drawn but hidden (they print). */
+.cal-extra{display:none!important}
+.collection-calendar .cal-more{border:0;background:none;margin-top:2px;padding:2px 6px;text-align:start;cursor:var(--hand,pointer);border-radius:5px;color:var(--primary,#233b32);font-weight:500}
+.collection-calendar .cal-more:hover,.collection-calendar .cal-more:focus-visible{outline:2px solid var(--primary,#233b32);outline-offset:1px}
+@media (min-width:641px){
+  .collection-calendar[data-mode=month] .cal-day{height:118px;min-height:0;overflow:hidden;gap:0}
+  .collection-calendar[data-mode=month] .collection-event{flex:none;flex-direction:row;align-items:baseline;gap:6px;margin-top:3px;padding:3px 6px;white-space:nowrap;line-height:16px}
+  .collection-calendar[data-mode=month] .collection-event>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .collection-calendar[data-mode=month] .collection-event time{flex:none;font-variant-numeric:tabular-nums}
+  .collection-calendar[data-mode=month] .collection-event small{display:none}
+}
+
+/* A day's events in the side panel. */
+.collection-day-event{margin:0;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px;font-size:14px;white-space:normal}
+.collection-day-event time{font-weight:600;font-variant-numeric:tabular-nums}
+.collection-day-event small{flex-basis:100%}
+
+/* On a phone the grid fits the screen and marks the days that have events with a dot; tapping a day opens
+   its events. Wider screens show the events in the grid. */
 @media (max-width:640px){
   .collection-calendar-scroll{overflow:visible}
   .collection-calendar{min-width:0}
@@ -26,13 +49,8 @@
   .collection-calendar .cal-day{display:grid;grid-template-columns:repeat(auto-fill,7px);gap:4px;align-content:start;min-height:58px;padding:6px 4px}
   .collection-calendar .cal-day .dn{grid-column:1/-1;justify-self:start}
   .collection-calendar .cal-day button.dn::after{content:"";position:absolute;inset:0}
-  .collection-calendar .cal-day.picked{box-shadow:inset 0 0 0 2px var(--primary,#233b32)}
   .collection-calendar .collection-event{width:7px;height:7px;padding:0;margin:0;border-radius:999px;background:var(--primary,#233b32);pointer-events:none}
   .collection-calendar .collection-event>*{display:none}
-  .collection-day{display:block;margin-top:16px}
-  .collection-day h3{margin:0 0 10px;font:600 17px/24px var(--sans)}
-  .collection-day .collection-list{gap:8px}
-  .collection-day .collection-event{margin:0;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px;font-size:15px;white-space:normal}
-  .collection-day .collection-event time{font-weight:600;font-variant-numeric:tabular-nums}
-  .collection-day .collection-event small{flex-basis:100%}
+  .collection-calendar .collection-event.cal-extra{display:block!important}
+  .collection-calendar .cal-more{display:none}
 }

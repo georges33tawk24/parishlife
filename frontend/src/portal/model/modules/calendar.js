@@ -3,8 +3,8 @@
    the music library, and the member's and priest's schedules.
    Main members: keys (the view-model collections this module owns), routes (the portal pages it feeds),
    load (fills those collections), save (sends what changed), and the direct calls the screens make for
-   workflows a snapshot diff cannot express: eventAction, planAction, planCelebrants, withdrawMusic,
-   restoreMusicVersion, loadSchedule, downloadSchedule, wantMonth, zonedInstant, localParts.
+   workflows a snapshot diff cannot express: eventAction, confirmAndPublish, planAction, planCelebrants, withdrawMusic,
+   restoreMusicVersion, loadSchedule, downloadSchedule, wantRange, zonedInstant, localParts.
 
    Arabic twins (titleAr, descriptionAr, nameAr, ar, noteAr, occasionAr) are stored as typed and are null
    when absent, so t() falls back to the other language for display. People on plans are accounts; their
@@ -168,7 +168,7 @@ function eventDetail(e) {
 }
 
 /* The months the calendar has loaded, read in one request (the API lists up to 366 days since 27 November 2026;
-   a wider range is split into 366-day pieces). Moving the calendar outside this range widens it (wantMonth). */
+   a wider range is split into 366-day pieces). Showing days outside this range widens it (wantRange). */
 let range = null;
 const monthStart = (y, m) => Date.UTC(y, m, 1);
 const defaultRange = () => {
@@ -180,11 +180,14 @@ const defaultRange = () => {
 };
 export const loadedRange = () => range;
 
-/* Called when the calendar moves to a date; reloads with that month included if it is outside the range. */
-export function wantMonth(dateKey, reload) {
-  const [y, m] = dateKey.split('-').map(Number);
-  const from = monthStart(y, m - 1),
-    to = monthStart(y, m);
+/* Called with the first and last day the calendar shows ("2026-11-29"); a week or a month grid can reach into
+   the months on either side. Widens the range to whole months covering them and calls reload when they were
+   not all loaded; returns whether it did. */
+export function wantRange(firstKey, lastKey, reload) {
+  const [fy, fm] = firstKey.split('-').map(Number),
+    [ly, lm] = lastKey.split('-').map(Number);
+  const from = monthStart(fy, fm - 1),
+    to = monthStart(ly, lm);
   range ||= defaultRange();
   if (from >= range.from && to <= range.to) return false;
   range = { from: Math.min(range.from, from), to: Math.max(range.to, to + 32 * DAY) };
@@ -753,6 +756,21 @@ export function eventAction(event, action, reason) {
     action,
     reason: reason || null
   });
+}
+
+/* Confirms an event (parishioners see it) and, when asked, publishes it (the public site), reading the event's
+   current version before each step since each step changes it. Resolves null when done, else the refused step
+   and the API's reason; a step already done stays done. */
+export async function confirmAndPublish(id, publish = false) {
+  for (const action of publish ? ['confirm', 'publish'] : ['confirm']) {
+    try {
+      const row = await parishAPI(`calendar/events/${enc(id)}`);
+      await eventAction({ id, version: row.version }, action);
+    } catch (error) {
+      return { step: action, message: error.message };
+    }
+  }
+  return null;
 }
 
 /* A plan's order and header. Only drafts and returned plans can change; the API says so otherwise. */
