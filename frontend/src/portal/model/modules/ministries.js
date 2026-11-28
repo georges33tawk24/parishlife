@@ -113,6 +113,9 @@ async function reach(parish) {
   return { office, led };
 }
 
+/* The ministries whose volunteers this account coordinates, as the last load found them (the Volunteers screen's "New place"). */
+let lastAccess = null;
+export const coordinates = ministryId => !!lastAccess && has(lastAccess, ministryId, 'volunteers.coordinate');
 const has = (access, ministryId, ...duties) =>
   access.office || duties.some(duty => access.led.get(ministryId)?.includes(duty));
 const leads = (access, ministryId) => access.office || access.led.has(ministryId);
@@ -121,6 +124,7 @@ const personName = (d, id) => d.PEOPLE?.find(p => p.id === id);
 
 export async function load(parish, d, ready = {}) {
   const access = await reach(parish);
+  lastAccess = access;
   if (!access.office && !access.led.size) return;
   const root = base(parish.id);
 
@@ -1146,6 +1150,32 @@ export const volunteerAction = (sheet, assignment, action, reason = '') =>
     action,
     reason: String(reason || '').trim() || null
   });
+/* A new volunteer place (owner, 28 November 2026): an event, a role, when, where and how many people. It starts as a draft;
+   openNow opens it for volunteers straight away (the API answers the draft's version). */
+export async function createPlace(
+  ministryId,
+  { title, titleAr, position, date, from, to, location, capacity, selfSignup, requirements },
+  openNow
+) {
+  const zone = browserZone();
+  const place = await api(`${seatOf(ministryId)}/volunteering/opportunities`, 'POST', {
+    operationId: newOperationId(),
+    title,
+    titleAr: titleAr || null,
+    position,
+    requirements: requirements || null,
+    location: location || null,
+    startsAt: zonedInstant(date, from, zone).toISOString(),
+    endsAt: zonedInstant(date, to, zone).toISOString(),
+    capacity: Number(capacity),
+    selfSignup: !!selfSignup
+  });
+  if (openNow) {
+    const row = (await pages(`${seatOf(ministryId)}/volunteering/opportunities`)).find(r => r.value.id === place.id);
+    await sheetAction({ id: place.id, ministryId, version: row?.version }, 'open');
+  }
+  return place;
+}
 /* open (a draft place starts taking volunteers) or close a place. */
 export const sheetAction = (sheet, action) =>
   api(`${seatOf(sheet.ministryId)}/volunteering/opportunities/${enc(sheet.id)}/actions`, 'POST', {

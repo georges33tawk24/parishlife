@@ -766,6 +766,27 @@ await hydrate();
   await ministries.sheetAction(place, 'open');
   [[, path, body]] = writes();
   assert.deepEqual([path, body.action, body.version], [`${vol}/opportunities/${OPP}/actions`, 'open', 'ov']);
+  // a new place: the event, the role, when (as instants), how many, and whether members sign up themselves
+  await ministries
+    .createPlace(
+      M1,
+      {
+        title: 'Christmas Mass',
+        position: 'Reader',
+        date: '2026-12-25',
+        from: '10:00',
+        to: '11:30',
+        capacity: 3,
+        selfSignup: true
+      },
+      false
+    )
+    .catch(() => {});
+  [[, path, body]] = writes();
+  assert.deepEqual(
+    [path, body.title, body.titleAr, body.position, body.capacity, body.selfSignup, body.startsAt < body.endsAt],
+    [`${vol}/opportunities`, 'Christmas Mass', null, 'Reader', 3, true, true]
+  );
 }
 
 // ministry requests: the published catalogue, own applications, and what the account may review

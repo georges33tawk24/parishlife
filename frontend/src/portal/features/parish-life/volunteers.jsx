@@ -31,7 +31,13 @@ import * as CR from '../../shared/record-editor.jsx';
 import { PeopleSearch, selectedIds, searchList } from '../../shared/people-search.jsx';
 import { memberAdd } from './groups-dialogs.jsx';
 import { GROUPS, groupInfo, VOLUNTEERS, SIGNUP_SHEETS, person, group } from '../../model/data.js';
-import { inviteVolunteer, volunteerAction, sheetAction } from '../../model/modules/ministries.js';
+import {
+  inviteVolunteer,
+  volunteerAction,
+  sheetAction,
+  createPlace,
+  coordinates
+} from '../../model/modules/ministries.js';
 import { hydrate } from '../../model/persist.js';
 import { memberAttendancePct } from './parish-life-shared.jsx';
 
@@ -155,10 +161,16 @@ export function volunteers(tab = '') {
           'من يخدم في كل حدث قادم. يجيب المتطوّعون من بوابة العضو.'
         )}
         actions={
-          <button className="btn btn-primary" data-vol-assign="" onClick={() => assignForm()}>
-            <Icon name="plus" size={17} />
-            {L('Assign a volunteer', 'إسناد متطوّع')}
-          </button>
+          <>
+            <button className="btn btn-secondary" data-vol-place="" onClick={() => placeForm()}>
+              <Icon name="plus" size={17} />
+              {L('New place', 'مركز جديد')}
+            </button>{' '}
+            <button className="btn btn-primary" data-vol-assign="" onClick={() => assignForm()}>
+              <Icon name="plus" size={17} />
+              {L('Assign a volunteer', 'إسناد متطوّع')}
+            </button>
+          </>
         }
       />
       <TabBar base="volunteers" items={VTABS()} active={tab} />
@@ -453,8 +465,8 @@ export function volunteers(tab = '') {
         tone="info"
         title={L('How assigning works', 'كيف يتمّ الإسناد')}
         body={L(
-          'Assign invites a current member of that place’s ministry. They answer in their member portal; once they accept, confirm them here. New volunteer places cannot be created from this screen yet, and no reminder is sent outside ParishLife.',
-          'الإسناد يدعو عضواً حالياً في خدمة ذلك المركز. يجيب من بوابة العضو؛ وبعد قبوله أكّده هنا. لا يمكن بعد إنشاء مراكز تطوّع جديدة من هذه الشاشة، ولا يُرسَل أي تذكير خارج ParishLife.'
+          'New place adds an event, a role and how many people it needs. Assign invites a current member of that place’s ministry; they answer in their member portal, and once they accept, confirm them here. No reminder is sent outside ParishLife.',
+          '«مركز جديد» يضيف حدثاً ودوراً وعدد الأشخاص المطلوبين. الإسناد يدعو عضواً حالياً في خدمة ذلك المركز؛ يجيب من بوابة العضو، وبعد قبوله أكّده هنا. لا يُرسَل أي تذكير خارج ParishLife.'
         )}
       />
     </>
@@ -539,6 +551,131 @@ function Serving({ s, a }) {
 
 /* Assign: choose the place, then search that ministry's current members (the API accepts no one else). Each person
    chosen is invited; they answer in their member portal. */
+/* A new volunteer place (owner, 28 November 2026): a ministry the account coordinates, the event, the role, when, where and how
+   many people; opened for volunteers at once unless kept as a draft. */
+function placeForm() {
+  const mine = GROUPS.filter(g => coordinates(g.id));
+  if (!mine.length)
+    return toast(
+      L('No ministry to add a place to', 'لا خدمة لإضافة مركز إليها'),
+      L(
+        'You add places in the ministries whose volunteers you coordinate.',
+        'تُضيف المراكز في الخدمات التي تنسّق متطوّعيها.'
+      ),
+      'warning'
+    );
+  const today = new Date().toISOString().slice(0, 10);
+  openDrawer({
+    title: L('New volunteer place', 'مركز تطوّع جديد'),
+    sub: L(
+      'An event, a role and how many people it needs. Then assign people, or let members sign up.',
+      'حدث ودور وعدد الأشخاص المطلوبين. ثم أسنِد أشخاصاً، أو دع الأعضاء يسجّلون.'
+    ),
+    body: (
+      <>
+        <div className="formrow">
+          <label className="label" htmlFor="vp_ministry">
+            {L('Ministry', 'الخدمة')}
+          </label>
+          <Select id="vp_ministry">
+            {mine.map(g => (
+              <option key={g.id} value={g.id}>
+                {L(g.name, g.ar || g.name)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <C.Field label={L('Event', 'الحدث')} id="vp_title" req={true} max={300} />
+        <C.Field
+          label={L('Event in Arabic (optional)', 'الحدث بالعربية (اختياري)')}
+          id="vp_titleAr"
+          dir="rtl"
+          max={300}
+        />
+        <C.Field
+          label={L('Role (for example Reader, Usher, Choir)', 'الدور (مثلاً قارئ، مُرشد، جوقة)')}
+          id="vp_position"
+          req={true}
+          max={200}
+        />
+        <div className="formgrid">
+          <C.Field label={L('Date', 'التاريخ')} id="vp_date" type="date" req={true} value={today} />
+          <C.Field label={L('People needed', 'عدد الأشخاص')} id="vp_capacity" type="number" req={true} value="2" />
+          <C.Field label={L('From', 'من')} id="vp_from" type="time" req={true} value="10:00" />
+          <C.Field label={L('To', 'إلى')} id="vp_to" type="time" req={true} value="11:30" />
+        </div>
+        <C.Field label={L('Where (optional)', 'المكان (اختياري)')} id="vp_location" max={300} />
+        <C.Textarea
+          label={L('What they need to know (optional)', 'ما يجب أن يعرفوه (اختياري)')}
+          id="vp_requirements"
+          max={2000}
+        />
+        <label className="check">
+          <input type="checkbox" id="vp_self" />
+          <span>{L('Members of the ministry may sign up themselves', 'يمكن لأعضاء الخدمة التسجيل بأنفسهم')}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" id="vp_open" defaultChecked />
+          <span>{L('Open it for volunteers now', 'افتحه للمتطوّعين الآن')}</span>
+        </label>
+        <p className="help-error" role="alert" id="vp_error" hidden></p>
+      </>
+    ),
+    foot: (
+      <>
+        <button className="btn btn-secondary" data-close="">
+          {L('Cancel', 'إلغاء')}
+        </button>
+        <button className="btn btn-primary" id="vp_go" style={{ marginInlineStart: 'auto' }}>
+          {L('Add the place', 'إضافة المركز')}
+        </button>
+      </>
+    ),
+    onMount(el) {
+      const value = id => el.querySelector('#' + id).value.trim(),
+        error = el.querySelector('#vp_error'),
+        go = el.querySelector('#vp_go');
+      const say = text => {
+        error.textContent = text;
+        error.hidden = !text;
+      };
+      go.addEventListener('click', async () => {
+        const capacity = Number(value('vp_capacity'));
+        if (!value('vp_title') || !value('vp_position') || !value('vp_date') || !value('vp_from') || !value('vp_to'))
+          return say(L('Fill in the event, the role, the date and the times.', 'املأ الحدث والدور والتاريخ والأوقات.'));
+        if (value('vp_to') <= value('vp_from'))
+          return say(L('The end time comes after the start.', 'وقت الانتهاء بعد وقت البدء.'));
+        if (!(capacity >= 1 && capacity <= 500)) return say(L('Between 1 and 500 people.', 'بين ١ و٥٠٠ شخص.'));
+        say('');
+        go.disabled = true;
+        try {
+          await createPlace(
+            value('vp_ministry'),
+            {
+              title: value('vp_title'),
+              titleAr: value('vp_titleAr'),
+              position: value('vp_position'),
+              date: value('vp_date'),
+              from: value('vp_from'),
+              to: value('vp_to'),
+              location: value('vp_location'),
+              capacity,
+              selfSignup: el.querySelector('#vp_self').checked,
+              requirements: value('vp_requirements')
+            },
+            el.querySelector('#vp_open').checked
+          );
+        } catch (e) {
+          go.disabled = false;
+          return say(e.message);
+        }
+        closeOverlays();
+        await reload(L('Place added', 'أُضيف المركز'));
+      });
+    }
+  });
+}
+
 function assignForm(placeId = '') {
   const open = upcoming().filter(s => s.status === 'Open');
   if (!open.length)
