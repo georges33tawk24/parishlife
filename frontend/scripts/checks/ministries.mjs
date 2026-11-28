@@ -447,6 +447,20 @@ assert.deepEqual(
   D.SIGNUP_SHEETS.map(s => [s.id, s.what, s.slots, s.taken, s.deadline]),
   [[OPP, 'Christmas readers', 9, 5, '2026-12-20']]
 );
+// who serves: each place keeps its time and every assignment not cancelled, with the person, answer and version
+assert.deepEqual(
+  D.SIGNUP_SHEETS.map(s => [s.startsAt, s.status, s.team]),
+  [
+    [
+      '2026-12-20T10:00:00Z',
+      'Open',
+      [
+        { id: 'as1', p: PERSON_A, status: 'Confirmed', version: 'v1' },
+        { id: 'as2', p: PERSON_B, status: 'Declined', version: 'v1' }
+      ]
+    ]
+  ]
+);
 assert.deepEqual(
   D.VOLUNTEERS.map(x => [x.p, x.assignments, x.hours, x.clearance, x.skills]),
   [[PERSON_A, 1, 1.5, '', []]],
@@ -731,6 +745,27 @@ await hydrate();
   await ministries.loanAction(M1, g.resourceLoans[0], 'return', { condition: 'Fine' });
   [[, path, body]] = writes();
   assert.deepEqual([path.endsWith('/loans/ln1/actions'), body.action, body.version], [true, 'return', 'ln1v']);
+  // volunteering: an invitation names the person; a step carries the assignment's (or the place's) version
+  const place = D.SIGNUP_SHEETS[0],
+    vol = `parishes/P/ministries/${M1}/volunteering`;
+  await ministries.inviteVolunteer(place, PERSON_B);
+  [[, path, body]] = writes();
+  assert.deepEqual(
+    [path, body.personId, typeof body.operationId],
+    [`${vol}/opportunities/${OPP}/assignments`, PERSON_B, 'string']
+  );
+  await ministries.volunteerAction(place, place.team[0], 'cancel', '  Away that Sunday ');
+  [[, path, body]] = writes();
+  assert.deepEqual(
+    [path, body.action, body.version, body.reason],
+    [`${vol}/assignments/as1/actions`, 'cancel', 'v1', 'Away that Sunday']
+  );
+  await ministries.volunteerAction(place, place.team[0], 'confirm');
+  [[, path, body]] = writes();
+  assert.deepEqual([body.action, body.reason], ['confirm', null]);
+  await ministries.sheetAction(place, 'open');
+  [[, path, body]] = writes();
+  assert.deepEqual([path, body.action, body.version], [`${vol}/opportunities/${OPP}/actions`, 'open', 'ov']);
 }
 
 // ministry requests: the published catalogue, own applications, and what the account may review

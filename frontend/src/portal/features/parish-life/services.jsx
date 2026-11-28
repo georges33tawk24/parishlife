@@ -583,7 +583,7 @@ export function services(tab = '', planId = '') {
                 ) : (
                   ''
                 )}
-                <a href="#/volunteers">{L('Open rota', 'افتح المناوبات')}</a>
+                <a href="#/volunteers">{L('Who serves', 'من يخدم')}</a>
               </>
             }
             tight={true}

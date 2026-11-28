@@ -20,10 +20,10 @@ import {
   PORTAL_REQUESTS,
   GROUPS,
   GROUP_DETAIL,
-  ROTA,
   AUDIT,
   anniversaryItems,
   person,
+  SIGNUP_SHEETS,
   venue,
   resStatus,
   resClash
@@ -181,43 +181,33 @@ function activityPanel(limit = 5) {
   );
 }
 
-function rotaGaps() {
-  const gaps = ROTA.teams.flatMap((tm, ti) =>
-    tm.filled.map((f, si) => ({ tm, f, at: `${ti}|${si}` })).filter(x => x.f.s === 'open' || x.f.s === 'declined')
-  );
-  if (!gaps.length)
-    return (
-      <Panel title={t('This Sunday’s rota', 'مناوبة هذا الأحد')}>
-        <Empty
-          glyph="check"
-          title={t('Every place is filled', 'كل المراكز مملوءة')}
-          body={t('No substitutes needed.', 'لا حاجة إلى بدلاء.')}
-        />
-      </Panel>
-    );
-  const rows = gaps.map(({ tm, f, at }, i) => (
-    <div key={i} className="listrow">
-      <span className="grow">
-        <b>{t(tm.team, tm.teamAr)}</b>{' '}
-        <small>
-          {f.s === 'declined'
-            ? t(`${person(f.p).lat} declined`, `${person(f.p).ar} اعتذر`)
-            : t('No one assigned', 'لا أحد مُسند')}
-        </small>
-      </span>{' '}
-      <Status k={f.s === 'declined' ? 'declined' : 'unfilled'} />{' '}
-      <button className="btn btn-secondary btn-dense" data-act={`rota-fill:${at}`}>
-        {t('Find substitute', 'ابحث عن بديل')}
-      </button>
-    </div>
-  ));
+/* Volunteer places still short of confirmed people in the next two weeks (the Volunteers screen's data). */
+function volunteerGaps() {
+  const soon = Date.now() + 14 * 86400000;
+  const gaps = SIGNUP_SHEETS.filter(
+    s => s.startsAt && Date.parse(s.startsAt) >= Date.now() && Date.parse(s.startsAt) <= soon
+  )
+    .map(s => ({ s, short: s.slots - (s.team || []).filter(a => a.status === 'Confirmed').length }))
+    .filter(x => x.short > 0)
+    .sort((a, b) => a.s.startsAt.localeCompare(b.s.startsAt));
   return (
     <Panel
-      title={t('This Sunday’s rota needs people', 'مناوبة هذا الأحد تحتاج أشخاصاً')}
-      more={<a href="#/volunteers">{t('Open rota', 'فتح المناوبات')}</a>}
+      title={t('Volunteers still needed', 'متطوّعون ما زالوا مطلوبين')}
+      none={t(
+        'Every volunteer place in the next two weeks is covered.',
+        'كل مراكز التطوّع في الأسبوعين المقبلين مغطّاة.'
+      )}
+      more={<a href="#/volunteers">{t('Who serves', 'من يخدم')}</a>}
       tight={true}
     >
-      {rows}
+      {gaps.map(({ s, short }) => (
+        <div key={s.id} className="listrow">
+          <span className="grow">
+            <b>{t(s.what, s.whatAr || s.what)}</b> <small>{`${fmtDate(s.startsAt)} · ${s.position}`}</small>
+          </span>{' '}
+          <Pill label={t(`${short} needed`, `${short} مطلوب`)} tone="warning" />
+        </div>
+      ))}
     </Panel>
   );
 }
@@ -324,7 +314,7 @@ function priest() {
           >
             {resRows}
           </Panel>
-          {rotaGaps()}
+          {volunteerGaps()}
         </div>
         <div>
           {todayPanel()}

@@ -12,7 +12,7 @@ import * as D from '../../model/data.js';
 import { persist, hydrate } from '../../model/persist.js';
 import { openPerson } from '../../model/modules/people-workflows.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
-import { nameOf, ok, refresh, rotaSlot, rotaTeam, today, val } from '../../shared/dialog-helpers.jsx';
+import { nameOf, ok, refresh, today, val } from '../../shared/dialog-helpers.jsx';
 import {
   BirthDateField,
   NameFields,
@@ -90,98 +90,6 @@ export function pickPerson({ title, sub = '', cta, onPick, exclude = [], allow =
         closeOverlays();
         onPick(D.person(id));
       });
-    }
-  });
-}
-
-export function invite(context = 'rota', at = '') {
-  const target = context === 'rota' && at ? rotaSlot(at) : null;
-  if (context === 'rota' && !target)
-    return toast(L('Select a rota role first', 'اختر دوراً في المناوبة أولاً'), '', 'warning');
-  const team = context === 'rota' ? rotaTeam(at) : null;
-  pickPerson({
-    title:
-      context === 'rota'
-        ? L(target.p ? 'Replace assignment' : 'Assign volunteer', target.p ? 'استبدال الإسناد' : 'إسناد متطوّع')
-        : L('Add someone', 'إضافة شخص'),
-    sub:
-      context === 'rota'
-        ? `${L(D.ROTA.service, D.ROTA.serviceAr)} · ${D.ROTA.date} · ${L(team.one, team.oneAr)}. ${L('Confirmation must be obtained separately; this screen does not send a message.', 'يجب الحصول على التأكيد بصورة منفصلة؛ هذه الشاشة لا ترسل رسالة.')}`
-        : L('Select an existing parishioner.', 'اختر مؤمناً مسجّلاً.'),
-    cta: context === 'rota' ? L('Review assignment', 'مراجعة الإسناد') : L('Add', 'إضافة'),
-    allow: context === 'rota' ? D.VOLUNTEERS.map(v => v.p) : undefined,
-    onPick: p => {
-      if (context === 'rota') {
-        if (
-          team.filled.some(slot => slot !== target && slot.p === p.id && slot.s !== 'declined') ||
-          D.ROTA.teams.some(
-            other => other !== team && other.filled.some(slot => slot.p === p.id && slot.s !== 'declined')
-          )
-        )
-          return toast(
-            L('Assignment conflict', 'تعارض في الإسناد'),
-            L(
-              'This person is already assigned on the same rota date.',
-              'هذا الشخص مسند بالفعل في تاريخ المناوبة نفسه.'
-            ),
-            'warning'
-          );
-        const former = target.p ? nameOf(D.person(target.p)) : null;
-        openModal({
-          title: L('Confirm rota assignment', 'تأكيد إسناد المناوبة'),
-          body: (
-            <>
-              <p>
-                <b>{nameOf(p)}</b> · {L(team.team, team.teamAr)} · {L(team.one, team.oneAr)} · {D.ROTA.date}
-              </p>{' '}
-              {former ? (
-                <p className="help">
-                  {L('Replaces', 'يحلّ محلّ')}: {former}
-                </p>
-              ) : (
-                ''
-              )}{' '}
-              <p className="help">
-                {L(
-                  'This records an assignment awaiting confirmation. Contact the volunteer separately.',
-                  'يسجّل هذا إسناداً بانتظار التأكيد. تواصل مع المتطوّع بصورة منفصلة.'
-                )}
-              </p>
-            </>
-          ),
-          foot: (
-            <>
-              <button className="btn btn-secondary" data-close="">
-                {L('Keep current assignment', 'إبقاء الإسناد الحالي')}
-              </button>
-              <button className="btn btn-primary" id="rota-confirm">
-                {L('Save assignment', 'حفظ الإسناد')}
-              </button>
-            </>
-          ),
-          onMount(el) {
-            el.querySelector('#rota-confirm').addEventListener('click', () => {
-              Object.assign(target, { p: p.id, s: 'pending', swap: undefined });
-              closeOverlays();
-              refresh();
-              ok(L('Assignment saved', 'حُفظ الإسناد'), nameOf(p));
-            });
-          }
-        });
-        return;
-      } else if (context.startsWith('sheet')) {
-        const ref = context.split('|')[1];
-        const s = ref ? D.SIGNUP_SHEETS.find(x => x.id === ref) : D.SIGNUP_SHEETS.find(x => x.taken < x.slots);
-        if (!s || s.taken >= s.slots)
-          return toast(
-            L('That sheet is full', 'هذه اللائحة ممتلئة'),
-            L('Add places to it first.', 'أضف مراكز إليها أولاً.'),
-            'warning'
-          );
-        s.taken += 1;
-      }
-      refresh();
-      ok(L('Person added', 'أُضيف الشخص'), nameOf(p));
     }
   });
 }

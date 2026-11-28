@@ -24,7 +24,7 @@ The API pages with `?size=&cursor=` (not `continuation`), and answers **404** (n
 | Attendance | `GET/POST .../attendance`, `POST .../attendance/snapshot`, `GET .../attendance/rows`, `POST .../attendance/records` |
 | Formation | `GET/POST .../formation/programs`, `PUT .../formation/programs/{id}` (draft), `POST .../programs/{id}/actions` (approve), `POST .../programs/{id}/enrollments`, `GET .../formation/enrollments[/{id}]`, `POST .../enrollments/{id}/milestones` |
 | Belongings | `GET/POST/PUT .../stock`, `GET/POST .../loans`, `GET .../loans/{id}`, `POST .../loans/{id}/actions` |
-| Volunteers | `GET .../volunteering/opportunities`, `.../opportunities/{id}/assignments`, `.../people/{personId}/hours`, `POST .../opportunities/{id}/actions` (cancel) |
+| Volunteers | `GET .../volunteering/opportunities`, `.../opportunities/{id}/assignments`, `.../people/{personId}/hours`, `POST .../opportunities/{id}/actions` (open, cancel), `POST .../opportunities/{id}/assignments` (invite a member: `inviteVolunteer`), `POST .../assignments/{id}/actions` (confirm, approve-cancel, cancel with reason: `volunteerAction`) |
 
 ## What works
 
@@ -34,7 +34,7 @@ The API pages with `?size=&cursor=` (not `continuation`), and answers **404** (n
 - **Attendance:** marking a status opens the sheet if needed, builds its expected roster, then records the change. Sheets are left open; closing needs a reporting reference and reason the screens do not collect.
 - **Belongings** create, edit, delete (retires) as stock.
 - **Ministry requests page:** the published ministries of each followed parish, own applications (withdraw), applications to review in the open parish (leaders: joins; priests: also departures), ask to join or leave. A leaving note goes to the private-reason route.
-- **Sign-up sheets:** loaded from volunteer opportunities; deleting one cancels it.
+- **Sign-up sheets:** loaded from volunteer opportunities, each with its time, location and team (every assignment not cancelled: person, status, version); deleting one cancels it. The Volunteers screen's "Who serves" tab lists the upcoming ones by date and event and assigns, confirms, releases and removes people through the routes above (owner, 28 November 2026: the drag-and-drop rota on the empty `ROTA` was removed).
 
 ## Added in fullstack2-ministries
 
@@ -63,7 +63,7 @@ Screens:
 - Meetings for chosen people or "committee only" (no participant field); Late attendance shows as present; attendance import from a workbook (old route); guests (need an identity review reference).
 - Formation: external prior learning, returning evidence for more information and enrollment withdrawal are not on screen (the API supports them).
 - Loans: members requesting their own loans ("My resources") belong to the member area; the backend routes (`stock/available`, `loans/mine`) already exist.
-- Volunteers: skills, availability, training, safeguarding clearance (shown as "not recorded here") and the rota. Hours are the verified hours the API holds. Creating or editing a sign-up sheet (needs a ministry and a position).
+- Volunteers: skills, availability, training, safeguarding clearance (shown as "not recorded here"), reminders outside ParishLife and swap requests. Hours are the verified hours the API holds. Creating or editing a sign-up sheet (needs a ministry and a position).
 - Hours review, RSVP replies and the private RSVP reason, other attendance corrections.
 
 ## Open decisions for the owner

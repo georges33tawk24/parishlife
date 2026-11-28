@@ -5,7 +5,8 @@
    ATTENDANCE_SERIES), save (sends changes to groups, meeting times, meetings, attendance and belongings),
    and the workflows a diff cannot express: ministryAction, applicationAction, ministryRequests,
    requestDecision, requestMembership, addMembers, endMembership, appointLeader, endLeader, saveFormation,
-   approveFormation, recordCompletion, reviewCompletion, reopenCompletion, lendItem and loanAction.
+   approveFormation, recordCompletion, reviewCompletion, reopenCompletion, lendItem, loanAction, and the
+   volunteering calls inviteVolunteer, volunteerAction and sheetAction.
    Details, routes and gaps: docs/frontend-modules/ministries.md.
 
    The API pages with ?size=&cursor= (not ?continuation=), answers 404 (not 403) when an account lacks the
@@ -362,8 +363,16 @@ export async function load(parish, d, ready = {}) {
         slots: o.capacity,
         taken: o.capacity - o.remaining,
         deadline: day(o.startsAt),
+        startsAt: o.startsAt,
+        endsAt: o.endsAt || null,
+        location: o.location || '',
+        selfSignup: !!o.selfSignup,
         status: o.status,
-        version: t.opportunity.version
+        version: t.opportunity.version,
+        /* who serves: every assignment still standing or answered (a cancelled one is gone from the place) */
+        team: t.assignments
+          .filter(a => a.value.status !== 'Cancelled')
+          .map(a => ({ id: a.value.id, p: a.value.personId, status: a.value.status, version: a.version }))
       });
       for (const a of open) {
         const v = volunteers.get(a.value.personId) || {
@@ -1121,6 +1130,30 @@ export async function lendItem(ministryId, stockId, personId, { qty, due, condit
     condition
   });
 }
+
+/* Volunteering (the Volunteers screen). A coordinator invites a current member of the place's ministry; the
+   person accepts in their member portal (or signs up there), then a coordinator confirms. */
+export const inviteVolunteer = (sheet, personId) =>
+  api(`${seatOf(sheet.ministryId)}/volunteering/opportunities/${enc(sheet.id)}/assignments`, 'POST', {
+    operationId: newOperationId(),
+    personId
+  });
+/* confirm, or cancel with a reason, one assignment from a sheet's team (its version from the last load). */
+export const volunteerAction = (sheet, assignment, action, reason = '') =>
+  api(`${seatOf(sheet.ministryId)}/volunteering/assignments/${enc(assignment.id)}/actions`, 'POST', {
+    operationId: newOperationId(),
+    version: assignment.version,
+    action,
+    reason: String(reason || '').trim() || null
+  });
+/* open (a draft place starts taking volunteers) or close a place. */
+export const sheetAction = (sheet, action) =>
+  api(`${seatOf(sheet.ministryId)}/volunteering/opportunities/${enc(sheet.id)}/actions`, 'POST', {
+    operationId: newOperationId(),
+    version: sheet.version,
+    action,
+    reason: null
+  });
 
 /* One loan step (approve, decline, cancel, issue, return, check, report-missing, close) with the loan's current version. */
 export async function loanAction(ministryId, loan, action, fields = {}) {
