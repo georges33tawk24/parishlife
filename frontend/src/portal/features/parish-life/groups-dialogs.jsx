@@ -20,12 +20,30 @@ import { safeRichText } from '../../../lib/rich-text.js';
 import { curGroup, nameOf, ok, refresh, val } from '../../shared/dialog-helpers.jsx';
 import { need } from '../../shared/dialogs.jsx';
 import { compose } from '../communicate/messaging-dialogs.jsx';
+import { PeopleSearch, selectedIds, searchList } from '../../shared/people-search.jsx';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
 const L = (en, ar) => t(en || ar, ar || en);
 
 const gd = () => D.groupInfo(curGroup());
 
+/* A group's members as people to search among (a member missing from People still shows by id). */
+const rosterPeople = detail => detail.roster.map(r => D.person(r.p) || { id: r.p, lat: r.p, ar: r.p });
+const chosenNames = ids => ids.map(id => ({ id, name: L(D.person(id)?.lat || id, D.person(id)?.ar || id) }));
+
+/* The invited members of a meeting: searched among the group's members instead of listing all of them. */
+const participantsField = (id, detail, initial = []) => (
+  <PeopleSearch
+    id={id}
+    label={L('Participants', 'المشاركون')}
+    req
+    initial={chosenNames(initial)}
+    help={L('Search the group’s members by name.', 'ابحث عن أعضاء المجموعة بالاسم.')}
+    search={searchList(rosterPeople(detail))}
+  />
+);
+
+/* A search, not a list of every parishioner (owner, 28 November 2026): type a name, pick from the matches. */
 export function memberAdd(gid = curGroup()) {
   const d = D.groupInfo(gid);
   const candidates = D.PEOPLE.filter(p => !d.roster.some(r => r.p === p.id));
@@ -37,27 +55,21 @@ export function memberAdd(gid = curGroup()) {
     ),
     body: (
       <>
-        <input
-          className="input"
-          type="search"
+        <PeopleSearch
           id="group-member-search"
-          placeholder={L('Search names', 'البحث عن أسماء')}
+          label={L('People to add', 'الأشخاص المراد إضافتهم')}
+          req
+          help={L(
+            'Search by name in either script. Current members are not listed.',
+            'ابحث بالاسم بأي حرف. الأعضاء الحاليون غير مدرجين.'
+          )}
+          search={searchList(candidates)}
         />{' '}
         <C.Field
           label={L('Their instruction or consent (evidence)', 'تعليماتهم أو موافقتهم (إثبات)')}
           id="group-member-evidence"
           req={true}
-        />{' '}
-        <div className="choice-grid" style={{ marginTop: '12px' }} id="group-member-choices">
-          {candidates.map((p, i) => (
-            <label key={i} className="row" data-member-name={(p.lat + ' ' + p.ar).toLowerCase()}>
-              <input type="checkbox" defaultValue={p.id} data-member-choice="" />
-              <span>
-                {p.lat} · {p.ar}
-              </span>
-            </label>
-          ))}
-        </div>
+        />
       </>
     ),
     foot: (
@@ -71,12 +83,8 @@ export function memberAdd(gid = curGroup()) {
       </>
     ),
     onMount(el) {
-      el.querySelector('#group-member-search').addEventListener('input', e => {
-        const q = e.target.value.trim().toLowerCase();
-        el.querySelectorAll('[data-member-name]').forEach(row => (row.hidden = !row.dataset.memberName.includes(q)));
-      });
       el.querySelector('#group-members-add').addEventListener('click', async () => {
-        const selected = [...el.querySelectorAll('[data-member-choice]:checked')].map(c => c.value);
+        const selected = selectedIds(el.querySelector('#group-member-search'));
         const evidence = val(el, '#group-member-evidence');
         if (!selected.length) return toast(L('Select at least one person', 'اختر شخصاً واحداً على الأقل'), '', 'warning');
         if (!evidence) return toast(L('Record the evidence', 'سجّل الإثبات'), '', 'warning');
@@ -175,17 +183,9 @@ export function meetingNew(gid = curGroup()) {
           <input type="checkbox" id="m_specific" />
           <span>{L('Invite specific group members', 'دعوة أعضاء محدّدين من المجموعة')}</span>
         </label>{' '}
-        <fieldset className="formrow" id="m_people" hidden>
-          <legend className="label">{L('Participants', 'المشاركون')}</legend>
-          <div className="choice-grid">
-            {detail.roster.map((r, i) => (
-              <label key={i} className="check">
-                <input type="checkbox" defaultValue={r.p} />
-                <span>{L(D.person(r.p)?.lat || r.p, D.person(r.p)?.ar || r.p)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <div id="m_people" hidden>
+          {participantsField('m_participants', detail)}
+        </div>
       </>
     ),
     foot: (
@@ -264,7 +264,7 @@ export function meetingNew(gid = curGroup()) {
             'warning'
           );
         const participants = el.querySelector('#m_specific').checked
-          ? [...el.querySelectorAll('#m_people input:checked')].map(input => input.value)
+          ? selectedIds(el.querySelector('#m_participants'))
           : [];
         if (el.querySelector('#m_specific').checked && !participants.length)
           return toast(L('Choose at least one participant', 'اختر مشاركاً واحداً على الأقل'), '', 'warning');
@@ -363,17 +363,9 @@ export function meetingEdit(id) {
           <input type="checkbox" id="me_specific" defaultChecked={!!meeting.participants?.length} />
           <span>{L('Invite specific group members', 'دعوة أعضاء محدّدين من المجموعة')}</span>
         </label>{' '}
-        <fieldset className="formrow" id="me_people" hidden={!meeting.participants?.length}>
-          <legend className="label">{L('Participants', 'المشاركون')}</legend>
-          <div className="choice-grid">
-            {gd().roster.map((r, i) => (
-              <label key={i} className="check">
-                <input type="checkbox" defaultValue={r.p} defaultChecked={!!meeting.participants?.includes(r.p)} />
-                <span>{L(D.person(r.p)?.lat || r.p, D.person(r.p)?.ar || r.p)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>{' '}
+        <div id="me_people" hidden={!meeting.participants?.length}>
+          {participantsField('me_participants', gd(), meeting.participants || [])}
+        </div>{' '}
         <p className="t-caption dim">
           {is('secretary')
             ? L('Update the meeting date, place and invited members.', 'عدّل موعد الاجتماع ومكانه والأعضاء المدعوين.')
@@ -412,7 +404,7 @@ export function meetingEdit(id) {
         if (gd().meetings.some(x => x !== meeting && x.d === d && x.t === t))
           return toast(L('Meeting already exists', 'الاجتماع موجود'), '', 'warning');
         const participants = el.querySelector('#me_specific').checked
-          ? [...el.querySelectorAll('#me_people input:checked')].map(x => x.value)
+          ? selectedIds(el.querySelector('#me_participants'))
           : [];
         if (el.querySelector('#me_specific').checked && !participants.length)
           return toast(L('Choose at least one participant', 'اختر مشاركاً واحداً على الأقل'), '', 'warning');
