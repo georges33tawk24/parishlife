@@ -15,6 +15,7 @@ import { loadSession } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
 import { editHomepage } from '../communicate/homepage-editor.jsx';
 import { useLoad } from './use-load.js';
+import { Select } from '../../ui/components.jsx';
 import { L, Row, Section, ReferenceBox, openForm, shortDay } from './workspace-forms.jsx';
 import { Appointments } from './workspace-appointments.jsx';
 import { AccessAndBilling } from './workspace-billing.jsx';
@@ -187,7 +188,7 @@ function historyDrawer(parish) {
   );
 }
 
-function Organizations({ data, reload }) {
+function Organizations({ data, reload, mode = 'lists' }) {
   const { scopes, archdioceses, parishes } = data;
   const bishopOf = new Set(scopes.archdioceses.filter(a => a.kinds.includes('Bishop')).map(a => a.id));
   const archOptions = scopes.archdioceses.map(a => [a.id, a.name || a.id]);
@@ -418,21 +419,10 @@ function Organizations({ data, reload }) {
     return reload();
   };
   const operator = scopes.operator;
+  if (mode === 'register')
+    return <Registration data={data} registerArchdiocese={registerArchdiocese} registerParish={registerParish} />;
   return (
     <>
-      <div className="collection-toolbar">
-        <button className="btn btn-secondary" data-new-archdiocese="" onClick={registerArchdiocese}>
-          {L('Register an archdiocese', 'تسجيل أبرشية')}
-        </button>
-        <button className="btn btn-primary" data-new-parish="" onClick={registerParish}>
-          {L('Register a parish', 'تسجيل رعية')}
-        </button>
-        {operator ? (
-          <button className="btn btn-secondary" data-homepage="" onClick={() => editHomepage()}>
-            {L('Homepage', 'الصفحة الرئيسية')}
-          </button>
-        ) : null}
-      </div>
       <Section title={L('Archdioceses', 'الأبرشيات')}>
         {archdioceses.length ? (
           archdioceses.map(a => (
@@ -607,8 +597,145 @@ function Identity() {
   );
 }
 
+/* Registration (owner, 28 November 2026): every way to add something, one card each, instead of buttons spread over the
+   Overview. Registering opens its form here; appointments, office access and super admins open the tab that holds them,
+   and a person is added from the chosen parish's People page. */
+function Registration({ data, registerArchdiocese, registerParish }) {
+  const operator = data.scopes.operator;
+  const [parish, setParish] = useState(data.parishes[0]?.id || '');
+  const Card = ({ title, body, children, ...rest }) => (
+    <article className="reg-card" {...rest}>
+      <h3>{title}</h3>
+      <p>{body}</p>
+      <div className="reg-acts">{children}</div>
+    </article>
+  );
+  return (
+    <div className="reg-grid">
+      {operator ? (
+        <Card
+          title={L('An archdiocese', 'أبرشية')}
+          body={L('Register it; a super admin verifies it.', 'سجّلها؛ يوثّقها مشرف عام.')}
+          data-reg="archdiocese"
+        >
+          <button className="btn btn-primary" data-new-archdiocese="" onClick={registerArchdiocese}>
+            {L('Register an archdiocese', 'تسجيل أبرشية')}
+          </button>
+        </Card>
+      ) : null}
+      <Card
+        title={L('A parish', 'رعية')}
+        body={L(
+          'Under its archdiocese it is verified at once; then appoint its priest.',
+          'تحت أبرشيتها تُوثَّق فوراً؛ ثم عيّن كاهنها.'
+        )}
+        data-reg="parish"
+      >
+        <button className="btn btn-primary" data-new-parish="" onClick={registerParish}>
+          {L('Register a parish', 'تسجيل رعية')}
+        </button>
+      </Card>
+      {operator ? (
+        <Card
+          title={L('A bishop', 'مطران')}
+          body={L('Propose the bishop of an archdiocese; the nominee accepts.', 'اقترح مطران أبرشية؛ يقبل المرشّح.')}
+          data-reg="bishop"
+        >
+          <a className="btn btn-secondary" href="#/workspace/appointments">
+            {L('Appoint a bishop', 'تعيين مطران')}
+          </a>
+        </Card>
+      ) : null}
+      <Card
+        title={L('A priest or archdiocese staff', 'كاهن أو موظف أبرشية')}
+        body={L('Appoint a parish priest or an archdiocese administrator.', 'عيّن كاهن رعية أو مشرفاً في الأبرشية.')}
+        data-reg="priest"
+      >
+        <a className="btn btn-secondary" href="#/workspace/appointments">
+          {L('Appoint a priest or administrator', 'تعيين كاهن أو مشرف')}
+        </a>
+      </Card>
+      <Card
+        title={L('A parish administrator or office helper', 'مشرف رعية أو مساعد في المكتب')}
+        body={L(
+          'Give someone office access in a parish: administrator, secretary, treasurer, with the permissions you tick.',
+          'امنح أحداً صلاحية في مكتب رعية: مشرف، أمين سر، أمين صندوق، بالصلاحيات التي تختارها.'
+        )}
+        data-reg="access"
+      >
+        <a className="btn btn-secondary" href="#/workspace/access">
+          {L('Give office access', 'منح صلاحية مكتب')}
+        </a>
+      </Card>
+      {data.parishes.length ? (
+        <Card
+          title={L('A person', 'شخص')}
+          body={L(
+            "Add someone to a parish's register. A person in no parish yet is added when they register or follow one.",
+            'أضف أحداً إلى سجل رعية. الشخص الذي لا ينتمي إلى رعية بعد يُضاف عندما يسجّل أو يتابع رعية.'
+          )}
+          data-reg="person"
+        >
+          <Select value={parish} onChange={e => setParish(e.target.value)} aria-label={L('Parish', 'الرعية')}>
+            {data.parishes.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+          <a className="btn btn-secondary" href={`?parish=${encodeURIComponent(parish)}#/people`}>
+            {L('Add a person there', 'إضافة شخص فيها')}
+          </a>
+        </Card>
+      ) : null}
+      {operator ? (
+        <Card
+          title={L('A super admin', 'مشرف عام')}
+          body={L('Someone who can do anything, like Georges and Colin.', 'شخص يستطيع فعل أي شيء، مثل جورج وكولين.')}
+          data-reg="superadmin"
+        >
+          <a className="btn btn-secondary" href="#/workspace/platform">
+            {L('Make someone a super admin', 'تعيين مشرف عام')}
+          </a>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
+
+/* The public homepage, on its own tab: what it shows and the editor. */
+function Homepage() {
+  return (
+    <section className="reg-card reg-wide" data-homepage-tab="">
+      <h3>{L('ParishLife homepage', 'الصفحة الرئيسية لـ ParishLife')}</h3>
+      <p>
+        {L(
+          'The words, numbers and photographs on the public home page that everyone sees first.',
+          'الكلمات والأرقام والصور على الصفحة الرئيسية العامة التي يراها الجميع أولاً.'
+        )}
+      </p>
+      <div className="reg-acts">
+        <button className="btn btn-primary" data-homepage="" onClick={() => editHomepage()}>
+          {L('Edit the homepage', 'تعديل الصفحة الرئيسية')}
+        </button>
+        <a className="btn btn-secondary" href="public.html" target="_blank" rel="noopener">
+          {L('View it', 'عرضها')}
+        </a>
+      </div>
+    </section>
+  );
+}
+
 const TABS = operator => [
-  operator ? ['', 'Overview', 'نظرة عامة'] : ['', 'Organizations', 'المؤسسات'],
+  ['', 'Organizations', 'المؤسسات'],
+  ['register', 'Registration', 'التسجيل'],
+  ...(operator
+    ? [
+        ['followup', 'Parish follow-up', 'متابعة الرعايا'],
+        ['analytics', 'Analytics', 'التحليلات'],
+        ['homepage', 'Homepage', 'الصفحة الرئيسية']
+      ]
+    : []),
   ['appointments', 'Appointments', 'التعيينات'],
   ['access', 'Access and billing', 'الصلاحيات والاشتراك'],
   ...(operator ? [['platform', 'Platform', 'المنصة']] : [])
@@ -624,7 +751,9 @@ const openFromPlatform = reload => async (kind, id) => {
 
 export function WorkspacePage({ params: [tab = ''] = [] }) {
   if (S.route === 'assignments') tab = 'appointments';
-  tab = ['appointments', 'access', 'platform'].includes(tab) ? tab : '';
+  tab = ['register', 'followup', 'analytics', 'homepage', 'appointments', 'access', 'platform'].includes(tab)
+    ? tab
+    : '';
   const orgs = useLoad(loadOrganizations, []);
   return (
     <>
@@ -635,7 +764,9 @@ export function WorkspacePage({ params: [tab = ''] = [] }) {
           'الرعايا والأبرشيات والتعيينات والصلاحيات والاشتراك ضمن الصلاحيات التي تملكها.'
         )}
       />
-      <TabBar base="workspace" items={TABS(orgs.data?.scopes.operator)} active={tab} />
+      <div className="tabs-roomy">
+        <TabBar base="workspace" items={TABS(orgs.data?.scopes.operator)} active={tab} />
+      </div>
       <div data-workspace="" aria-live="polite">
         {orgs.error ? <p className="alert alert-danger">{orgs.error}</p> : null}
         {!orgs.data && !orgs.error ? <p role="status">{L('Loading administration…', 'جارٍ تحميل الإدارة…')}</p> : null}
@@ -646,11 +777,16 @@ export function WorkspacePage({ params: [tab = ''] = [] }) {
             <AccessAndBilling data={orgs.data} reload={orgs.reload} />
           ) : tab === 'platform' ? (
             <Platform data={orgs.data} open={openFromPlatform(orgs.reload)} />
+          ) : tab === 'register' ? (
+            <Organizations data={orgs.data} reload={orgs.reload} mode="register" />
+          ) : tab === 'followup' && orgs.data.scopes.operator ? (
+            <PlatformOverview part="followup" />
+          ) : tab === 'analytics' && orgs.data.scopes.operator ? (
+            <PlatformOverview part="analytics" />
+          ) : tab === 'homepage' && orgs.data.scopes.operator ? (
+            <Homepage />
           ) : (
-            <>
-              {orgs.data.scopes.operator ? <PlatformOverview /> : null}
-              <Organizations data={orgs.data} reload={orgs.reload} />
-            </>
+            <Organizations data={orgs.data} reload={orgs.reload} />
           )
         ) : null}
         {orgs.data && !orgs.data.parishes.length && !orgs.data.archdioceses.length && tab === '' ? (

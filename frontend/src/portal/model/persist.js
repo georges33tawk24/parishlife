@@ -81,10 +81,18 @@ function emptyParish(parish) {
    the reason, instead of stopping the whole portal. An ended session (401) still stops it. */
 export const loadFailures = new Map(); // portal page → why its module did not load
 
+/* How far a parish has loaded, for the switching screen (shell/Portal.jsx): a page signal after each module. */
+const progress = (done, total) =>
+  typeof window !== 'undefined' &&
+  document.dispatchEvent(new CustomEvent('parish-loading', { detail: { done, total } }));
+
 export async function hydrate() {
   const parish = session.parishes.find(p => p.id === session.parishId);
   const d = emptyParish(parish);
   loadFailures.clear();
+  let done = 0;
+  const total = parish ? MODULES.length : MODULES.filter(m => !m.keys.length).length;
+  progress(0, total);
   const load = async (m, ready) => {
     try {
       await m.load(parish, d, ready);
@@ -93,6 +101,8 @@ export async function hydrate() {
       const fresh = emptyParish(parish);
       for (const k of m.keys) d[k] = fresh[k];
       for (const r of m.routes) loadFailures.set(r, error.message);
+    } finally {
+      progress(++done, total);
     }
   };
   /* Every module at once: each fills only its own collections, so they need not wait for each other. A module

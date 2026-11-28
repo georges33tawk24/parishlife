@@ -565,6 +565,48 @@ function Notifications() {
 /* ---------------- the shell ---------------- */
 
 /* The switcher's churches; with more than eight (a super admin sees every verified church) a search box narrows them. */
+/* Where the account is working now, in the switcher: a green dot and the words, on a highlighted row. */
+const Here = () => (
+  <span className="here">
+    <span className="here-dot" aria-hidden="true"></span>
+    {t('You are here', 'أنت هنا')}
+  </span>
+);
+
+/* While a parish (or the administration) opens: how much has loaded and about how long is left. */
+function Switching({ to }) {
+  const [step, setStep] = useState({ done: 0, total: 0 });
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const on = e => setStep(e.detail);
+    document.addEventListener('parish-loading', on);
+    const timer = setInterval(() => tick(n => n + 1), 500);
+    return () => {
+      document.removeEventListener('parish-loading', on);
+      clearInterval(timer);
+    };
+  }, []);
+  const share = step.total ? step.done / step.total : 0;
+  const elapsed = (Date.now() - to.started) / 1000;
+  const left = step.done ? Math.max(1, Math.round((elapsed / step.done) * (step.total - step.done))) : null;
+  return (
+    <div className="switching" role="status" aria-live="polite" data-switching="">
+      <div className="switching-card">
+        <p className="switching-to">{t(`Opening ${to.name}`, `جارٍ فتح ${to.name}`)}</p>
+        <div className="switching-bar" aria-hidden="true">
+          <span style={{ width: `${Math.max(6, share * 100)}%` }}></span>
+        </div>
+        <p className="help">
+          {step.total
+            ? t(`${step.done} of ${step.total} parts loaded`, `حُمّل ${step.done} من ${step.total} أجزاء`) +
+              (left && step.done < step.total ? t(` · about ${left} s left`, ` · حوالى ${left} ث متبقية`) : '')
+            : t('Starting…', 'جارٍ البدء…')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function ParishChoices({ onPick }) {
   const [q, setQ] = useState('');
   const all = session.parishes;
@@ -584,17 +626,19 @@ function ParishChoices({ onPick }) {
         />
       ) : null}
       {shown.slice(0, 200).map(x => (
-        <button key={x.id} className="ac-opt" data-parish={x.id} onClick={() => onPick(x.id)}>
+        <button
+          key={x.id}
+          className="ac-opt"
+          data-parish={x.id}
+          aria-current={x.id === session.parishId ? 'true' : undefined}
+          onClick={() => onPick(x.id)}
+        >
           <span className="avatar">{t(x.name, x.nameAr || x.name).slice(0, 1)}</span>
           <span>
             <b>{t(x.name, x.nameAr || x.name)}</b>
             {x.town ? <small>{x.town}</small> : null}
           </span>
-          {x.id === session.parishId ? (
-            <span style={{ marginInlineStart: 'auto', color: 'var(--primary)' }}>
-              <Icon name="check" size={16} />
-            </span>
-          ) : null}
+          {x.id === session.parishId ? <Here /> : null}
         </button>
       ))}
       {q && !shown.length ? <p className="help">{t('No church matches.', 'لا كنيسة مطابقة.')}</p> : null}
@@ -608,6 +652,7 @@ export function Portal() {
   const [railOpen, setRailOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(S.collapsed);
   const [palette, setPalette] = useState(false);
+  const [switching, setSwitching] = useState(null);
   useTooltips();
 
   const loginScreen = (error = '') => setScreen({ kind: 'auth', error, at: Date.now() });
@@ -815,10 +860,12 @@ export function Portal() {
       return false;
     }
     const previous = session.parishId;
+    closeOverlays();
+    setSwitching({ name: t(x.name, x.nameAr || x.name), started: Date.now() });
     selectParish(x.id);
     S.role = session.user.role;
     try {
-      await hydrate();
+      await hydrate().finally(() => setSwitching(null));
       closeOverlays();
       renderAll();
       const here = role();
@@ -841,9 +888,13 @@ export function Portal() {
   /* Back from a parish to the ParishLife administration (super admins only). */
   const switchToPlatform = async () => {
     if (!session.parishId || !confirmPlanNavigation() || !(await persist())) return;
+    closeOverlays();
+    setSwitching({ name: t('ParishLife administration', 'إدارة ParishLife'), started: Date.now() });
     selectParish(null);
     S.role = session.user.role;
-    await hydrate().catch(() => {});
+    await hydrate()
+      .catch(() => {})
+      .finally(() => setSwitching(null));
     closeOverlays();
     location.hash = '#/workspace';
     renderAll();
@@ -865,12 +916,18 @@ export function Portal() {
             {t(PARISH.eparchy, PARISH.eparchyAr)}
           </div>
           {session.accountUser?.role === 'super_admin' ? (
-            <button className="ac-opt" data-parish="" onClick={switchToPlatform}>
+            <button
+              className="ac-opt"
+              data-parish=""
+              aria-current={!session.parishId ? 'true' : undefined}
+              onClick={switchToPlatform}
+            >
               <span className="avatar">P</span>
               <span>
                 <b>{t('ParishLife administration', 'إدارة ParishLife')}</b>
                 <small>{t('Every church and archdiocese', 'كل الكنائس والأبرشيات')}</small>
               </span>
+              {!session.parishId ? <Here /> : null}
             </button>
           ) : null}
           <ParishChoices onPick={switchParish} />
@@ -1239,6 +1296,7 @@ export function Portal() {
       </div>
       <Palette open={palette} onClose={() => setPalette(false)} />
       <CallLayer />
+      {switching ? <Switching to={switching} /> : null}
       <OverlayHost />
     </>
   );
