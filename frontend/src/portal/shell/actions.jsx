@@ -13,7 +13,6 @@ import {
   avatarRemove,
   bulkGroup,
   familyAdd,
-  invite,
   personEdit,
   portalCompare,
   portalDecide,
@@ -28,7 +27,6 @@ import {
   remind
 } from '../features/communicate/messaging-dialogs.jsx';
 import { dupDismiss, dupMerge } from '../features/records/people-duplicates.jsx';
-import { rotaRemove, rotaSwap } from '../features/parish-life/rota-dialogs.jsx';
 import { downloadICS, eventCancel, eventDuplicate } from '../features/parish-life/calendar-dialogs.jsx';
 import { lineEdit, lineReverse, statement, statementsAll } from '../features/money/money-dialogs.jsx';
 import {
@@ -296,19 +294,6 @@ export const VERBS = {
   },
 
   /* volunteers -------------------------------------------------- */
-  'sub-invite': (btn, pid) => {
-    for (const tm of D.ROTA.teams) {
-      const slot = tm.filled.find(f => !f.p || f.s === 'declined');
-      if (slot) {
-        slot.p = pid;
-        slot.s = 'pending';
-        break;
-      }
-    }
-    closeOverlays();
-    refresh();
-    ok(L('Invitation sent', 'أُرسلت الدعوة'), L('They have until Monday to reply.', 'لديه مهلة حتى الإثنين للردّ.'));
-  },
   'vol-add': () => CR.create('volunteer'),
 
   'notice-add': () => CR.create('notice'),
@@ -460,9 +445,6 @@ export const VERBS = {
   },
   remind: (b, a) => remind(a || 'rota'),
   broadcast: () => broadcast(),
-  'rota-fill': (b, a) => invite('rota', a),
-  'rota-remove': (b, a) => rotaRemove(a),
-  'rota-swap': (b, a) => rotaSwap(b, a),
   'share-cert': () =>
     share({
       title: L('Certificate', 'شهادة'),
