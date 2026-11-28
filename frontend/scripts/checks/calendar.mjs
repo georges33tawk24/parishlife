@@ -223,6 +223,8 @@ const liturgical = lang => ({
 
 let denyMusic = false;
 const eventWindows = []; // [start, end] of every calendar list asked for
+let eventVersion = 0, // the version a single-event read answers, bumped by each action
+  refuseAction = ''; // an action the stand-in refuses, as the API does for a missing permission
 const NAMES = { 'acct-1': 'Test Account', 'acct-2': 'Fr. Test Priest' };
 const { sent } = mockApi((method, path, body) => {
   const [route, query = ''] = path.split('?');
@@ -241,7 +243,14 @@ const { sent } = mockApi((method, path, body) => {
   if (route === 'parishes/P/calendar/events' && method === 'POST') return json(200, { ...body, id: 'e9' });
   if (/^parishes\/P\/calendar\/events\/\w+$/.test(route) && method === 'PUT') return json(200, body);
   if (route === 'parishes/P/calendar/series') return json(200, []);
-  if (/^parishes\/P\/calendar\/events\/\w+\/actions$/.test(route)) return json(200, {});
+  if (/^parishes\/P\/calendar\/events\/\w+$/.test(route) && method === 'GET')
+    return json(200, { value: { id: route.split('/').pop() }, version: `v-fresh-${eventVersion}` });
+  if (/^parishes\/P\/calendar\/events\/\w+\/actions$/.test(route)) {
+    if (body.action === refuseAction)
+      return json(403, { status: 403, title: 'forbidden', detail: 'You need schedule.publish to publish.' });
+    eventVersion++;
+    return json(200, {});
+  }
   if (route === 'parishes/P/account-names')
     return json(
       200,
@@ -518,6 +527,33 @@ assert.ok(
   D.EVENTS.some(e => e.id === 'e2'),
   'a removed event comes back: events are cancelled, not deleted'
 );
+// ---- a new event shown at once: confirm, then publish, each with the version read just before it
+{
+  eventVersion = 0;
+  const before = sent.length;
+  assert.equal(await M.confirmAndPublish('e9', true), null, 'both steps done');
+  assert.deepEqual(
+    sent.slice(before).map(([m, p, b]) => [m, p, b.action, b.version]),
+    [
+      ['POST', 'parishes/P/calendar/events/e9/actions', 'confirm', 'v-fresh-0'],
+      ['POST', 'parishes/P/calendar/events/e9/actions', 'publish', 'v-fresh-1']
+    ],
+    'the version confirm produced is read again before publishing'
+  );
+  refuseAction = 'publish';
+  assert.deepEqual(
+    await M.confirmAndPublish('e9', true),
+    { step: 'publish', message: 'You need schedule.publish to publish.' },
+    'a refused step is reported with the API reason; the confirm before it stays done'
+  );
+  refuseAction = 'confirm';
+  const at = sent.length;
+  assert.equal((await M.confirmAndPublish('e9', false)).step, 'confirm');
+  assert.equal(sent.length, at + 1, 'nothing is tried after a refused step');
+  refuseAction = '';
+  assert.equal(await M.confirmAndPublish('e9'), null, 'parishioners only: confirm alone');
+}
+
 // ---- event templates: created, edited with their version, archived when removed
 D.EVENT_TEMPLATES.push({
   id: 'tpl-new',

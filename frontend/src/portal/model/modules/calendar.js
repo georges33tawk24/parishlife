@@ -3,7 +3,7 @@
    the music library, and the member's and priest's schedules.
    Main members: keys (the view-model collections this module owns), routes (the portal pages it feeds),
    load (fills those collections), save (sends what changed), and the direct calls the screens make for
-   workflows a snapshot diff cannot express: eventAction, planAction, planCelebrants, withdrawMusic,
+   workflows a snapshot diff cannot express: eventAction, confirmAndPublish, planAction, planCelebrants, withdrawMusic,
    restoreMusicVersion, loadSchedule, downloadSchedule, wantRange, zonedInstant, localParts.
 
    Arabic twins (titleAr, descriptionAr, nameAr, ar, noteAr, occasionAr) are stored as typed and are null
@@ -756,6 +756,21 @@ export function eventAction(event, action, reason) {
     action,
     reason: reason || null
   });
+}
+
+/* Confirms an event (parishioners see it) and, when asked, publishes it (the public site), reading the event's
+   current version before each step since each step changes it. Resolves null when done, else the refused step
+   and the API's reason; a step already done stays done. */
+export async function confirmAndPublish(id, publish = false) {
+  for (const action of publish ? ['confirm', 'publish'] : ['confirm']) {
+    try {
+      const row = await parishAPI(`calendar/events/${enc(id)}`);
+      await eventAction({ id, version: row.version }, action);
+    } catch (error) {
+      return { step: action, message: error.message };
+    }
+  }
+  return null;
 }
 
 /* A plan's order and header. Only drafts and returned plans can change; the API says so otherwise. */

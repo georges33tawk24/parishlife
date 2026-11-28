@@ -1,7 +1,9 @@
 /* The parish calendar: month, week and list views of the parish's events and the approved liturgical days,
    printing the month, and the event drawer (when, status, audience, publication) with new, edit, repeat and
-   the lifecycle steps. A new event can open registration: its registration form is then created as a draft.
-   Main members: calendar (the page and its mount), eventDrawer, eventForm, templateDrawer, fromTemplate.
+   the lifecycle steps. A new event is saved as a draft; the form can also show it to parishioners at once
+   (confirm) and on the public site (publish), and open registration (its form is created as a draft).
+   Main members: calendar (the page and its mount), eventDrawer, eventForm, afterCreate, templateDrawer,
+   fromTemplate.
    The API stores a title and its optional Arabic twin, kind, start and end with a time zone, an audience
    (public, parish, private), a description and its Arabic twin, and a status. The Templates tab manages event
    templates, which only prefill a new draft. Rooms, capacity, RSVPs and tasks have no calendar route, so the
@@ -16,7 +18,7 @@ import { need } from '../../shared/dialogs.jsx';
 import { printWeekDialog, priestScheduleDialog } from './schedules.jsx';
 import { EVENTS, EVENT_DETAIL, EVENT_TEMPLATES, FEASTS, PARISH } from '../../model/data.js';
 import { hydrate, persist } from '../../model/persist.js';
-import { defaultZone, wantRange } from '../../model/modules/calendar.js';
+import { confirmAndPublish, defaultZone, wantRange } from '../../model/modules/calendar.js';
 import { act, draftRegistration, WINDOW_AFTER } from '../../model/modules/registrations.js';
 import { selectRegistration } from '../../model/event-workflows.js';
 import { eventStep } from './calendar-dialogs.jsx';
@@ -410,6 +412,30 @@ function eventForm(pre) {
           <C.Stepper label={L('Days between repeats', 'الأيام بين المرات')} value={7} id="ev_every" />
         </div>
       )}
+      {pre?.id ? (
+        ''
+      ) : (
+        <div className="formgrid">
+          <div className="formrow">
+            <label className="label" htmlFor="ev_show">
+              {L('Show it to parishioners now?', 'إظهاره لأبناء الرعية الآن؟')}
+            </label>{' '}
+            <Select id="ev_show" defaultValue="yes">
+              <option value="yes">{L('Yes', 'نعم')}</option>
+              <option value="no">{L('No — keep it as a draft', 'لا — أبقِه مسودة')}</option>
+            </Select>
+          </div>{' '}
+          <div className="formrow" data-ev-public="">
+            <label className="label" htmlFor="ev_public">
+              {L('Also show it on the public site?', 'إظهاره أيضاً على الموقع العام؟')}
+            </label>{' '}
+            <Select id="ev_public" defaultValue="yes">
+              <option value="yes">{L('Yes', 'نعم')}</option>
+              <option value="no">{L('No', 'لا')}</option>
+            </Select>
+          </div>
+        </div>
+      )}
       {pre?.id || !canSee('registrations') ? (
         ''
       ) : (
@@ -433,13 +459,69 @@ function eventForm(pre) {
   );
 }
 
-/* After a new event is saved with "Open registration": its registration form is created as a draft with
-   starting terms (draftRegistration, the call the Registrations page makes) and the office is told where to
-   complete it. known: the event ids before the save; a series gets the form for its first date. */
-async function openRegistration(title, known) {
+/* After a new event is saved: the events the save created (known: the ids before it; a series makes several)
+   are shown to parishioners and on the public site when asked, then get a registration form when asked. */
+async function afterCreate(title, known, { show, publish, register }) {
   const created = EVENTS.filter(x => !known.has(x.id) && x.title === title).sort((a, b) =>
     (a.d + a.t).localeCompare(b.d + b.t)
-  )[0];
+  );
+  if (show) await showEvents(created, publish);
+  if (register) await openRegistration(created[0]);
+}
+
+/* Confirms each new event and, when asked, publishes it (confirmAndPublish reads the current version before
+   each step). A refused step keeps the event as it is; the toast gives the API's reason and the step left,
+   which the event's own Confirm and Publish buttons do later. */
+async function showEvents(created, publish) {
+  let refused = created.length
+      ? null
+      : {
+          step: 'confirm',
+          message: L('The new event was not found after saving.', 'لم يُعثر على الحدث الجديد بعد الحفظ.')
+        },
+    done = 0;
+  for (const e of created) {
+    refused = await confirmAndPublish(e.id, publish);
+    if (refused) break;
+    done++;
+  }
+  await hydrate();
+  bus.refresh();
+  if (!refused)
+    return toast(
+      publish
+        ? L('Shown to parishioners and on the public site', 'ظاهر لأبناء الرعية وعلى الموقع العام')
+        : L('Shown to parishioners', 'ظاهر لأبناء الرعية'),
+      created.length > 1 ? L(`${created.length} dates`, `عدد المواعيد: ${created.length}`) : created[0].title,
+      'success'
+    );
+  const left =
+    refused.step === 'confirm'
+      ? publish
+        ? L('Left to do: open the event, choose Confirm, then Publish.', 'المتبقّي: افتح الحدث واختر «تثبيت» ثم «نشر».')
+        : L('Left to do: open the event and choose Confirm.', 'المتبقّي: افتح الحدث واختر «تثبيت».')
+      : L('Left to do: open the event and choose Publish.', 'المتبقّي: افتح الحدث واختر «نشر».');
+  toast(
+    refused.step === 'confirm'
+      ? L('Saved as a draft, not yet shown to parishioners', 'حُفظ كمسودة ولم يظهر بعد لأبناء الرعية')
+      : L('Shown to parishioners, not yet on the public site', 'ظاهر لأبناء الرعية وليس بعد على الموقع العام'),
+    [
+      refused.message,
+      created.length > 1
+        ? L(`${done} of ${created.length} dates done.`, `أُنجز ${done} من ${created.length} مواعيد.`)
+        : '',
+      left
+    ]
+      .filter(Boolean)
+      .join(' '),
+    'warning'
+  );
+}
+
+/* "Open registration": the new event's registration form is created as a draft with starting terms
+   (draftRegistration, the call the Registrations page makes) and the office is told where to complete it.
+   A series gets the form for its first date. */
+async function openRegistration(created) {
   const there = {
     action: { label: L('Open Registrations', 'فتح التسجيلات'), fn: () => (location.hash = '#/registrations') }
   };
@@ -482,8 +564,8 @@ function eventDrawer(id, isNew = false, pre = null) {
       sub: pre?.id
         ? L('Only a draft can be changed.', 'يمكن تعديل المسودة فقط.')
         : L(
-            'It is saved as a draft. Confirm it, then publish it to the public calendar.',
-            'يُحفظ كمسودة. ثبّته ثم انشره على الرزنامة العامة.'
+            'Parishioners see it once it is confirmed, and the public site once it is published. Choose below whether to do that now; otherwise it stays a draft.',
+            'يراه أبناء الرعية بعد تثبيته، ويظهر على الموقع العام بعد نشره. اختر أدناه إن كنت تريد ذلك الآن؛ وإلا يبقى مسودة.'
           ),
       body: eventForm(pre),
       foot: (
@@ -498,11 +580,20 @@ function eventDrawer(id, isNew = false, pre = null) {
       ),
       onMount(el) {
         const v = sel => el.querySelector(sel)?.value ?? '';
+        /* the public-site question applies to a public event that is shown at all */
+        const publicRow = el.querySelector('[data-ev-public]');
+        const sync = () => {
+          if (publicRow) publicRow.hidden = v('#ev_visibility') !== 'public' || v('#ev_show') !== 'yes';
+        };
         const kindChanged = () => {
           // appointments are private in the API
           if (v('#ev_cat') === 'Appointment') el.querySelector('#ev_visibility').value = 'private';
+          sync();
         };
         el.querySelector('#ev_cat').addEventListener('change', kindChanged);
+        el.querySelector('#ev_visibility').addEventListener('change', sync);
+        el.querySelector('#ev_show')?.addEventListener('change', sync);
+        sync();
         el.querySelector('#ok').addEventListener('click', async () => {
           if (!need(el, '#ev_t', L('Give the event a title', 'أعطِ الحدث عنواناً'))) return;
           if (!need(el, '#ev_to', L('Ends before it starts', 'ينتهي قبل أن يبدأ'), to => to > v('#ev_from'))) return;
@@ -523,7 +614,9 @@ function eventDrawer(id, isNew = false, pre = null) {
           };
           const copies = Math.max(1, Math.min(52, Number(v('#ev_count')) || 1)),
             every = Math.max(1, Math.min(366, Number(v('#ev_every')) || 7));
-          const register = v('#ev_reg') === 'yes';
+          const register = v('#ev_reg') === 'yes',
+            show = v('#ev_show') === 'yes',
+            publish = show && fields.visibility === 'public' && v('#ev_public') === 'yes';
           if (
             register &&
             !need(
@@ -565,7 +658,7 @@ function eventDrawer(id, isNew = false, pre = null) {
               `${fields.title} · ${fmtDate(fields.d)} ${fields.t}`,
               'success'
             );
-            if (register) openRegistration(fields.title, known);
+            if (!pre?.id && (show || register)) afterCreate(fields.title, known, { show, publish, register });
           } else button.disabled = false;
         });
       }
