@@ -53,6 +53,12 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         return await parishes.GetAsync(parish, ct) ?? throw Missing();
     }
 
+    private async Task<bool> DelegatedAsync(string parish, CancellationToken ct)
+    {
+        try { await access.RequireAsync(parish, Permissions.ClergyApprove, ct); return true; }
+        catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { return false; }
+    }
+
     private async Task<bool> IsPriestAsync(string parish, string account, CancellationToken ct)
     {
         try { await clergy.RequireAsync(parish, account, "Priest", ct); return true; }
@@ -85,7 +91,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         return Project(item);
     }
 
-    // A group request: first communion or confirmation cases for several people at once, sharing the facts and requested date. Each person
+    // A group request: cases of one sacrament (any but marriage) for several people at once, sharing the facts and requested date. Each person
     // is checked as a single request would be (an active, unarchived person of this parish without an active or registered case of that
     // sacrament); the people who pass get one case each, all committed in one transaction together with the per-person results, and the
     // others are reported with the reason. Resending the same operation returns the stored results and opens nothing new. When nobody
@@ -93,8 +99,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
     public async Task<SacramentBatchResultDto> CreateBatchAsync(string parish, CreateSacramentBatchDto request, CancellationToken ct)
     {
         var root = await OfficeAsync(parish, ct);
-        if (request.Sacrament is not ("FirstCommunion" or "Confirmation"))
-            throw new DomainException("invalid_input", "Only first communion and confirmation are requested for several people at once; request other sacraments one person at a time.");
+        // Every sacrament but marriage (a couple, one request) may be asked for several people at once (owner, 28 November 2026).
+        if (!Kinds.Contains(request.Sacrament, StringComparer.Ordinal) || request.Sacrament == "Marriage")
+            throw new DomainException("invalid_input", "A marriage is one request for the couple; other sacraments may be requested for several people at once.");
         var op = actor.CreateOperation(request.OperationId, request, clock, "sacrament-batch:v1:" + parish);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
             return await BatchResultAsync(parish, prior.Id, ct);
@@ -115,7 +122,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                 entries.Add(new SacramentBatchEntry { PersonId = person, ErrorCode = "resource_not_found", Message = "This person is not an active person of this parish." });
                 continue;
             }
-            if ((await CasesAsync(parish, person, ct)).Any(r => r.Kind == request.Sacrament && r.Status is not ("Declined" or "Cancelled")))
+            // Anointing of the sick and other records may be repeated; the rest are received once.
+            if (request.Sacrament is not ("Anointing" or "Other")
+                && (await CasesAsync(parish, person, ct)).Any(r => r.Kind == request.Sacrament && r.Status is not ("Declined" or "Cancelled")))
             {
                 entries.Add(new SacramentBatchEntry
                 {
@@ -182,6 +191,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             root = await PriestAsync(parish, ct);
         else if (decision && await IsPriestAsync(parish, actor.AccountId, ct))
             root = await PriestAsync(parish, ct);
+        // Office staff the priest handed his decisions to (a grant allowing clergy.approve) decide too (owner, 28 November 2026).
+        else if (decision && await DelegatedAsync(parish, ct))
+            root = await OfficeAsync(parish, ct);
         else
         {
             root = await OfficeAsync(parish, ct);

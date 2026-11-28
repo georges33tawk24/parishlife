@@ -1,5 +1,6 @@
 // Purpose: resolves the current actor's evidenced bishop authority from the authoritative archdiocese partition.
-// Main functions: RequireBishopAsync and RequireBishopAppointmentAsync check current identity, lockout, MFA, exact scope and accepted office.
+// Main functions: RequireBishopAsync and RequireBishopAppointmentAsync check current identity, lockout, MFA, exact scope and accepted office;
+// a current super admin passes in the seated bishop's place.
 
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Repositories.Organizations;
@@ -12,7 +13,7 @@ using ParishLife.Api.Services.Accounts;
 namespace ParishLife.Api.Authorization;
 
 internal class ArchdioceseAuthority(IRecordTransactions records, IParishRepository organizations,
-    MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock) : IArchdioceseAuthority
+    MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, IPlatformAccess platform) : IArchdioceseAuthority
 {
     public async Task RequireBishopAsync(string archdioceseId, CancellationToken ct)
         => _ = await RequireBishopAppointmentAsync(archdioceseId, ct);
@@ -27,8 +28,11 @@ internal class ArchdioceseAuthority(IRecordTransactions records, IParishReposito
         var scope = new RecordScope { Area = RecordArea.Archdiocese, OwnerId = archdioceseId };
         var seat = await records.ReadAsync<BishopSeat>(scope, "bishopSeat", ct);
         var appointment = seat is null ? null : await records.ReadAsync<BishopAppointment>(scope, "bishopAppointment:" + seat.Value.AppointmentId, ct);
-        if (appointment is null || appointment.Value.ArchdioceseId != archdioceseId
-            || appointment.Value.AccountId != actor.AccountId || !appointment.Value.IsEffective(clock.GetUtcNow()))
+        if (appointment is null || appointment.Value.ArchdioceseId != archdioceseId || !appointment.Value.IsEffective(clock.GetUtcNow()))
+            throw Missing();
+        // A current super admin may act in the seated bishop's place (owner, 28 November 2026: "god mode"); the act is recorded
+        // under the super admin's own account.
+        if (appointment.Value.AccountId != actor.AccountId && !await platform.IsOperatorAsync(ct))
             throw Missing();
         if (actor.ActingAppointmentId is { } selected && selected != appointment.Value.Id)
             throw Missing();

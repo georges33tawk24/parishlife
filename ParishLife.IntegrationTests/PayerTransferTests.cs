@@ -45,8 +45,7 @@ public class PayerTransferTests
         f.As(f.FirstAdmin);
         var before = await representatives.GetAsync(organization, default);
         Assert.Equal((f.FirstAdmin, false), (before.AccountId, before.Named));
-        await Assert.ThrowsAsync<DomainException>(() => representatives.SetAsync(organization,
-            new SetBillingRepresentativeDto { OperationId = Guid.NewGuid(), Version = before.Version, Account = "other@fixture.example" }, default));
+        // The registering account here is a super admin, who may name the representative too (god mode); the bishop does it below.
 
         f.As(f.Nominee); // the archdiocese's bishop
         Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => representatives.SetAsync(organization,
@@ -57,7 +56,8 @@ public class PayerTransferTests
 
         f.As(f.Other);
         Assert.Equal(f.Other, (await representatives.GetAsync(organization, default)).AccountId);
-        f.As(f.FirstAdmin);
+        // The registering account stops acting; as a super admin it still reads the record (god mode), an ordinary account does not.
+        f.As(await f.CreateVerifiedStaffAsync());
         await Assert.ThrowsAsync<DomainException>(() => representatives.GetAsync(organization, default));
     }
 

@@ -154,7 +154,8 @@ public class MinistryApplicationTests
         Assert.Equal(request.Reason, (await service.SaveAsync(s.Parish, group.Id, leave.Id, request, default)).Reason);
         s.Use(); Assert.True(Assert.Single((await s.Applications.RosterAsync(s.Parish, group.Id, 25, null, default)).Items).Current);
         Assert.True((await f.Services.GetRequiredService<MinistryLeadershipService>().GetAsync(s.Parish, group.Id, member.AccountId, default)).Value.Effective);
-        f.As(f.FirstAdmin);
+        // A current super admin passes this too (owner, 28 November 2026: "god mode"); an ordinary account is still refused.
+        f.As(await f.CreateVerifiedStaffAsync());
         await Assert.ThrowsAsync<DomainException>(() => service.GetAsync(s.Parish, group.Id, leave.Id, default));
         await Assert.ThrowsAsync<DomainException>(() => s.Applications.ListAsync(s.Parish, group.Id, "Leave", 25, null, default));
         await s.ApplicationActionAsync(group.Id, leave.Id, "approve"); s.Use();

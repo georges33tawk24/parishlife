@@ -43,7 +43,8 @@ public class CareTests
             await Assert.ThrowsAsync<DomainException>(() => x.Notes.GetAsync(x.Parish, note.Id, default));
             Assert.DoesNotContain((await x.Notes.ListAsync(x.Parish, default)), n => n.Value.Id == note.Id);
         }
-        f.As(f.FirstAdmin);
+        // A current super admin passes this too (owner, 28 November 2026: "god mode"); an ordinary account is still refused.
+        f.As(await f.CreateVerifiedStaffAsync());
         await Assert.ThrowsAsync<DomainException>(() => x.Notes.SaveAsync(x.Parish, null, Note("Author", "Not a priest"), default));
 
         x.AsPriest(f.Other);

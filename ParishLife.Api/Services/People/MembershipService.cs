@@ -285,7 +285,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return await ProjectOutcomeAsync(parish, (await ReadCorrectionAsync(parish, id, ct)).Value, ct);
         var item = (await ReadCorrectionAsync(parish, id, ct)).Value;
-        if (item.Status != "Pending" || item.ApplicantAccountId == actor.AccountId)
+        if (item.Status != "Pending" || item.ApplicantAccountId == actor.AccountId && !await platform.IsOperatorAsync(ct))
             throw State("A different reviewer decides a pending correction.");
         if (request.Decisions is null || item.Fields.Any(f => request.Decisions.Count(d => d.Field == f.Field) != 1) || request.Decisions.Length != item.Fields.Length)
             throw new DomainException("invalid_input", "Decide every proposed field exactly once.");

@@ -1,4 +1,5 @@
 // Purpose: Contains event registration, consent, capacity, receipts/refunds, and presence state transitions.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: Scope, Op, Authorize, Fence, Get, Invalid, PolicyKey, RowKey, Event, RequireEligibleEvent, ViewedFormAsync, Participants, CapacityAvailable,
 // ConfigureAsync, PolicyAsync, FormAsync, PolicyActionAsync, ReviseFormAsync, RegisterAsync, RegisterOwnAsync, OwnAsync,
 // CancelOwnAsync, GetAsync, Registration, ListAsync, ActAsync, AmendAsync, Optional, ValidateCollectors, ValidateEligibility,
@@ -25,7 +26,7 @@ using ParishLife.Api.Services.Ministries;
 namespace ParishLife.Api.Services.Registrations;
 
 public sealed class RegistrationService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, IAccountDirectory accounts,
-    MfaAccountAccess proof, MinistryAccess own, NotificationService notifications, NotificationOutcomeReader outcomes, TimeProvider clock)
+    MfaAccountAccess proof, MinistryAccess own, NotificationService notifications, NotificationOutcomeReader outcomes, TimeProvider clock, IPlatformAccess superAdmin)
 {
     internal static RecordScope Scope(string parish) => new RecordScope
     {
@@ -670,7 +671,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
         var changes = new List<RecordChange> { Fence(root) };
         if (request.Action is "approve" or "reject")
         {
-            if (item.Status != "Requested" || item.RequestedBy == actor.AccountId)
+            if (item.Status != "Requested" || item.RequestedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                 throw Invalid("A different authorized reviewer must decide the requested refund.");
             item = new RegistrationRefund
             {

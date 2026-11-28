@@ -1,4 +1,5 @@
 // Purpose: manages reported facility/equipment problems from report through triage, repair and qualified resolution.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: ReportAsync, ActAsync, GetAsync and ListAsync. Urgent issues and hazards are resolved only with evidence and by someone
 // other than the reporter, so nobody clears their own unverified hazard. Serviceability changes stay with the facility and equipment paths.
 
@@ -13,7 +14,7 @@ using ParishLife.Api.Services.Accounts;
 namespace ParishLife.Api.Services.Scheduling;
 
 public class FacilityIssueService(IRecordTransactions records, IParishAccess access, IAccountDirectory accounts, ICurrentActor actor,
-    MfaAccountAccess proof, TimeProvider clock)
+    MfaAccountAccess proof, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static string Key(string id) => "facilityIssue:" + id;
     private static DomainException Missing() => new("resource_not_found", "The requested issue is unavailable.", FailureKind.NotFound);
@@ -88,7 +89,7 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
                 item.Status = "InRepair";
                 break;
             case "resolve" when item.Status is "Triaged" or "InRepair":
-                if (serious && item.ReportedBy == actor.AccountId)
+                if (serious && item.ReportedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                     throw State("An urgent issue or hazard is cleared by someone other than its reporter.");
                 item.ResolutionEvidence = Guard.Text(request.Evidence, "Resolution evidence", 1000);
                 item.CostNote = string.IsNullOrWhiteSpace(request.CostNote) ? null : Guard.Text(request.CostNote, "Cost note", 500);
@@ -97,7 +98,7 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
                 item.Status = "Resolved";
                 break;
             case "dismiss" when item.Status is "Reported" or "Triaged":
-                if (serious && item.ReportedBy == actor.AccountId)
+                if (serious && item.ReportedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                     throw State("An urgent issue or hazard is dismissed by someone other than its reporter.");
                 item.TriageNote = Guard.Text(request.Note, "Dismissal reason", 2000);
                 item.ResolvedBy = actor.AccountId;

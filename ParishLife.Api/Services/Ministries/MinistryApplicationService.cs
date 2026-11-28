@@ -1,4 +1,5 @@
 // Purpose: coordinates evidenced ministry applications, independent review, confidential departure and effective membership.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: ApplyAsync, ActAsync, GetAsync, ListAsync, OwnAsync, HistoryAsync, EvidenceAsync, RosterAsync, EndMembershipAsync and OwnMembershipAsync;
 // helpers reauthorize every request and commit the application, roster, history and conditional authority fences together.
 
@@ -15,7 +16,7 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Ministries;
 
 public class MinistryApplicationService(IRecordTransactions records, MinistryAccess access, IParishAccess parishAccess,
-    ICurrentActor actor, IDataProtectionProvider protection, TimeProvider clock)
+    ICurrentActor actor, IDataProtectionProvider protection, TimeProvider clock, IPlatformAccess superAdmin)
 {
     public async Task<MinistryApplicationDto> ApplyAsync(string parish, string ministry, ApplyMinistryDto request, CancellationToken ct)
     {
@@ -152,20 +153,20 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
                 break;
             case "recommend":
                 await access.LeaderAsync(parish, ministry, ct, requireModule: false);
-                RequireIndependent(item);
+                await RequireIndependent(item, ct);
                 break;
             case "return":
                 if (item.Status == "AwaitingPriest" || item.Status == "Returned" && item.ReturnResumeStatus == "AwaitingPriest")
                     await access.PriestAsync(parish, ct, requireModule: false);
                 else await access.LeaderAsync(parish, ministry, ct, requireModule: false);
-                RequireIndependent(item);
+                await RequireIndependent(item, ct);
                 break;
             case "approve":
             case "decline":
             case "approve-withdrawal":
             case "deny-withdrawal":
                 await access.PriestAsync(parish, ct, requireModule: false);
-                RequireIndependent(item);
+                await RequireIndependent(item, ct);
                 break;
             default:
                 throw MinistryAccess.State("Unsupported application action.");
@@ -332,7 +333,7 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
             throw MinistryAccess.State("Resolve the person's pending membership application first.");
         var claim = await records.ReadAsync<CommandResult>(scope, "personAccountClaim:" + person, ct);
         var linkedAccount = claim?.Value.Status == "Linked" ? claim.Value.Id : null;
-        if (linkedAccount == actor.AccountId)
+        if (linkedAccount == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
             throw MinistryAccess.State("A different eligible reviewer must end this membership.");
         var row = await records.ReadAsync<Person>(scope, "person:" + person, ct);
         if (row is null || row.Value.Id != person || row.Value.ParishId != parish)
@@ -392,9 +393,9 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
         if (item.ApplicantAccountId != actor.AccountId) throw MinistryAccess.Missing();
     }
 
-    private void RequireIndependent(MinistryApplication item)
+    private async Task RequireIndependent(MinistryApplication item, CancellationToken ct)
     {
-        if (item.ApplicantAccountId == actor.AccountId || item.SubmittedBy == actor.AccountId)
+        if ((item.ApplicantAccountId == actor.AccountId || item.SubmittedBy == actor.AccountId) && !await superAdmin.IsOperatorAsync(ct))
             throw MinistryAccess.State("A different eligible reviewer must decide this application.");
     }
 

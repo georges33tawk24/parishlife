@@ -77,6 +77,15 @@ async function searchCandidates(q, cursor) {
   };
 }
 
+/* Church or religion of a spouse (owner, 28 November 2026: say when one is of another religion). */
+const RELIGIONS = [
+  ['Catholic', 'Catholic', 'كاثوليكي'],
+  ['Orthodox', 'Orthodox', 'أرثوذكسي'],
+  ['OtherChristian', 'Another Christian church', 'كنيسة مسيحية أخرى'],
+  ['OtherReligion', 'Another religion', 'ديانة أخرى'],
+  ['None', 'No religion', 'بلا ديانة']
+];
+
 const BATCH_ERRORS = {
   invalid_sacrament_state: [
     'Already has an open or registered request for this sacrament.',
@@ -234,7 +243,7 @@ export function sacraments(tab = '', below = null) {
       ...SACRAMENTS.filter(s => s.kind === 'certificate').map(s => ({
         category: 'certificate',
         mark: onlineMark(s),
-        title: `${kindLabel(s.kind)} · ${s.reg}`,
+        title: `${kindLabel(s.kind, s)} · ${s.reg}`,
         who: person(s.person),
         state: s.status,
         waitingSource: s.apiStatus === 'WaitingForSource',
@@ -254,7 +263,7 @@ export function sacraments(tab = '', below = null) {
       ).map(s => ({
         category: 'sacrament',
         mark: onlineMark(s),
-        title: `${kindLabel(s.kind)} · ${s.requestReference || s.reg}`,
+        title: `${kindLabel(s.kind, s)} · ${s.requestReference || s.reg}`,
         who: person(s.person),
         state:
           s.requestApprovedAt && !['awaiting-signature', 'rejected', 'cancelled'].includes(s.status)
@@ -696,7 +705,7 @@ export function sacraments(tab = '', below = null) {
             attrs: 'data-find-item',
             cells: [
               <Who p={person(s.person)} />,
-              kindLabel(s.kind),
+              kindLabel(s.kind, s),
               s.date ? celebrationText(s) : L('Set date', 'حدّد التاريخ'),
               L(s.celebrantName || s.celebrantNameAr, s.celebrantNameAr || s.celebrantName) ||
                 L('To be assigned', 'يُحدَّد لاحقاً'),
@@ -833,7 +842,7 @@ sacraments.mount = host => {
               <option value="">{L('No entry yet — request will wait', 'لا قيد بعد — الطلب سينتظر')}</option>
               {sources.map((s, i) => (
                 <option key={i} value={s.id}>
-                  {s.reg} · {nameIn(person(s.person))} · {kindLabel(s.kind)}
+                  {s.reg} · {nameIn(person(s.person))} · {kindLabel(s.kind, s)}
                 </option>
               ))}
             </Select>
@@ -931,7 +940,31 @@ sacraments.mount = host => {
     });
   });
   if (S.ui.newCertificateSource && host.querySelector('#newcertreq')) host.querySelector('#newcertreq').click();
-  host.querySelector('#newsacreq')?.addEventListener('click', () =>
+  /* New sacrament request (owner, 28 November 2026). Every sacrament but marriage may be for several people at once,
+     chosen from People or written in when they are not listed yet (a child or an adult): those are added to People
+     first, each with its own operation id kept while its line is unchanged, so pressing again never adds them twice.
+     A marriage names both spouses, each from People or by name, with their church or religion. "Other" says what
+     is being recorded. */
+  host.querySelector('#newsacreq')?.addEventListener('click', () => {
+    let rows = 0;
+    const religion = (id, label) => (
+      <div className="formgrid">
+        <div className="formrow">
+          <label className="label" htmlFor={id}>
+            {label}
+          </label>
+          <Select id={id}>
+            <option value="">{L('Not stated', 'غير مذكور')}</option>
+            {RELIGIONS.map(([v, en, ar]) => (
+              <option key={v} value={v}>
+                {L(en, ar)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <C.Field label={L('Church or religion, in words', 'الكنيسة أو الديانة بالكلمات')} id={id + '_words'} />
+      </div>
+    );
     openDrawer({
       title: L('New sacrament request', 'طلب سرّ جديد'),
       sub: L(
@@ -954,92 +987,57 @@ sacraments.mount = host => {
                 ))}
             </Select>
           </div>{' '}
-          <div className="formrow" id="srq-existing">
-            <label className="label" htmlFor="srq_person">
-              <span data-srq-label="one">{L('Person receiving the sacrament', 'الشخص الذي سيقبل السرّ')}</span>
-              <span data-srq-label="couple" hidden>
-                {L('First spouse', 'الزوج الأوّل')}
-              </span>
-            </label>
-            <Select id="srq_person">
-              <option value="">{L('Choose a person', 'اختر شخصاً')}</option>
-              {PEOPLE.map((p, i) => (
-                <option key={i} value={p.id}>
-                  {isAr() ? p.ar : p.lat}
-                </option>
-              ))}
-            </Select>
-          </div>{' '}
-          {/* A marriage is one request for the couple, under the first spouse, naming the second spouse (from
-              People, or by name when they are not listed here). */}
-          <div id="srq-couple" hidden className="stack" style={{ gap: '12px' }}>
-            <PeopleSearch
-              id="srq_spouse"
-              label={L('Second spouse, if listed in People', 'الزوج الثاني إن كان مسجّلاً')}
-              search={searchCandidates}
-            />
-            <C.Field
-              label={L('Or their full name, if not listed in People', 'أو اسمه الكامل إن لم يكن مسجّلاً')}
-              id="srq_spouse_name"
-            />
-            <C.Field label={L('Their parish (optional)', 'رعيّته (اختياري)')} id="srq_spouse_parish" />
-            <p className="help">
-              {L(
-                'A marriage is one request for the couple, recorded under the first spouse.',
-                'الإكليل طلب واحد للزوجين، يُسجَّل باسم الزوج الأوّل.'
-              )}
-            </p>
-          </div>{' '}
-          {/* First communion and confirmation are usually celebrated for many at once: several candidates,
-              one request each, with the details they share. */}
-          <div id="srq-group" hidden className="stack" style={{ gap: '12px' }}>
+          <div id="srq-other" hidden>
+            <C.Field label={L('What is being recorded?', 'ما الذي يُسجَّل؟')} id="srq_other_kind" req={true} />
+          </div>
+          {/* several people: from People, and anyone not listed yet */}
+          <div id="srq-group" className="stack" style={{ gap: '12px' }}>
             <PeopleSearch
               id="srq_people"
-              label={L('Candidates', 'المرشّحون')}
-              req={true}
+              label={L('People receiving it, from People', 'الأشخاص الذين سيقبلونه، من المسجّلين')}
               help={L(
-                'Search and add each candidate. One request is opened for each person, with the details below.',
-                'ابحث وأضف كل مرشّح. يُفتح طلب لكل شخص بالتفاصيل أدناه.'
+                'Search and add each person. One request is opened for each, with the details below.',
+                'ابحث وأضف كل شخص. يُفتح طلب لكل منهم بالتفاصيل أدناه.'
               )}
               search={searchCandidates}
             />
-            <div className="formgrid">
-              <C.Field label={L('Celebrant (optional)', 'المحتفل (اختياري)')} id="srq_celebrant" />
-              <C.Field
-                label={L('Celebrant in Arabic (optional)', 'المحتفل بالعربية (اختياري)')}
-                id="srq_celebrantAr"
-                dir="rtl"
-              />
-              <C.Field label={L('Church (optional)', 'الكنيسة (اختياري)')} id="srq_place" />
-              <C.Field
-                label={L('Church in Arabic (optional)', 'الكنيسة بالعربية (اختياري)')}
-                id="srq_placeAr"
-                dir="rtl"
-              />
-            </div>
+            <div id="srq-new-rows" className="stack" style={{ gap: '10px' }}></div>
+            <button type="button" className="btn btn-secondary" id="srq-add-row">
+              {L('Add someone not in People', 'إضافة شخص غير مسجّل')}
+            </button>
           </div>{' '}
-          <label className="check" id="srq-child-choice">
-            <input type="checkbox" id="srq-new-child" />
-            <span>{L('Baptism for a child not yet in People', 'معمودية لطفل غير مسجّل بعد في المؤمنين')}</span>
-          </label>{' '}
-          <div id="srq-child-fields" hidden className="stack" style={{ gap: '12px', margin: '14px 0' }}>
-            <C.Field
-              label={L('Child’s full name (English)', 'اسم الطفل الكامل (إنكليزي)')}
-              id="srq-child-lat"
-              req={true}
-            />{' '}
-            <C.Field label={L('Child’s birth date', 'تاريخ ميلاد الطفل')} id="srq-child-born" type="date" req={true} />{' '}
-            <div className="formgrid">
-              <C.Field label={L('Father’s name (optional)', 'اسم الأب (اختياري)')} id="srq-child-father" />
-              <C.Field label={L('Mother’s name (optional)', 'اسم الأم (اختياري)')} id="srq-child-mother" />
-            </div>{' '}
+          {/* a marriage: the two spouses */}
+          <div id="srq-couple" hidden className="stack" style={{ gap: '14px' }}>
+            <fieldset className="stack" style={{ gap: '10px' }}>
+              <legend className="label">{L('First spouse', 'الزوج الأوّل')}</legend>
+              <PeopleSearch id="srq_spouse1" label={L('From People', 'من المسجّلين')} search={searchCandidates} />
+              <C.Field
+                label={L('Or their full name, if not in People', 'أو اسمه الكامل إن لم يكن مسجّلاً')}
+                id="srq_spouse1_name"
+              />
+              {religion('srq_spouse1_rel', L('Church or religion', 'الكنيسة أو الديانة'))}
+            </fieldset>
+            <fieldset className="stack" style={{ gap: '10px' }}>
+              <legend className="label">{L('Second spouse', 'الزوج الثاني')}</legend>
+              <PeopleSearch id="srq_spouse" label={L('From People', 'من المسجّلين')} search={searchCandidates} />
+              <C.Field
+                label={L('Or their full name, if not in People', 'أو اسمه الكامل إن لم يكن مسجّلاً')}
+                id="srq_spouse_name"
+              />
+              {religion('srq_spouse_rel', L('Church or religion', 'الكنيسة أو الديانة'))}
+              <C.Field label={L('Their parish (optional)', 'رعيّته (اختياري)')} id="srq_spouse_parish" />
+            </fieldset>
             <p className="help">
               {L(
-                'Submitting creates a linked child record without a login account (the API keeps the name in one script, so no Arabic spelling is stored). If the child is already listed, select that person instead.',
-                'يُنشئ التقديم سجل طفل مرتبطاً دون حساب دخول (يحفظ النظام الاسم بكتابة واحدة فلا يُخزَّن تهجئة عربية). إذا كان الطفل مسجّلاً، اختر سجله بدلاً من ذلك.'
+                'A marriage is one request for the couple, recorded under the first spouse. When one spouse is of another religion, say which.',
+                'الإكليل طلب واحد للزوجين، يُسجَّل باسم الزوج الأوّل. إن كان أحدهما من ديانة أخرى، اذكرها.'
               )}
             </p>
           </div>{' '}
+          <div className="formgrid" id="srq-shared">
+            <C.Field label={L('Celebrant (optional)', 'المحتفل (اختياري)')} id="srq_celebrant" />
+            <C.Field label={L('Church (optional)', 'الكنيسة (اختياري)')} id="srq_place" />
+          </div>
           <C.Field label={L('Preferred date (optional)', 'التاريخ المفضّل (اختياري)')} id="srq_date" type="date" />{' '}
           <C.Textarea label={L('Family request / notes', 'طلب العائلة / ملاحظات')} id="srq_notes" max={500} />
           <div id="srq-results" hidden aria-live="polite" />
@@ -1056,56 +1054,157 @@ sacraments.mount = host => {
         </>
       ),
       onMount(el) {
-        const group = () => API.GROUP_KINDS.includes(el.querySelector('#srq_kind').value);
+        const kind = () => el.querySelector('#srq_kind').value;
         const mode = () => {
-          const baptism = el.querySelector('#srq_kind').value === 'baptism';
-          el.querySelector('#srq-child-choice').hidden = !baptism;
-          if (!baptism) el.querySelector('#srq-new-child').checked = false;
-          const manual = baptism && el.querySelector('#srq-new-child').checked;
-          el.querySelector('#srq-child-fields').hidden = !manual;
-          el.querySelector('#srq-existing').hidden = manual || group();
-          el.querySelector('#srq-group').hidden = !group();
-          const couple = el.querySelector('#srq_kind').value === 'marriage';
+          const couple = kind() === 'marriage';
           el.querySelector('#srq-couple').hidden = !couple;
-          el.querySelector('[data-srq-label="one"]').hidden = couple;
-          el.querySelector('[data-srq-label="couple"]').hidden = !couple;
+          el.querySelector('#srq-group').hidden = couple;
+          el.querySelector('#srq-other').hidden = kind() !== 'other';
+          el.querySelectorAll('[data-baptism-only]').forEach(x => (x.hidden = kind() !== 'baptism'));
         };
+        /* one line per person not in People: full name, birth date, and the parents for a baptism */
+        const addRow = () => {
+          const n = ++rows;
+          const row = document.createElement('div');
+          row.className = 'srq-row';
+          row.dataset.newPerson = String(n);
+          paint(
+            row,
+            <>
+              <div className="formgrid">
+                <C.Field label={L('Full name', 'الاسم الكامل')} id={`srq_new_${n}_name`} req={true} />
+                <C.Field
+                  label={L('Birth date (optional)', 'تاريخ الميلاد (اختياري)')}
+                  id={`srq_new_${n}_born`}
+                  type="date"
+                />
+              </div>
+              <div className="formgrid" data-baptism-only="">
+                <C.Field label={L('Father’s name (optional)', 'اسم الأب (اختياري)')} id={`srq_new_${n}_father`} />
+                <C.Field label={L('Mother’s name (optional)', 'اسم الأم (اختياري)')} id={`srq_new_${n}_mother`} />
+              </div>
+              <button type="button" className="btn btn-ghost btn-dense" data-remove-row="">
+                {L('Remove this person', 'إزالة هذا الشخص')}
+              </button>
+            </>
+          );
+          row.querySelector('[data-remove-row]').addEventListener('click', () => row.remove());
+          el.querySelector('#srq-new-rows').append(row);
+          mode();
+          row.querySelector('input')?.focus();
+        };
+        el.querySelector('#srq-add-row').addEventListener('click', addRow);
         el.querySelector('#srq_kind').addEventListener('change', mode);
-        el.querySelector('#srq-new-child').addEventListener('change', mode);
         mode();
-        /* One operation id per version of the group request: pressing again after a lost answer resends the
-           same id (the API returns the stored results), while any change to the form starts a new one. */
+        /* operation ids: one per version of the whole request, and one per new person while its line is unchanged */
         let operationId = newOperationId();
-        const renew = () => (operationId = newOperationId());
-        el.addEventListener('input', renew);
-        el.addEventListener('change', renew);
+        el.addEventListener('input', () => (operationId = newOperationId()));
+        el.addEventListener('change', () => (operationId = newOperationId()));
+        const made = new Map(); // signature of a new person's line → { operationId }
+        const value = sel => el.querySelector(sel)?.value.trim() || '';
+        const addPerson = async fields => {
+          const signature = JSON.stringify(fields);
+          if (!made.has(signature)) made.set(signature, { operationId: newOperationId() });
+          const created = await API.createPersonForSacrament({
+            ...fields,
+            operationId: made.get(signature).operationId
+          });
+          return created.id;
+        };
+        const shared = () => ({
+          requestNotes: value('#srq_notes'),
+          requestedCelebrant: value('#srq_celebrant'),
+          requestedPlace: value('#srq_place'),
+          ...(kind() === 'other' ? { otherKind: value('#srq_other_kind') } : {})
+        });
         el.querySelector('#srq_save').addEventListener('click', async () => {
-          if (!group()) return;
-          const people = selectedIds(el.querySelector('#srq_people'));
-          if (!people.length) return toast(L('Add at least one candidate', 'أضف مرشّحاً واحداً على الأقل'), '', 'warning');
           const btn = el.querySelector('#srq_save');
+          if (kind() === 'other' && !need(el, '#srq_other_kind', L('Say what is being recorded', 'اذكر ما الذي يُسجَّل')))
+            return;
+          if (kind() === 'marriage') {
+            const first = selectedIds(el.querySelector('#srq_spouse1')),
+              second = selectedIds(el.querySelector('#srq_spouse'));
+            if (first.length > 1 || second.length > 1)
+              return toast(L('Choose one person for each spouse', 'اختر شخصاً واحداً لكل زوج'), '', 'warning');
+            if (!first.length && !value('#srq_spouse1_name'))
+              return toast(L('Name the first spouse', 'اذكر الزوج الأوّل'), '', 'warning');
+            if (!second.length && !value('#srq_spouse_name'))
+              return toast(L('Name the second spouse', 'اذكر الزوج الثاني'), '', 'warning');
+            if (first[0] && first[0] === second[0])
+              return toast(L('Choose two different people', 'اختر شخصين مختلفين'), '', 'warning');
+            btn.disabled = true;
+            try {
+              const spouse1 = first[0] || (await addPerson({ name: value('#srq_spouse1_name') }));
+              const linked = second[0] ? person(second[0]) : null;
+              await API.createSacrament({
+                kind: 'marriage',
+                person: spouse1,
+                requestedDate: value('#srq_date'),
+                facts: {
+                  ...shared(),
+                  spouseReligion: value('#srq_spouse1_rel'),
+                  spouseChurch: value('#srq_spouse1_rel_words'),
+                  partner: linked ? linked.lat || linked.ar : value('#srq_spouse_name'),
+                  partnerPersonId: linked?.id || '',
+                  partnerParish: value('#srq_spouse_parish'),
+                  partnerReligion: value('#srq_spouse_rel'),
+                  partnerChurch: value('#srq_spouse_rel_words')
+                }
+              });
+              closeOverlays();
+              location.hash = '#/requests';
+              bus.refresh();
+              return toast(
+                L('Request submitted', 'قُدّم الطلب'),
+                L('It waits for the priest to accept or decline it.', 'ينتظر الطلب قبول الكاهن أو رفضه.'),
+                'success'
+              );
+            } catch (e) {
+              btn.disabled = false;
+              return toast(L('Could not submit request', 'تعذّر تقديم الطلب'), e.message, 'danger');
+            }
+          }
+          const lines = [...el.querySelectorAll('[data-new-person]')].map(row => {
+            const n = row.dataset.newPerson;
+            return {
+              name: value(`#srq_new_${n}_name`),
+              born: value(`#srq_new_${n}_born`),
+              father: value(`#srq_new_${n}_father`),
+              mother: value(`#srq_new_${n}_mother`)
+            };
+          });
+          if (lines.some(x => !x.name))
+            return toast(L('Write the full name of each new person', 'اكتب الاسم الكامل لكل شخص جديد'), '', 'warning');
+          const chosen = selectedIds(el.querySelector('#srq_people'));
+          if (!chosen.length && !lines.length)
+            return toast(L('Add at least one person', 'أضف شخصاً واحداً على الأقل'), '', 'warning');
           btn.disabled = true;
-          const value = sel => el.querySelector(sel).value.trim();
           try {
+            const added = [];
+            for (const line of lines) added.push(await addPerson(line));
+            const parents = Object.fromEntries(
+              lines
+                .flatMap((x, i) => [
+                  x.father ? [`father_${added[i]}`, x.father] : null,
+                  x.mother ? [`mother_${added[i]}`, x.mother] : null
+                ])
+                .filter(Boolean)
+            );
             const result = await API.createSacramentBatch({
               operationId,
-              kind: el.querySelector('#srq_kind').value,
-              people,
-              requestedDate: el.querySelector('#srq_date').value,
-              facts: {
-                requestNotes: value('#srq_notes'),
-                requestedCelebrant: value('#srq_celebrant'),
-                requestedCelebrantAr: value('#srq_celebrantAr'),
-                requestedPlace: value('#srq_place'),
-                requestedPlaceAr: value('#srq_placeAr')
-              }
+              kind: kind(),
+              people: [...chosen, ...added],
+              requestedDate: value('#srq_date'),
+              facts: { ...shared(), ...(kind() === 'baptism' ? parents : {}) }
             });
             if (!result.failedCount) {
               closeOverlays();
               location.hash = '#/requests';
               bus.refresh();
               return toast(
-                L(`${result.createdCount} requests submitted`, `قُدّم ${result.createdCount} طلباً`),
+                result.createdCount === 1
+                  ? L('Request submitted', 'قُدّم الطلب')
+                  : L(`${result.createdCount} requests submitted`, `قُدّم ${result.createdCount} طلباً`),
                 L('Each waits for the priest to accept or decline it.', 'ينتظر كل طلب قبول الكاهن أو رفضه.'),
                 'success'
               );
@@ -1122,106 +1221,12 @@ sacraments.mount = host => {
             );
           } catch (e) {
             btn.disabled = false;
-            toast(L('Could not submit the requests', 'تعذّر تقديم الطلبات'), e.message, 'danger');
-          }
-        });
-        el.querySelector('#srq_save').addEventListener('click', async () => {
-          if (group()) return;
-          const manual = el.querySelector('#srq-new-child').checked,
-            personId = el.querySelector('#srq_person').value;
-          const couple = el.querySelector('#srq_kind').value === 'marriage';
-          if (
-            !manual &&
-            !need(
-              el,
-              '#srq_person',
-              couple
-                ? L('Choose the first spouse', 'اختر الزوج الأوّل')
-                : L('Choose who receives the sacrament', 'اختر من سيقبل السرّ')
-            )
-          )
-            return;
-          const spouse = couple ? selectedIds(el.querySelector('#srq_spouse')) : [];
-          if (couple) {
-            if (spouse.length > 1) return toast(L('Choose one second spouse', 'اختر زوجاً ثانياً واحداً'), '', 'warning');
-            if (
-              !need(
-                el,
-                '#srq_spouse_name',
-                L(
-                  'Choose the second spouse from People or enter their full name',
-                  'اختر الزوج الثاني من المسجّلين أو أدخل اسمه الكامل'
-                ),
-                v => !!v || spouse.length === 1
-              )
-            )
-              return;
-            if (spouse[0] === personId)
-              return toast(L('Choose two different people', 'اختر شخصين مختلفين'), '', 'warning');
-          }
-          const linked = spouse[0] ? person(spouse[0]) : null;
-          const partner = couple
-            ? {
-                partner: linked ? linked.lat || linked.ar : el.querySelector('#srq_spouse_name').value.trim(),
-                partnerPersonId: linked?.id || '',
-                partnerParish: el.querySelector('#srq_spouse_parish').value.trim()
-              }
-            : {};
-          const child = manual
-            ? {
-                lat: el.querySelector('#srq-child-lat').value.trim(),
-                born: el.querySelector('#srq-child-born').value,
-                father: el.querySelector('#srq-child-father').value.trim(),
-                mother: el.querySelector('#srq-child-mother').value.trim()
-              }
-            : null;
-          if (
-            manual &&
-            !needAll(el, [
-              ['#srq-child-lat', L('Enter the child’s English name', 'أدخل اسم الطفل بالإنكليزية')],
-              ['#srq-child-born', L('Enter the birth date', 'أدخل تاريخ الولادة')]
-            ])
-          )
-            return;
-          const btn = el.querySelector('#srq_save');
-          btn.disabled = true;
-          const requestedDate = el.querySelector('#srq_date').value,
-            requestNotes = el.querySelector('#srq_notes').value.trim();
-          try {
-            if (child) {
-              const words = child.lat.split(/\s+/);
-              await API.createChildAndSacrament({
-                given: words[0],
-                family: words.slice(1).join(' '),
-                born: child.born,
-                father: child.father,
-                mother: child.mother,
-                requestedDate,
-                requestNotes
-              });
-            } else
-              await API.createSacrament({
-                kind: el.querySelector('#srq_kind').value,
-                person: personId,
-                requestedDate,
-                facts: { requestNotes, ...partner }
-              });
-            closeOverlays();
-            location.hash = '#/requests';
-            bus.refresh();
-            toast(
-              L('Request submitted', 'قُدّم الطلب'),
-              L('It waits for the priest to accept or decline it.', 'ينتظر الطلب قبول الكاهن أو رفضه.'),
-              'success'
-            );
-          } catch (e) {
-            btn.disabled = false;
-            toast(L('Could not submit request', 'تعذّر تقديم الطلب'), e.message, 'danger');
+            toast(L('Could not submit the request', 'تعذّر تقديم الطلب'), e.message, 'danger');
           }
         });
       }
-    })
-  );
+    });
+  });
   /* The celebration date and the celebrant. The API calls this "scheduling": it is what ends preparation. */
   host.querySelectorAll('[data-prep-edit]').forEach(btn =>
     btn.addEventListener('click', () => {

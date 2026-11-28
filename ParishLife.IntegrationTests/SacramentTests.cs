@@ -182,7 +182,12 @@ public class SacramentTests
         // Confirmation is a separate sacrament, so the same people may be requested for it.
         Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Confirmation", first, second), default)).CreatedCount);
 
-        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Baptism", first), default))).Code);
+        // Every sacrament but marriage may be asked for several people; anointing may be repeated, baptism may not.
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Marriage", first), default))).Code);
+        Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Anointing", first, second), default)).CreatedCount);
+        Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Anointing", first, second), default)).CreatedCount);
+        Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Baptism", first, second), default)).CreatedCount);
+        Assert.Equal(0, (await x.Service.CreateBatchAsync(x.Parish, Batch("Baptism", first), default)).CreatedCount);
         Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Confirmation", first, first), default))).Code);
         Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Confirmation"), default))).Code);
         var outsider = await f.CreateVerifiedMemberAsync();

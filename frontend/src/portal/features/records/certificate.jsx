@@ -30,6 +30,15 @@ import {
 } from './certificate-parts.jsx';
 import { mountCertificate } from './certificate-actions.jsx';
 
+const FAITHS = {
+  Catholic: ['Catholic', 'كاثوليكي'],
+  Orthodox: ['Orthodox', 'أرثوذكسي'],
+  OtherChristian: ['Another Christian church', 'كنيسة مسيحية أخرى'],
+  OtherReligion: ['Another religion', 'ديانة أخرى'],
+  None: ['No religion', 'بلا ديانة']
+};
+const faith = (kind, words) => [FAITHS[kind] ? L(...FAITHS[kind]) : kind, words].filter(Boolean).join(' · ');
+
 export function certificate(id, lang = '') {
   const s = SACRAMENTS.find(x => x.id === id);
   if (!s)
@@ -147,7 +156,7 @@ export function certificate(id, lang = '') {
               </small>
             </>
           ],
-          [L('Sacrament', 'السرّ'), kindLabel(record.kind)],
+          [L('Sacrament', 'السرّ'), kindLabel(record.kind, record)],
           [
             record.date > today() ? L('Planned for', 'الموعد المقرّر') : L('Date', 'التاريخ'),
             record.date ? celebrationText(record) : L('Not set yet', 'لم يُحدَّد بعد')
@@ -215,6 +224,18 @@ export function certificate(id, lang = '') {
                   {s.partner}
                   {s.partnerParish ? <small className="dim">· {s.partnerParish}</small> : ''}
                 </>
+              ]
+            : null,
+          s.spouseReligion || s.spouseChurch
+            ? [
+                L('First spouse’s church or religion', 'كنيسة الزوج الأوّل أو ديانته'),
+                faith(s.spouseReligion, s.spouseChurch)
+              ]
+            : null,
+          s.partnerReligion || s.partnerChurch
+            ? [
+                L('Second spouse’s church or religion', 'كنيسة الزوج الثاني أو ديانته'),
+                faith(s.partnerReligion, s.partnerChurch)
               ]
             : null
         ];
@@ -502,7 +523,7 @@ export function certificate(id, lang = '') {
           },
           { label: s.reg }
         ]}
-        title={kindLabel(s.kind)}
+        title={kindLabel(s.kind, s)}
         sub={
           <>
             <bdi>{nameIn(p)}</bdi> ·{' '}
@@ -621,7 +642,9 @@ export function certificate(id, lang = '') {
               </>
             ) : (
               <>
-                {['requested', 'office-reviewed'].includes(s.status) && is('priest') ? (
+                {['requested', 'office-reviewed'].includes(s.status) &&
+                (is('priest') ||
+                  session.parishes.find(p => p.id === session.parishId)?.capabilities?.includes('clergy.approve')) ? (
                   <>
                     <button className="btn btn-primary" id="acceptrequest">
                       <Icon name="check" size={17} />
