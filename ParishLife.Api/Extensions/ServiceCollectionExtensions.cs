@@ -132,6 +132,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<NotificationAudience>();
         services.AddScoped<NotificationProcessor>();
         services.AddScoped<NotificationOutcomeReader>();
+        services.AddScoped<PersonPhotoService>();
         services.AddScoped<InboxService>();
         services.AddSingleton<LiveHub>();
         services.AddScoped<CallService>();

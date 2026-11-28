@@ -127,7 +127,10 @@ export function unlinkAccount(p) {
             { operationId: newOperationId(), reason: v.reason }
           )
         }
-        done={() => bus.refresh()}
+        done={() => {
+          p.accountLinked = false; // the menu offers an invitation again
+          bus.refresh();
+        }}
       >
         <p className="help">
           {t(

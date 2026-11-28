@@ -93,6 +93,8 @@ function toPerson(p, facts) {
     lat: name,
     ar: arabic || name,
     arStored: arabic,
+    // an active sign-in account is linked to this record (Unlink account / Invite)
+    accountLinked: !!p.accountLinked,
     given: p.givenName,
     family: p.familyName,
     givenAr: p.givenNameAr || '',
@@ -235,7 +237,20 @@ export async function load(parish, d) {
   }
   showHouseholds(households, d);
   showDuplicates(duplicates, d);
+  // the photos of these people, a hundred at a time; photos never stop People loading
+  const ids = [...d.PEOPLE, ...d.ARCHIVED].map(p => p.id);
+  for (let i = 0; i < ids.length; i += 100)
+    Object.assign(
+      d.PHOTOS,
+      (await parishAPI('people/photos?ids=' + ids.slice(i, i + 100).join(',')).catch(() => null)) || {}
+    ); // initials when photos can't be read
 }
+
+/* A person's photo, saved at once (the portal has made it a small square JPEG data URL), and removing it. */
+export const savePhoto = (personId, image) =>
+  parishAPI(`people/${enc(personId)}/photo`, 'POST', { operationId: newOperationId(), image });
+export const removePhoto = personId =>
+  parishAPI(`people/${enc(personId)}/photo/remove`, 'POST', { operationId: newOperationId() });
 
 /* ---------- save ---------- */
 

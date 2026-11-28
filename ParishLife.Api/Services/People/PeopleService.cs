@@ -7,13 +7,15 @@ using ParishLife.Api.DTOs.People;
 using ParishLife.Api.Interfaces.Repositories.People;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Interfaces.Services.Organizations;
+using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Models;
 using ParishLife.Api.Models.Enums;
 using ParishLife.Api.Services.Accounts;
 
 namespace ParishLife.Api.Services.People;
 
-public sealed class PeopleService(IPeopleRepository people, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock)
+public sealed class PeopleService(IPeopleRepository people, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock,
+    IRecordTransactions records)
 {
     private static string? Optional(string? value, string name, int max = 200) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
 
@@ -75,6 +77,12 @@ public sealed class PeopleService(IPeopleRepository people, IParishAccess access
         await Authorize(parishId, Permissions.PeopleRead, ct);
         return await people.GetAsync(parishId, personId, ct) ?? throw new DomainException("person_not_found", "The person does not exist in this parish.", FailureKind.NotFound);
     }
+
+    // The people of this parish with an active linked sign-in account (for "Unlink account" and "Invite"); read after the list or
+    // record it accompanies has been authorized.
+    public async Task<HashSet<string>> LinkedAsync(string parishId, CancellationToken ct)
+        => (await records.CollectAsync<PersonAccountLink>(RecordScopes.Parish(parishId), "personAccountLink", ct, 20000))
+            .Where(l => l.Value.Active && l.Value.ParishId == parishId).Select(l => l.Value.PersonId).ToHashSet(StringComparer.Ordinal);
 
     public async Task<Page<Person>> ListAsync(string parishId, int pageSize, string? continuation, CancellationToken ct)
     {

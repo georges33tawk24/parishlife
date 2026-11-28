@@ -11,6 +11,7 @@ import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { persist, hydrate } from '../../model/persist.js';
 import { openPerson } from '../../model/modules/people-workflows.js';
+import { savePhoto, removePhoto } from '../../model/modules/people.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
 import { nameOf, ok, refresh, rotaSlot, rotaTeam, today, val } from '../../shared/dialog-helpers.jsx';
 import {
@@ -885,19 +886,17 @@ export function avatarPick(btn, key = 'specimen') {
         c = Object.assign(document.createElement('canvas'), { width: 192, height: 192 });
       c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 192, 192);
       URL.revokeObjectURL(url);
-      const before = D.PHOTOS[key];
-      D.PHOTOS[key] = c.toDataURL('image/jpeg', 0.84);
-      photoShown(btn, key);
-      ok(L('Photo updated', 'حُدّثت الصورة'), f.name, {
-        action: {
-          label: L('Undo', 'تراجع'),
-          fn: () => {
-            if (before) D.PHOTOS[key] = before;
-            else delete D.PHOTOS[key];
-            photoShown(btn, key);
-          }
-        }
-      });
+      const image = c.toDataURL('image/jpeg', 0.84);
+      /* a person in the register: saved on the server at once; the new-person form and specimens keep it until saved */
+      const stored = D.PEOPLE.concat(D.ARCHIVED).some(p => p.id === key);
+      (stored ? savePhoto(key, image) : Promise.resolve()).then(
+        () => {
+          D.PHOTOS[key] = image;
+          photoShown(btn, key);
+          ok(L('Photo updated', 'حُدّثت الصورة'), f.name);
+        },
+        e => toast(L('The photo was not saved', 'لم تُحفظ الصورة'), e.message, 'danger')
+      );
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -909,19 +908,16 @@ export function avatarPick(btn, key = 'specimen') {
 }
 
 export function avatarRemove(btn, key) {
-  const before = D.PHOTOS[key];
-  if (!before) return;
-  delete D.PHOTOS[key];
-  photoShown(btn, key);
-  ok(L('Photo removed', 'أُزيلت الصورة'), L('Initials are shown instead.', 'تظهر الأحرف الأولى بدلاً منها.'), {
-    action: {
-      label: L('Undo', 'تراجع'),
-      fn: () => {
-        D.PHOTOS[key] = before;
-        photoShown(btn, key);
-      }
-    }
-  });
+  if (!D.PHOTOS[key]) return;
+  const stored = D.PEOPLE.concat(D.ARCHIVED).some(p => p.id === key);
+  (stored ? removePhoto(key) : Promise.resolve()).then(
+    () => {
+      delete D.PHOTOS[key];
+      photoShown(btn, key);
+      ok(L('Photo removed', 'أُزيلت الصورة'), L('Initials are shown instead.', 'تظهر الأحرف الأولى بدلاً منها.'));
+    },
+    e => toast(L('The photo was not removed', 'لم تُزَل الصورة'), e.message, 'danger')
+  );
 }
 
 /* The upload control redraws itself (C.AvatarUpload reads the photos on every refresh); the parish

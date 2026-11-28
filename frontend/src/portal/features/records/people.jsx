@@ -28,7 +28,7 @@ import { personEdit } from './people-dialogs.jsx';
 import { compose } from '../communicate/messaging-dialogs.jsx';
 import { download } from '../../shell/actions.jsx';
 import { persist } from '../../model/persist.js';
-import { createdId } from '../../model/modules/people.js';
+import { createdId, savePhoto } from '../../model/modules/people.js';
 import { MergeHistory, dupCompare } from './people-duplicates.jsx';
 import {
   BirthDateField,
@@ -413,10 +413,12 @@ export function personMenu(anchor, pid) {
             }
           ]
         : []),
-      ...(!D.ACCOUNTS[pid]?.id && is('priest', 'secretary', 'super_admin', 'parish_admin', 'diocesan_admin')
+      ...(!(p.accountLinked || D.ACCOUNTS[pid]?.id) &&
+      is('priest', 'secretary', 'super_admin', 'parish_admin', 'diocesan_admin')
         ? [{ label: t('Invite to complete account', 'دعوة لإكمال الحساب'), icon: 'mail', fn: () => inviteWithRole(p) }]
         : []),
-      ...(D.ACCOUNTS[pid]?.id && is('priest', 'secretary', 'super_admin', 'parish_admin', 'diocesan_admin')
+      ...((p.accountLinked || D.ACCOUNTS[pid]?.id) &&
+      is('priest', 'secretary', 'super_admin', 'parish_admin', 'diocesan_admin')
         ? [{ label: t('Unlink account', 'فكّ ربط الحساب'), icon: 'x', fn: () => unlinkAccount(p) }]
         : []),
       ...(D.ACCOUNTS[pid]?.id && is('super_admin')
@@ -1214,8 +1216,16 @@ export function newPersonDrawer() {
           if (g) g.members = detail.roster.length;
         });
         if (PHOTOS.new) {
-          PHOTOS[id] = PHOTOS.new;
+          // the photo chosen in the form goes to the new person once it exists
+          const image = PHOTOS.new;
           delete PHOTOS.new;
+          savePhoto(id, image).then(
+            () => {
+              PHOTOS[id] = image;
+              bus.refresh();
+            },
+            e => toast(t('The photo was not saved', 'لم تُحفظ الصورة'), e.message, 'warning')
+          );
         }
         if (!(await persist())) {
           saving = false;

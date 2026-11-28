@@ -124,7 +124,8 @@ export async function hydrate() {
 }
 
 /* Collections a module may change in passing (counts on the parish record) without that being a save. */
-const DERIVED = ['PARISH', 'PARISHES'];
+// PHOTOS: person photos are saved straight away by their own calls (modules/people.js savePhoto/removePhoto), never by a save.
+const DERIVED = ['PARISH', 'PARISHES', 'PHOTOS'];
 const owned = () => new Set([...MODULES.flatMap(m => m.keys), ...DERIVED]);
 
 /* The button that started a save shows it is working until the API answers (portal/ui/ui.jsx). A page
