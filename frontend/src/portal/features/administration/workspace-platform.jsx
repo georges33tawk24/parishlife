@@ -156,6 +156,37 @@ export async function accountStatus(accountId, done) {
   });
 }
 
+/* Make another account a super admin (it then passes every check, in every parish), or take that away. */
+export async function superAdmin(accountId, done) {
+  const { value: account, version } = await A.platformAccount(accountId);
+  const grant = !account.platformOperator;
+  openForm({
+    title: grant ? L('Make super admin', 'تعيين مشرفاً عاماً') : L('Remove super admin', 'إزالة المشرف العام'),
+    sub: account.displayName || account.userName,
+    intro: grant
+      ? L(
+          'A super admin can do anything in ParishLife, in every parish, like Georges and Colin. They need the authenticator turned on in My account.',
+          'يستطيع المشرف العام فعل أي شيء في ParishLife وفي كل رعية، مثل جورج وكولين. يلزمه تفعيل المصادقة في حسابي.'
+        )
+      : L(
+          'They keep their account and everything they belong to, without the super admin powers.',
+          'يحتفظ بحسابه وبكل ما ينتمي إليه، من دون صلاحيات المشرف العام.'
+        ),
+    fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }],
+    label: grant ? L('Make super admin', 'تعيين مشرفاً عاماً') : L('Remove super admin', 'إزالة المشرف العام'),
+    save: v =>
+      grant ? A.makeSuperAdmin(accountId, version, v.reason) : A.removeSuperAdmin(accountId, version, v.reason),
+    done
+  });
+}
+
+const ACTIONS = {
+  MadeSuperAdmin: ['Made super admin', 'عُيّن مشرفاً عاماً'],
+  RemovedSuperAdmin: ['Super admin removed', 'أُزيل المشرف العام'],
+  Suspended: ['Suspended', 'عُلّق'],
+  Reinstated: ['Reinstated', 'أُعيد تفعيله']
+};
+
 function historyDrawer(account, names) {
   const Body = () => {
     const state = useLoad(() => A.accountStatusHistory(account.accountId), []);
@@ -166,7 +197,7 @@ function historyDrawer(account, names) {
         {(state.data || []).map(c => (
           <Row
             key={c.id}
-            title={`${c.action} · ${shortDay(c.at)}`}
+            title={`${ACTIONS[c.action] ? L(...ACTIONS[c.action]) : c.action} · ${shortDay(c.at)}`}
             lines={[c.reason, `${L('By', 'بواسطة')}: ${names.get(c.by) || c.by}`]}
           />
         ))}
@@ -225,7 +256,7 @@ function PlatformAccounts() {
             title={
               <>
                 {a.displayName || a.userName} <Pill label={label} tone={tone} />
-                {a.platformOperator ? <Pill label={L('Platform operator', 'مشغّل المنصة')} /> : null}
+                {a.platformOperator ? <Pill label={L('Super admin', 'مشرف عام')} /> : null}
               </>
             }
             lines={[
@@ -250,6 +281,21 @@ function PlatformAccounts() {
                     }
                   >
                     {a.status === 'Active' ? L('Suspend', 'تعليق') : L('Reinstate', 'إعادة التفعيل')}
+                  </button>
+                ) : null}
+                {a.accountId !== me && a.status === 'Active' ? (
+                  <button
+                    className="btn btn-secondary btn-dense"
+                    data-super-admin={a.accountId}
+                    onClick={() =>
+                      superAdmin(a.accountId, state.reload).catch(err =>
+                        toast(L('Could not open', 'تعذّر الفتح'), err.message, 'danger')
+                      )
+                    }
+                  >
+                    {a.platformOperator
+                      ? L('Remove super admin', 'إزالة المشرف العام')
+                      : L('Make super admin', 'تعيين مشرفاً عاماً')}
                   </button>
                 ) : null}
                 <button className="btn btn-secondary btn-dense" onClick={() => historyDrawer(a, names)}>

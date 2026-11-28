@@ -233,6 +233,11 @@ export const platformArchdioceses = (params = {}) =>
 export const platformAccounts = (params = {}) => listAll('administration/accounts', { params, limit: 2000, size: 100 });
 export const platformAccount = accountId => api(`administration/accounts/${e(accountId)}`); // Versioned<PlatformAccountDto>
 /* Suspension keeps every record; it ends the account's sessions and stops sign-in until reinstated. */
+/* Another verified account with an authenticator becomes a super admin, or stops being one (never one's own). */
+export const makeSuperAdmin = (accountId, version, reason) =>
+  api(`administration/accounts/${e(accountId)}/super-admin`, 'POST', op({ version, reason }));
+export const removeSuperAdmin = (accountId, version, reason) =>
+  api(`administration/accounts/${e(accountId)}/super-admin/remove`, 'POST', op({ version, reason }));
 export const suspendAccount = (accountId, version, reason) =>
   api(`administration/accounts/${e(accountId)}/suspend`, 'POST', op({ version, reason }));
 export const reinstateAccount = (accountId, version, reason) =>

@@ -19,7 +19,7 @@ using ParishLife.Api.Services.Ministries;
 namespace ParishLife.Api.Services.Communications;
 
 public class BroadcastService(IRecordTransactions records, IParishAccess access, BroadcastAudience audience, MinistryAccess own, ICurrentActor actor,
-    MfaAccountAccess proof, TimeProvider clock, DeliveryQueue delivery)
+    MfaAccountAccess proof, TimeProvider clock, DeliveryQueue delivery, IPlatformAccess platform)
 {
     internal const string Topic = "parish.broadcast";
     // A technical bound for one stored broadcast document, not an agreed audience limit.
@@ -75,7 +75,8 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
         switch (request.Action)
         {
             case "approve" when item.Status == "Draft":
-                if (item.UpdatedBy == actor.AccountId) throw SameReviewer();
+                // a current super admin may approve their own draft (owner, 28 November 2026: "god mode")
+                if (item.UpdatedBy == actor.AccountId && !await platform.IsOperatorAsync(ct)) throw SameReviewer();
                 item.Status = "Approved";
                 item.ApprovedBy = actor.AccountId;
                 item.ApprovedAt = op.At;
@@ -160,7 +161,8 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
         {
             // Approval pins the exact reviewed version: approved broadcasts cannot be edited, and a stale version is refused.
             case "approve" when item.Status == "Draft":
-                if (item.UpdatedBy == actor.AccountId) throw SameReviewer();
+                // a current super admin may approve their own draft (owner, 28 November 2026: "god mode")
+                if (item.UpdatedBy == actor.AccountId && !await platform.IsOperatorAsync(ct)) throw SameReviewer();
                 item.Status = "Approved";
                 item.ApprovedBy = actor.AccountId;
                 item.ApprovedAt = op.At;
