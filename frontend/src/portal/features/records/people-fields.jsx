@@ -121,7 +121,8 @@ const rowFrom = stored => {
 
 /* A row's international number and kind, or a problem. Lebanese kinds come from the prefix. */
 function rowValue(row) {
-  const national = digitsOf(row.number).replace(/^0/, '');
+  const national =
+    row.country === 'XX' ? digitsOf(row.number).replace(/^00/, '') : digitsOf(row.number).replace(/^0/, '');
   if (!national) return { empty: true };
   const problem = phoneProblem(row.country, national);
   const c = COUNTRIES.find(x => x[0] === row.country) || COUNTRIES[0];
@@ -171,8 +172,16 @@ export function PhoneList({ phones = [], max = 5 }) {
                     autoComplete="tel-national"
                     aria-label={`${t('Phone number', 'رقم الهاتف')} ${i + 1}`}
                     value={row.number}
-                    placeholder={row.country === 'LB' ? '71 821 056' : ''}
-                    onChange={e => set(i, { number: e.target.value })}
+                    placeholder={row.country === 'LB' ? '71 821 056' : row.country === 'XX' ? '+33 6 12 34 56 78' : ''}
+                    onChange={e => {
+                      /* a number typed or pasted with its code (+33…, 0033…) chooses the country itself */
+                      const typed = e.target.value.trim();
+                      if (/^(\+|00)\d/.test(typed)) {
+                        const found = splitPhone('+' + typed.replace(/^(\+|00)/, ''));
+                        return set(i, found.country === 'XX' ? { country: 'XX', number: typed } : found);
+                      }
+                      set(i, { number: e.target.value });
+                    }}
                     style={{ border: 0, background: 'none', width: '100%' }}
                   />
                 </div>
