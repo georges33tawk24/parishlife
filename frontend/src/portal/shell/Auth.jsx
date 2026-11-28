@@ -23,7 +23,6 @@ import {
   postToProvider
 } from '../model/account.js';
 import { mountTurnstile } from '../../lib/turnstile.js';
-import { Sanctuary } from '../../public/components/Sanctuary.jsx';
 import { EasyReading } from '../../reading/EasyReading.jsx';
 
 /* What a provider round trip that did not sign anyone in came back with (ExternalSignInController.Complete). */
@@ -480,8 +479,7 @@ export function Auth({ enter, error = '', onLanguage }) {
     <div id="app" className={'account-auth' + (first ? ' is-first' : '')}>
       <div className="auth-shell">
         <aside className="auth-art" aria-hidden="true">
-          {/* the church window beside the form, with a few candles already lit and the rest for the visitor */}
-          <Sanctuary lit={3} />
+          {/* a photograph of a church, as on the public site's home page (A3) */}
           <span className="auth-shade"></span>
           <blockquote className="auth-quote">
             <p>{t('“Let your light shine before others.”', '«فليُضِئ نورُكم هكذا قدّام الناس»')}</p>
