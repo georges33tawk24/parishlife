@@ -222,6 +222,7 @@ const liturgical = lang => ({
 });
 
 let denyMusic = false;
+const eventWindows = []; // [start, end] of every calendar list asked for
 const NAMES = { 'acct-1': 'Test Account', 'acct-2': 'Fr. Test Priest' };
 const { sent } = mockApi((method, path, body) => {
   const [route, query = ''] = path.split('?');
@@ -231,6 +232,7 @@ const { sent } = mockApi((method, path, body) => {
     const start = Date.parse(q.get('start')),
       end = Date.parse(q.get('end'));
     assert.ok(end - start <= 366 * 86400000, 'the API lists at most 366 days at a time');
+    eventWindows.push([start, end]);
     return json(200, {
       items: events.filter(e => Date.parse(e.value.startsAt) < end && Date.parse(e.value.endsAt) > start),
       continuationToken: null
@@ -406,6 +408,38 @@ assert.deepEqual(D.MUSIC_DETAIL.m1.lyrics, [
 ]);
 assert.deepEqual(D.MUSIC_DETAIL.m1.notes, [['Organ', 'Organ', 'pedal only', 'pedal only']]);
 assert.deepEqual(D.MUSIC_DETAIL.m1.uses, ['Print', 'Project']);
+
+// ---- the loaded months follow the days shown: a week or month grid reaching into an unloaded month widens them
+{
+  const DAY = 86400000,
+    key = ms => new Date(ms).toISOString().slice(0, 10),
+    loaded = M.loadedRange();
+  let reloads = 0;
+  const reload = () => reloads++;
+  assert.equal(M.wantRange(key(loaded.from), key(loaded.from + 6 * DAY), reload), false, 'loaded days load nothing');
+  assert.equal(reloads, 0);
+  const before = new Date(loaded.from - 3 * DAY);
+  assert.equal(
+    M.wantRange(key(+before), key(loaded.from + 3 * DAY), reload),
+    true,
+    'a week that starts in the month before the loaded ones (its anchor day was loaded) still loads that month'
+  );
+  assert.equal(reloads, 1);
+  assert.deepEqual(
+    M.loadedRange(),
+    { from: Date.UTC(before.getUTCFullYear(), before.getUTCMonth(), 1), to: loaded.to },
+    'widened to the whole earlier month; the end stays'
+  );
+  eventWindows.length = 0;
+  await hydrate();
+  assert.ok(
+    eventWindows.some(([start]) => start === M.loadedRange().from),
+    'the next load asks the API from that month'
+  );
+  const after = new Date(loaded.to + 2 * DAY);
+  assert.equal(M.wantRange(key(loaded.to - 3 * DAY), key(+after), reload), true, 'a grid ending in the next month');
+  assert.ok(M.loadedRange().to > +after, 'the range reaches past the last day shown');
+}
 
 // ---- time zones
 assert.equal(M.zonedInstant('2026-11-15', '09:00', 'Asia/Beirut'), '2026-11-15T07:00:00.000Z');

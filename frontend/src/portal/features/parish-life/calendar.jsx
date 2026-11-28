@@ -1,5 +1,7 @@
 /* The parish calendar: month, week and list views of the parish's events and the approved liturgical days,
-   and the event drawer (when, status, audience, publication) with new, edit, repeat and the lifecycle steps.
+   printing the month, and the event drawer (when, status, audience, publication) with new, edit, repeat and
+   the lifecycle steps. A new event can open registration: its registration form is then created as a draft.
+   Main members: calendar (the page and its mount), eventDrawer, eventForm, templateDrawer, fromTemplate.
    The API stores a title and its optional Arabic twin, kind, start and end with a time zone, an audience
    (public, parish, private), a description and its Arabic twin, and a status. The Templates tab manages event
    templates, which only prefill a new draft. Rooms, capacity, RSVPs and tasks have no calendar route, so the
@@ -7,14 +9,16 @@
 import { Select } from '../../ui/components.jsx';
 import { CalendarView } from '../../ui/collection.jsx';
 import { t, fmtDate, fmtLong } from '../../../lib/i18n.js';
-import { is, S, bus } from '../../model/store.js';
+import { is, S, bus, canSee } from '../../model/store.js';
 import { Icon, PageHead, Pill, Empty, Table, openDrawer, closeOverlays, toast } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import { need } from '../../shared/dialogs.jsx';
 import { printWeekDialog, priestScheduleDialog } from './schedules.jsx';
-import { EVENTS, EVENT_DETAIL, EVENT_TEMPLATES, FEASTS } from '../../model/data.js';
+import { EVENTS, EVENT_DETAIL, EVENT_TEMPLATES, FEASTS, PARISH } from '../../model/data.js';
 import { hydrate, persist } from '../../model/persist.js';
-import { defaultZone, wantMonth } from '../../model/modules/calendar.js';
+import { defaultZone, wantRange } from '../../model/modules/calendar.js';
+import { act, draftRegistration, WINDOW_AFTER } from '../../model/modules/registrations.js';
+import { selectRegistration } from '../../model/event-workflows.js';
 import { eventStep } from './calendar-dialogs.jsx';
 
 const L = (en, ar) => t(en, ar);
@@ -37,6 +41,28 @@ const STATUS = {
 };
 const canEdit = () => is('priest', 'secretary');
 
+/* Events are loaded a few months at a time (model/modules/calendar.js). The calendar names the days it shows
+   and the range widens to them; loads run one at a time and one more follows a move made meanwhile, so an
+   older load can never finish last and replace the days now shown. */
+let loading = false,
+  again = false;
+async function reload() {
+  if (loading) {
+    again = true;
+    return;
+  }
+  loading = true;
+  try {
+    do {
+      again = false;
+      await hydrate();
+    } while (again);
+  } finally {
+    loading = false;
+  }
+  bus.refresh();
+}
+
 /* The events, then the liturgical days (a feast has no time and opens nothing). */
 const calendarItems = () => [
   ...EVENTS.map(e => ({
@@ -44,7 +70,10 @@ const calendarItems = () => [
     date: e.d,
     time: e.t,
     title: L(e.title, e.titleAr),
-    subtitle: e.status === 'Cancelled' ? L('Cancelled', 'ملغى') : ''
+    subtitle: e.status === 'Cancelled' ? L('Cancelled', 'ملغى') : '',
+    status: [L(...(STATUS[e.status] || [e.status, e.status])), e.published ? L('Published', 'منشور') : '']
+      .filter(Boolean)
+      .join(' · ')
   })),
   ...Object.entries(FEASTS).map(([date, titles]) => ({
     id: `feast:${date}`,
@@ -73,6 +102,14 @@ export function calendar(tab = '') {
             </button>
           ) : (
             ''
+          )}{' '}
+          {tab === 'templates' ? (
+            ''
+          ) : (
+            <button className="btn btn-secondary" id="calprint">
+              <Icon name="print" size={17} />
+              {L('Print month', 'طباعة الشهر')}
+            </button>
           )}{' '}
           <button className="btn btn-secondary" id="printweek">
             <Icon name="print" size={17} />
@@ -154,12 +191,6 @@ export function calendar(tab = '') {
       </>
     );
   S.ui.sharedCalendar ||= { mode: tab === 'week' ? 'week' : tab === 'agenda' ? 'list' : 'month' };
-  /* Events are loaded a few months at a time; moving the calendar beyond them loads that month. */
-  const moved = () =>
-    wantMonth(S.ui.sharedCalendar.date || today(), async () => {
-      await hydrate();
-      bus.refresh();
-    });
   return (
     <>
       {head}
@@ -168,7 +199,8 @@ export function calendar(tab = '') {
           events={calendarItems()}
           state={S.ui.sharedCalendar}
           onOpen={id => eventDrawer(id)}
-          onChange={moved}
+          onPeriod={(first, last) => wantRange(first, last, reload)}
+          printTitle={L(PARISH.name, PARISH.nameAr)}
         />
       </div>
     </>
@@ -179,6 +211,15 @@ calendar.mount = host => {
   host.querySelector('#priest-schedule')?.addEventListener('click', priestScheduleDialog);
   host.querySelector('#newev')?.addEventListener('click', () => eventDrawer(null, true));
   host.querySelector('#printweek')?.addEventListener('click', printWeekDialog);
+  /* prints the month grid (calendar-view.css lays it out for paper) */
+  host.querySelector('#calprint')?.addEventListener('click', () => {
+    closeOverlays();
+    if (S.ui.sharedCalendar.mode !== 'month') {
+      S.ui.sharedCalendar.mode = 'month';
+      bus.refresh();
+    }
+    setTimeout(() => window.print(), 300);
+  });
   host.querySelector('#evtpl_new')?.addEventListener('click', () => templateDrawer(null));
   host
     .querySelectorAll('[data-evtpl-edit]')
@@ -369,7 +410,65 @@ function eventForm(pre) {
           <C.Stepper label={L('Days between repeats', 'الأيام بين المرات')} value={7} id="ev_every" />
         </div>
       )}
+      {pre?.id || !canSee('registrations') ? (
+        ''
+      ) : (
+        <div className="formrow">
+          <label className="label" htmlFor="ev_reg">
+            {L('Open registration for this event?', 'فتح التسجيل لهذا الحدث؟')}
+          </label>{' '}
+          <Select id="ev_reg" defaultValue="no">
+            <option value="no">{L('No', 'لا')}</option>
+            <option value="yes">{L('Yes', 'نعم')}</option>
+          </Select>{' '}
+          <span className="help">
+            {L(
+              'Yes creates its registration form as a draft. Complete it under Registrations, then open it. A repeated event gets one for its first date.',
+              'نعم تُنشئ استمارة التسجيل كمسودة. أكملها في التسجيلات ثم افتحها. الحدث المتكرّر يحصل على استمارة لموعده الأول.'
+            )}
+          </span>
+        </div>
+      )}
     </>
+  );
+}
+
+/* After a new event is saved with "Open registration": its registration form is created as a draft with
+   starting terms (draftRegistration, the call the Registrations page makes) and the office is told where to
+   complete it. known: the event ids before the save; a series gets the form for its first date. */
+async function openRegistration(title, known) {
+  const created = EVENTS.filter(x => !known.has(x.id) && x.title === title).sort((a, b) =>
+    (a.d + a.t).localeCompare(b.d + b.t)
+  )[0];
+  const there = {
+    action: { label: L('Open Registrations', 'فتح التسجيلات'), fn: () => (location.hash = '#/registrations') }
+  };
+  const failed = () =>
+    toast(
+      L('The event is saved, but its registration form is not', 'حُفظ الحدث لكن لم تُنشأ استمارة التسجيل'),
+      L('Create it under Registrations with New form.', 'أنشئها في التسجيلات عبر «استمارة جديدة».'),
+      'warning',
+      there
+    );
+  if (!created || !(await act(() => draftRegistration(created.id)))) return failed();
+  selectRegistration(created.id);
+  bus.refresh();
+  const later = (new Date(`${created.d}T12:00:00`) - Date.now()) / 86400000 > WINDOW_AFTER;
+  toast(
+    L('Registration form created as a draft', 'أُنشئت استمارة التسجيل كمسودة'),
+    `${fmtDate(created.d)} · ${
+      later
+        ? L(
+            `Registrations lists it from ${WINDOW_AFTER} days before the event; complete and open it then.`,
+            `تظهر في التسجيلات قبل الحدث بـ${WINDOW_AFTER} يوماً؛ أكملها وافتحها حينها.`
+          )
+        : L(
+            'Find it under Registrations: set the places, fee and questions, then open registration.',
+            'تجدها في التسجيلات: حدّد الأماكن والرسم والأسئلة ثم افتح التسجيل.'
+          )
+    }`,
+    'success',
+    there
   );
 }
 
@@ -424,6 +523,22 @@ function eventDrawer(id, isNew = false, pre = null) {
           };
           const copies = Math.max(1, Math.min(52, Number(v('#ev_count')) || 1)),
             every = Math.max(1, Math.min(366, Number(v('#ev_every')) || 7));
+          const register = v('#ev_reg') === 'yes';
+          if (
+            register &&
+            !need(
+              el,
+              '#ev_reg',
+              L(
+                'Registration needs a parish activity that the parish or the public can see',
+                'التسجيل يحتاج إلى نشاط رعوي يراه أبناء الرعية أو العموم'
+              ),
+              () => fields.apiKind === 'ParishActivity' && fields.visibility !== 'private'
+            )
+          )
+            return;
+          const known = new Set(EVENTS.map(x => x.id));
+          wantRange(fields.d, fields.d); // the reload after saving then includes the event's month
           if (pre?.id) {
             const ev = EVENTS.find(x => x.id === pre.id);
             Object.assign(ev, fields);
@@ -450,6 +565,7 @@ function eventDrawer(id, isNew = false, pre = null) {
               `${fields.title} · ${fmtDate(fields.d)} ${fields.t}`,
               'success'
             );
+            if (register) openRegistration(fields.title, known);
           } else button.disabled = false;
         });
       }

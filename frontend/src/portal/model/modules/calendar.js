@@ -4,7 +4,7 @@
    Main members: keys (the view-model collections this module owns), routes (the portal pages it feeds),
    load (fills those collections), save (sends what changed), and the direct calls the screens make for
    workflows a snapshot diff cannot express: eventAction, planAction, planCelebrants, withdrawMusic,
-   restoreMusicVersion, loadSchedule, downloadSchedule, wantMonth, zonedInstant, localParts.
+   restoreMusicVersion, loadSchedule, downloadSchedule, wantRange, zonedInstant, localParts.
 
    Arabic twins (titleAr, descriptionAr, nameAr, ar, noteAr, occasionAr) are stored as typed and are null
    when absent, so t() falls back to the other language for display. People on plans are accounts; their
@@ -168,7 +168,7 @@ function eventDetail(e) {
 }
 
 /* The months the calendar has loaded, read in one request (the API lists up to 366 days since 27 November 2026;
-   a wider range is split into 366-day pieces). Moving the calendar outside this range widens it (wantMonth). */
+   a wider range is split into 366-day pieces). Showing days outside this range widens it (wantRange). */
 let range = null;
 const monthStart = (y, m) => Date.UTC(y, m, 1);
 const defaultRange = () => {
@@ -180,11 +180,14 @@ const defaultRange = () => {
 };
 export const loadedRange = () => range;
 
-/* Called when the calendar moves to a date; reloads with that month included if it is outside the range. */
-export function wantMonth(dateKey, reload) {
-  const [y, m] = dateKey.split('-').map(Number);
-  const from = monthStart(y, m - 1),
-    to = monthStart(y, m);
+/* Called with the first and last day the calendar shows ("2026-11-29"); a week or a month grid can reach into
+   the months on either side. Widens the range to whole months covering them and calls reload when they were
+   not all loaded; returns whether it did. */
+export function wantRange(firstKey, lastKey, reload) {
+  const [fy, fm] = firstKey.split('-').map(Number),
+    [ly, lm] = lastKey.split('-').map(Number);
+  const from = monthStart(fy, fm - 1),
+    to = monthStart(ly, lm);
   range ||= defaultRange();
   if (from >= range.from && to <= range.to) return false;
   range = { from: Math.min(range.from, from), to: Math.max(range.to, to + 32 * DAY) };
