@@ -175,7 +175,10 @@ body.app-body{overflow:hidden}
 .offbar button{margin-inline-start:auto}
 
 /* ---------- content well ---------- */
-.well{flex:1;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth}
+/* The scrollbar's room is kept even when the page is short (owner, 28 November 2026: the services toolbar seemed to
+   shake on hover). With classic scrollbars (Windows) a page right at the window's height gained and lost the bar,
+   so the whole page narrowed, rewrapped and moved under the pointer; with the gutter reserved nothing moves. */
+.well{flex:1;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth;scrollbar-gutter:stable}
 .wellpad{padding:24px 32px 64px;width:100%}
 /* One rhythm for the whole page: every top-level block gets the same air
    above it, so an alert can never sit flush against the panel before it.

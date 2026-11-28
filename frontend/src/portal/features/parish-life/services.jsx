@@ -496,7 +496,7 @@ export function services(tab = '', planId = '') {
       <div className="splitview">
         <div>
           {canEdit ? (
-            <div className="row" style={{ gap: '8px', marginBottom: '10px' }}>
+            <div className="row" style={{ gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
               <span className={`pill ${planDirty() ? 'pill-warning' : 'pill-success'}`} aria-live="polite">
                 {planDirty()
                   ? L('Unsaved changes', 'تغييرات غير محفوظة')
@@ -505,6 +505,38 @@ export function services(tab = '', planId = '') {
               <span className="t-caption dim">
                 {L('Total planned duration', 'المدة الإجمالية للخطة')}: {total} {L('minutes', 'دقيقة')}
               </span>
+            </div>
+          ) : (
+            ''
+          )}{' '}
+          {/* The review steps, in plain sight (owner, 28 November 2026): the next step as the main button, cancelling
+              as a danger button. A plan with unsaved changes is saved first. */}
+          {canEdit && STEPS.some(([, , , from]) => from.includes(plan.apiStatus)) ? (
+            <div className="panel" style={{ marginBottom: '14px' }}>
+              <div className="panel-b row" style={{ gap: '10px', flexWrap: 'wrap' }}>
+                <span className="row" style={{ gap: '8px' }}>
+                  <span className="t-caption dim">{L('Status', 'الحالة')}</span>
+                  <Status k={plan.status || 'scheduled'} />
+                </span>
+                <span className="row" style={{ gap: '8px', flexWrap: 'wrap', marginInlineStart: 'auto' }}>
+                  {STEPS.filter(([, , , from]) => from.includes(plan.apiStatus)).map(([action, en, ar]) => (
+                    <button
+                      key={action}
+                      className={`btn ${action === 'cancel' ? 'btn-danger' : action === 'return' ? 'btn-secondary' : 'btn-primary'}`}
+                      data-plan-step={action}
+                      disabled={planDirty()}
+                    >
+                      <Icon name={action === 'cancel' ? 'close' : action === 'return' ? 'chevL' : 'check'} size={17} />
+                      {L(en, ar)}
+                    </button>
+                  ))}
+                </span>
+                {planDirty() ? (
+                  <p className="t-caption dim" style={{ flexBasis: '100%', margin: 0 }}>
+                    {L('Save the plan first, then send it on or cancel it.', 'احفظ الخطة أولاً، ثم أرسلها أو ألغِها.')}
+                  </p>
+                ) : null}
+              </div>
             </div>
           ) : (
             ''
@@ -592,22 +624,6 @@ export function services(tab = '', planId = '') {
                 title={L('Needs attention before approval', 'تحتاج إلى معالجة قبل الاعتماد')}
                 body={plan.issues.map(issueText).join(' ')}
               />
-            ) : (
-              ''
-            )}
-            {canEdit ? (
-              <div className="row" style={{ gap: '8px', flexWrap: 'wrap', padding: '0 16px 16px' }}>
-                {STEPS.filter(([, , , from]) => from.includes(plan.apiStatus)).map(([action, en, ar], i) => (
-                  <button
-                    key={i}
-                    className="btn btn-secondary btn-dense"
-                    data-plan-step={action}
-                    disabled={planDirty()}
-                  >
-                    {L(en, ar)}
-                  </button>
-                ))}
-              </div>
             ) : (
               ''
             )}

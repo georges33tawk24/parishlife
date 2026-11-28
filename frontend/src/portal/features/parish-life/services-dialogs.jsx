@@ -379,52 +379,74 @@ export function serviceTemplateEdit(id = '', fromPlan = false) {
   });
 }
 
-/* A reason is asked for before a plan is returned or cancelled; the other steps need none. */
-function askReason(title, then) {
+/* A reason is asked for before a plan is returned or cancelled; the other steps need none. A missing reason or the
+   API's refusal is written in the dialog itself, which stays open, so Continue never seems to do nothing. */
+function askReason(title, cta, then) {
   openModal({
     title,
-    body: <C.Textarea label={L('Reason', 'السبب')} id="pr_reason" max={400} />,
+    body: (
+      <>
+        <C.Textarea label={L('Reason', 'السبب')} id="pr_reason" max={400} />
+        <p className="help-error" role="alert" id="pr_error" hidden></p>
+      </>
+    ),
     foot: (
       <>
         <button className="btn btn-secondary" data-close="">
           {L('Back', 'رجوع')}
         </button>
         <button className="btn btn-primary" id="pr_ok" style={{ marginInlineStart: 'auto' }}>
-          {L('Continue', 'متابعة')}
+          {cta}
         </button>
       </>
     ),
     onMount(el) {
-      el.querySelector('#pr_ok').addEventListener('click', () => {
+      const button = el.querySelector('#pr_ok'),
+        error = el.querySelector('#pr_error');
+      const say = text => {
+        error.textContent = text;
+        error.hidden = !text;
+      };
+      button.addEventListener('click', async () => {
         const reason = val(el, '#pr_reason');
-        if (!reason) return toast(L('Give a reason', 'اذكر السبب'), '', 'warning');
-        then(reason);
+        if (!reason) return say(L('Write the reason first.', 'اكتب السبب أولاً.'));
+        say('');
+        button.disabled = true;
+        say(await then(reason));
+        button.disabled = false;
       });
     }
   });
 }
 
+/* One step; resolves to the API's refusal ('' once the step is stored and the page reloaded). */
 async function runStep(plan, action, reason) {
   try {
     await planAction(plan, action, reason);
-    closeOverlays();
-    await hydrate();
-    refresh();
-    ok(L('Plan updated', 'حُدّثت الخطة'));
   } catch (error) {
-    toast(L('That did not work', 'لم تنجح العملية'), error.message, 'warning');
+    return error.message || L('That did not work.', 'لم تنجح العملية.');
   }
+  closeOverlays();
+  await hydrate().catch(error => toast(L('The page could not reload', 'تعذّر تحديث الصفحة'), error.message, 'warning'));
+  refresh();
+  ok(L('Plan updated', 'حُدّثت الخطة'));
+  return '';
 }
 
 /* submit, approve, return, complete or cancel: a call to the API and a reload, never an edit to the list. */
 export function planStep(plan, action) {
   if (!plan) return;
-  if (action === 'return' || action === 'cancel')
-    return askReason(
-      action === 'return' ? L('Return this plan', 'إعادة الخطة') : L('Cancel this plan', 'إلغاء الخطة'),
-      reason => runStep(plan, action, reason)
+  if (action === 'return')
+    return askReason(L('Return this plan', 'إعادة الخطة'), L('Return plan', 'إعادة الخطة'), reason =>
+      runStep(plan, action, reason)
     );
-  runStep(plan, action);
+  if (action === 'cancel')
+    return askReason(L('Cancel this plan', 'إلغاء الخطة'), L('Cancel plan', 'إلغاء الخطة'), reason =>
+      runStep(plan, action, reason)
+    );
+  runStep(plan, action).then(
+    refused => refused && toast(L('That did not work', 'لم تنجح العملية'), refused, 'warning')
+  );
 }
 export function templateStep(id, action) {
   planStep(
