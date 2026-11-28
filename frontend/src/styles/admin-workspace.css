@@ -56,3 +56,5 @@
 .reg-card p{flex:1;margin:0;color:var(--text-2)}
 .reg-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .reg-wide{max-width:720px}
+.perm-roles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.perm-roles button[aria-pressed=true]{border-color:var(--primary);background:var(--primary-subtle)}

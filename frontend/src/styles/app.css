@@ -1638,3 +1638,14 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 .switching-bar span{display:block;height:100%;border-radius:inherit;background:var(--primary);transition:width .3s ease}
 .switching .help{margin:10px 0 0;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.switching-bar span{transition:none}}
+
+/* Requests: counts on the filters; the other queues folded under one line with an arrow that points down when open */
+.seg-counts .seg-n{display:inline-block;min-width:20px;margin-inline-start:4px;padding:0 6px;border-radius:999px;background:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
+.seg-counts button[aria-pressed=true] .seg-n{background:var(--surface)}
+.request-queues-fold{margin:0 0 14px}
+.request-queues-fold>summary{display:inline-flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;color:var(--text-2);font-weight:600;list-style:none}
+.request-queues-fold>summary::-webkit-details-marker{display:none}
+.request-queues-fold>summary::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+[dir=rtl] .request-queues-fold>summary::before{transform:rotate(135deg)}
+.request-queues-fold[open]>summary::before{transform:rotate(45deg)}
+.request-queues-fold .request-queues{margin-top:8px}

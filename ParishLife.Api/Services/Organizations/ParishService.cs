@@ -77,17 +77,20 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         return await repository.VerifyAsync(id, Versions.Require(request.Version), Guard.Text(request.EvidenceReference, "Evidence", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
+    // The controlling owner grants within their own grant, and may pass the priest's approval (clergy.approve) to office staff;
+    // a current super admin grants anything in any parish (owner, 28 November 2026: "god mode").
     public async Task GrantAsync(string id, GrantAccessDto request, CancellationToken ct)
     {
         var parish = await access.RequireAsync(id, Permissions.AccessManage, ct);
-        if (actor.AccountId != parish.Value.OwnerAccountId)
+        var god = actor.ActingAppointmentId is null && await IsOperatorAsync(ct);
+        if (!god && actor.AccountId != parish.Value.OwnerAccountId)
             throw new DomainException("owner_authority_required", "The controlling parish owner manages grants in this implementation stage.", FailureKind.Forbidden);
         if (request.Allows is null || request.Denies is null || request.Allows.Length + request.Denies.Length > Permissions.All.Count * 2 || request.Allows.Concat(request.Denies).Any(p => !Permissions.All.Contains(p)) || request.Allows.Distinct().Count() != request.Allows.Length || request.Denies.Distinct().Count() != request.Denies.Length)
             throw new DomainException("invalid_permissions", "Specify distinct supported permissions.");
-        if (request.Allows.Contains(Permissions.AccessManage, StringComparer.Ordinal))
+        if (!god && request.Allows.Contains(Permissions.AccessManage, StringComparer.Ordinal))
             throw new DomainException("grant_administration_not_delegable", "Grant administration requires the separate bounded authority/succession workflow.");
         var mine = await repository.GetGrantAsync(id, actor.AccountId, ct);
-        if (request.Allows.Concat(request.Denies).Any(p => mine?.Permits(p, clock.GetUtcNow()) != true))
+        if (!god && request.Allows.Concat(request.Denies).Any(p => p != Permissions.ClergyApprove && mine?.Permits(p, clock.GetUtcNow()) != true))
             throw new DomainException("delegation_forbidden", "Cannot delegate authority outside your current grant.", FailureKind.Forbidden);
         var target = await TargetAsync(request.AccountId, request.Account, ct);
         if (!await accounts.IsActiveVerifiedAsync(target, ct))
@@ -105,7 +108,7 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
     public async Task RevokeAsync(string id, RevokeAccessDto request, CancellationToken ct)
     {
         var parish = await access.RequireAsync(id, Permissions.AccessManage, ct);
-        if (actor.AccountId != parish.Value.OwnerAccountId)
+        if (actor.AccountId != parish.Value.OwnerAccountId && !(actor.ActingAppointmentId is null && await IsOperatorAsync(ct)))
             throw new DomainException("owner_authority_required", "The controlling parish owner manages grants in this implementation stage.", FailureKind.Forbidden);
         var target = await TargetAsync(request.AccountId, request.Account, ct);
         if (target == parish.Value.OwnerAccountId)

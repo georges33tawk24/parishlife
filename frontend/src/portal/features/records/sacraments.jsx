@@ -352,7 +352,7 @@ export function sacraments(tab = '', below = null) {
         ref: ''
       }))
     ];
-    const f = S.ui.requestFilter === 'open' ? 'action' : S.ui.requestFilter || 'action',
+    const f = S.ui.requestFilter === 'open' ? 'action' : S.ui.requestFilter || 'all',
       cat = S.ui.requestCategory || '',
       owner = S.ui.requestOwner || '',
       date = S.ui.requestDate || '',
@@ -384,33 +384,35 @@ export function sacraments(tab = '', below = null) {
       <>
         {head}
         <div className="tabbody">
-          <div className="stats" style={{ margin: '0 0 16px' }}>
-            <Stat
-              k={L('Needs action', 'تحتاج إجراءً')}
-              v={items.filter(needsAction).length}
-              d={L('a decision or a step from the office or the priest', 'قرار أو خطوة من المكتب أو الكاهن')}
-            />
-            <Stat
-              k={L('Waiting', 'بانتظار')}
-              v={items.filter(x => x.open && !needsAction(x)).length}
-              d={L('on a date, a document or another record', 'على موعد أو مستند أو قيد آخر')}
-            />
-            <Stat
-              k={L('Completed', 'مكتملة')}
-              v={items.filter(x => !x.open).length}
-              d={L('approved, issued, declined or cancelled', 'معتمدة أو صادرة أو مرفوضة أو ملغاة')}
-            />
-          </div>{' '}
+          {/* the counts sit on the filters themselves (owner, 28 November 2026: no board above, All first) */}
           <div className="toolbar" style={{ marginBottom: '10px', flexWrap: 'wrap' }}>
-            <span className="seg" role="group">
+            <span className="seg seg-counts" role="group" aria-label={L('Show', 'عرض')}>
               {[
-                ['action', 'Needs action', 'تحتاج إجراءً'],
-                ['waiting', 'Waiting', 'بانتظار'],
-                ['completed', 'Completed', 'مكتملة'],
-                ['all', 'All', 'الكل']
-              ].map(([v, en, ar], i) => (
-                <button key={i} aria-pressed={f === v} data-act={`request-filter:${v}`}>
-                  {L(en, ar)}
+                ['all', 'All', 'الكل', items.length],
+                [
+                  'action',
+                  'Needs action',
+                  'تحتاج إجراءً',
+                  items.filter(needsAction).length,
+                  L('a decision or a step from the office or the priest', 'قرار أو خطوة من المكتب أو الكاهن')
+                ],
+                [
+                  'waiting',
+                  'Waiting',
+                  'بانتظار',
+                  items.filter(x => x.open && !needsAction(x)).length,
+                  L('on a date, a document or another record', 'على موعد أو مستند أو قيد آخر')
+                ],
+                [
+                  'completed',
+                  'Completed',
+                  'مكتملة',
+                  items.filter(x => !x.open).length,
+                  L('approved, issued, declined or cancelled', 'معتمدة أو صادرة أو مرفوضة أو ملغاة')
+                ]
+              ].map(([v, en, ar, n, tip], i) => (
+                <button key={i} aria-pressed={f === v} data-act={`request-filter:${v}`} title={tip}>
+                  {L(en, ar)} <span className="seg-n">{n}</span>
                 </button>
               ))}
             </span>{' '}
