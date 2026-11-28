@@ -287,23 +287,53 @@ async function formationOf(groups) {
 async function scheduleOf() {
   const from = new Date(),
     to = new Date(from.getTime() + 90 * DAY);
-  const items = await soft(api(`me/schedule?from=${enc(from.toISOString())}&to=${enc(to.toISOString())}`), []);
-  return (items || []).map(i => {
-    const when = clock(i.startsAt, i.timeZone);
+  const span = `start=${enc(from.toISOString())}&end=${enc(to.toISOString())}`;
+  /* the account's own registrations and assignments, and the confirmed events of each parish it follows or belongs to
+     (owner, 28 November 2026: parish events did not show for members) */
+  const [items, ...parishEvents] = await Promise.all([
+    soft(api(`me/schedule?from=${enc(from.toISOString())}&to=${enc(to.toISOString())}`), []),
+    ...session.parishes.map(p =>
+      api(`parishes/${enc(p.id)}/calendar/members?${span}&size=100`)
+        .then(page => (page?.items || []).map(e => ({ ...e, parishName: p.name })))
+        .catch(() => [])
+    )
+  ]);
+  const events = parishEvents.flat().map(e => {
+    const when = clock(e.startsAt, e.timeZone);
     return {
-      id: `${i.kind}-${i.sourceId}`,
-      title: i.title,
-      titleAr: i.title,
+      id: `ParishEvent-${e.id}`,
+      title: e.title,
+      titleAr: e.titleAr || e.title,
       d: when.date,
       t: when.time,
-      location: i.location || '',
-      description: `${i.parishName} · ${i.status}`,
-      kind: i.kind,
-      source: i.kind,
-      parishId: i.parishId,
-      parishName: i.parishName
+      location: '',
+      description: [e.parishName, e.status === 'Cancelled' ? 'Cancelled' : '', e.description]
+        .filter(Boolean)
+        .join(' · '),
+      kind: 'ParishEvent',
+      source: 'ParishEvent',
+      parishId: e.parishId,
+      parishName: e.parishName
     };
   });
+  return events.concat(
+    (items || []).map(i => {
+      const when = clock(i.startsAt, i.timeZone);
+      return {
+        id: `${i.kind}-${i.sourceId}`,
+        title: i.title,
+        titleAr: i.title,
+        d: when.date,
+        t: when.time,
+        location: i.location || '',
+        description: `${i.parishName} · ${i.status}`,
+        kind: i.kind,
+        source: i.kind,
+        parishId: i.parishId,
+        parishName: i.parishName
+      };
+    })
+  );
 }
 
 /* PersonalItemDto → the portal's note or task */

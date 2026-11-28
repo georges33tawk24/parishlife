@@ -13,7 +13,8 @@ using ParishLife.Api.Models.Enums;
 
 namespace ParishLife.Api.Services.Scheduling;
 
-public class CalendarService(IRecordTransactions records, IParishRepository parishes, IParishAccess access, ICurrentActor actor, TimeProvider clock)
+public class CalendarService(IRecordTransactions records, IParishRepository parishes, IParishAccess access, ICurrentActor actor, TimeProvider clock,
+    ParishLife.Api.Services.Ministries.MinistryAccess own)
 {
     private async Task<Versioned<Parish>> Authorize(string parish, string permission, CancellationToken ct, bool requireModule = true)
     {
@@ -108,19 +109,42 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
         return new() { Items = page.Items.Select(row => { var view = View(row.Value); return new Versioned<CalendarEventDto> { Value = view, Version = view.Redacted ? string.Empty : row.Version }; }).ToArray(), ContinuationToken = page.ContinuationToken };
     }
 
-    public async Task<Page<PublicCalendarEventDto>> PublicAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
+    // The parish's confirmed activities for its own parishioners (owner, 28 November 2026: events did not show for members): what the public
+    // sees plus the events meant for the parish only, without waiting for the separate "publish" step that the public page needs.
+    public async Task<Page<PublicCalendarEventDto>> MembersAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
+    {
+        await own.PersonalAsync(ct);
+        await own.RootAsync(parish, ct);
+        // a parishioner: following the parish, or linked to a person of its register
+        if (await records.ReadAsync<ParishFollow>(RecordScopes.Account(actor.AccountId), "follow:" + parish, ct) is null
+            && (await records.ReadAsync<PersonAccountLink>(RecordScopes.Parish(parish), "personAccountLink:" + actor.AccountId, ct))?.Value.Active != true)
+            throw new DomainException("resource_not_found", "Follow this parish to see its calendar.", FailureKind.NotFound);
+        return await ShownAsync(parish, start, end, size, cursor, published: false, ct);
+    }
+
+    public Task<Page<PublicCalendarEventDto>> PublicAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
+        => ShownAsync(parish, start, end, size, cursor, published: true, ct);
+
+    private async Task<Page<PublicCalendarEventDto>> ShownAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, bool published,
+        CancellationToken ct)
     {
         ScheduleRules.ValidatePeriod(start, end);
         if (size is < 1 or > 100)
             throw new DomainException("invalid_page", "Use 1–100 rows.");
         if ((await parishes.GetAsync(parish, ct))?.Value.Status != ParishStatus.Verified)
             return new() { Items = [], ContinuationToken = null };
-        var filters = Window(start, end).Concat(new[]
-        {
-            new RecordCondition { Path = "published", Comparison = "eq", Value = true },
-            new RecordCondition { Path = "visibility", Comparison = "eq", Value = "Public" },
-            new RecordCondition { Path = "status", Comparison = "in", Value = new[] { "Confirmed", "Cancelled" } }
-        }).ToArray();
+        var filters = Window(start, end).Concat(published
+            ? new[]
+            {
+                new RecordCondition { Path = "published", Comparison = "eq", Value = true },
+                new RecordCondition { Path = "visibility", Comparison = "eq", Value = "Public" },
+                new RecordCondition { Path = "status", Comparison = "in", Value = new[] { "Confirmed", "Cancelled" } }
+            }
+            : new[]
+            {
+                new RecordCondition { Path = "visibility", Comparison = "in", Value = new[] { "Public", "Parish" } },
+                new RecordCondition { Path = "status", Comparison = "in", Value = new[] { "Confirmed", "Cancelled" } }
+            }).ToArray();
         var page = await records.PageAsync<CalendarEvent>(SchedulingScope.For(parish), "event", size, cursor, ct, filters);
         return new()
         {
