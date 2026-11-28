@@ -125,7 +125,20 @@ export async function hydrate() {
 
 /* Collections a module may change in passing (counts on the parish record) without that being a save. */
 // PHOTOS: person photos are saved straight away by their own calls (modules/people.js savePhoto/removePhoto), never by a save.
-const DERIVED = ['PARISH', 'PARISHES', 'PHOTOS'];
+// PREFS: a few display choices kept in this browser (shell/Portal.jsx savePref).
+const DERIVED = ['PARISH', 'PARISHES', 'PHOTOS', 'PREFS'];
+/* Plain names for the collections a screen may still change without an API behind them. */
+const PART_NAMES = {
+  ROTA: 'volunteer rota',
+  SETLISTS: 'music set lists',
+  FEASTS: 'feast days',
+  SERVICE_REQUESTS: 'service requests',
+  SESSIONS: 'sessions',
+  AUTOMATIONS: 'automations',
+  PORTAL_REQUESTS: 'portal requests',
+  REQUEST_HISTORY: 'request history',
+  ACCOUNTS: 'accounts'
+};
 const owned = () => new Set([...MODULES.flatMap(m => m.keys), ...DERIVED]);
 
 /* The button that started a save shows it is working until the API answers (portal/ui/ui.jsx). A page
@@ -156,7 +169,15 @@ export function persist() {
         }
         if (unsupported) {
           ok = false;
-          document.dispatchEvent(new CustomEvent('parish-save-error', { detail: notConnected }));
+          /* say which part, so "not connected" is never a mystery (owner, 28 November 2026) */
+          const parts = changed
+            .filter(k => !owned().has(k))
+            .map(k => PART_NAMES[k] || k.toLowerCase().replace(/_/g, ' '));
+          document.dispatchEvent(
+            new CustomEvent('parish-save-error', {
+              detail: parts.length ? `${notConnected} (${parts.join(', ')})` : notConnected
+            })
+          );
         }
         await hydrate(); // the screens show what the API stored, and nothing it did not
         if (saved) lastSaved = new Date().toISOString();

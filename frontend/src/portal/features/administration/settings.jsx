@@ -103,19 +103,6 @@ const Modules = () => {
   );
 };
 
-const NotConnected = () => (
-  <Panel title={L('Not connected yet', 'غير موصول بعد')}>
-    <Empty
-      glyph="settings"
-      title={L('These settings have no home in the new backend yet', 'ليس لهذه الإعدادات مكان في الخادم الجديد بعد')}
-      body={L(
-        'Parish colours, currency and exchange rate, languages, role permissions and exceptions, sessions and security alerts, data retention, and API keys and webhooks. Nothing is shown or saved for them.',
-        'ألوان الرعية، والعملة وسعر الصرف، واللغات، وصلاحيات الأدوار واستثناءاتها، والجلسات وتنبيهات الأمان، والاحتفاظ بالبيانات، ومفاتيح الواجهة والخطافات. لا يُعرض شيء ولا يُحفظ.'
-      )}
-    />
-  </Panel>
-);
-
 /* The modules follow the parish's billing coverage, which needs billing.read (a priest's appointment does not carry it). */
 const billing = () => !!session.parishes.find(p => p.id === session.parishId)?.capabilities?.includes('billing.read');
 
@@ -129,11 +116,7 @@ export function settings(tab = '') {
       />
       <TabBar
         base="settings"
-        items={[
-          ['', 'Parish', 'الرعية'],
-          ...(billing() ? [['modules', 'Modules', 'الوحدات']] : []),
-          ['other', 'Other settings', 'إعدادات أخرى']
-        ]}
+        items={[['', 'Parish', 'الرعية'], ...(billing() ? [['modules', 'Modules', 'الوحدات']] : [])]}
         active={tab}
       />
       {!session.parishId ? (
@@ -141,7 +124,7 @@ export function settings(tab = '') {
       ) : tab === 'modules' && billing() ? (
         <Modules />
       ) : tab === 'other' ? (
-        <NotConnected />
+        <Profile />
       ) : (
         <>
           <Profile />

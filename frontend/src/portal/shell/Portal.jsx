@@ -66,10 +66,11 @@ function applyFind(input) {
   });
   scope.querySelector('.find-empty')?.toggleAttribute('hidden', shown > 0 || !q);
 }
+/* A display choice (e.g. music downloads): kept in this browser, as there is no server setting for it. */
 const savePref = (key, v, what) => {
   PREFS[key] = v;
-  persist();
-  toast(t('Setting saved', 'حُفظ الإعداد'), String(what).trim().replace(/\s+/g, ' '), 'success');
+  save('pl-pref:' + key, v ? '1' : '0');
+  toast(t('Saved on this device', 'حُفظ على هذا الجهاز'), String(what).trim().replace(/\s+/g, ' '), 'success');
 };
 function onClick(e) {
   const goer = e.target.closest('[data-go]');

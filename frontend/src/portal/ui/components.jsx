@@ -11,6 +11,17 @@ import { Avatar, toast, openPopover, closeMenu } from './ui.jsx';
 import { session, actingHeaders } from '../model/api.js';
 import { useVersion } from '../shell/version.js';
 import { safeRichText } from '../../lib/rich-text.js';
+/* A display choice saved in this browser (shell/Portal.jsx savePref), or its default. */
+const prefOf = (key, fallback) => {
+  if (key in PREFS) return PREFS[key];
+  try {
+    const v = localStorage.getItem('pl-pref:' + key);
+    return v === null ? fallback : v === '1';
+  } catch {
+    return fallback;
+  }
+};
+
 export { AddressCascade } from './geography.jsx';
 import { lebaneseKind } from './phone-input.jsx';
 
@@ -573,7 +584,7 @@ export function CheckRow({
       <input
         type={type}
         id={id || undefined}
-        defaultChecked={pref && pref in PREFS ? PREFS[pref] : checked}
+        defaultChecked={pref ? prefOf(pref, checked) : checked}
         data-indeterminate={indet ? '' : undefined}
         data-pref={pref || undefined}
         ref={box}
@@ -595,7 +606,7 @@ export const SwitchRow = ({ label, checked = false, note = '', pref = '', ...inp
   <label className="switch">
     <input
       type="checkbox"
-      defaultChecked={pref && pref in PREFS ? PREFS[pref] : checked}
+      defaultChecked={pref ? prefOf(pref, checked) : checked}
       data-pref={pref || undefined}
       {...input}
     />
