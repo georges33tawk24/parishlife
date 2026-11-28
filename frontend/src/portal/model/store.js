@@ -25,7 +25,7 @@ export const S = {
   offline: false,
   route: 'dashboard',
   params: [],
-  ui: { peoplePage: 0, calOffset: 0, reorder: false, player: null }
+  ui: { peoplePage: 0, reorder: false, player: null }
 };
 
 const H = (en, ar) => ['h', en, ar];

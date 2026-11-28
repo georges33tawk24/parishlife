@@ -29,13 +29,7 @@ import {
 } from '../features/communicate/messaging-dialogs.jsx';
 import { dupDismiss, dupMerge } from '../features/records/people-duplicates.jsx';
 import { rotaRemove, rotaSwap } from '../features/parish-life/rota-dialogs.jsx';
-import {
-  calDay,
-  calShift,
-  downloadICS,
-  eventCancel,
-  eventDuplicate
-} from '../features/parish-life/calendar-dialogs.jsx';
+import { downloadICS, eventCancel, eventDuplicate } from '../features/parish-life/calendar-dialogs.jsx';
 import { lineEdit, lineReverse, statement, statementsAll } from '../features/money/money-dialogs.jsx';
 import {
   addToService,
@@ -492,10 +486,6 @@ export const VERBS = {
   'meeting-new': () => meetingNew(),
   'post-add': b => postAdd(b),
   handover: () => handover(),
-  'cal-prev': () => calShift(-1),
-  'cal-next': () => calShift(1),
-  'cal-today': () => calShift(0),
-  'cal-day': (b, a) => calDay(+a),
   view: (b, a) => {
     const [k, v] = a.split('|');
     S.ui[k] = +v;
