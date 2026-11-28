@@ -22,6 +22,13 @@ public sealed class PeopleController(PeopleService service) : ControllerBase
         return Ok(new Page<PersonDto> { Items = page.Items.Select(p => PersonDto.From(p, linked.Contains(p.Id))).ToArray(), ContinuationToken = page.ContinuationToken });
     }
 
+    [HttpPost("{personId:guid}/erase")]
+    public async Task<IActionResult> Erase(Guid parishId, Guid personId, ErasePersonDto request, CancellationToken ct)
+    {
+        await service.EraseAsync(Guard.Id(parishId), Guard.Id(personId), request, ct);
+        return NoContent();
+    }
+
     [HttpGet("{personId:guid}")]
     public async Task<IActionResult> Get(Guid parishId, Guid personId, CancellationToken ct)
     {

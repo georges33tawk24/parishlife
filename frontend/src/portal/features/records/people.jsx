@@ -27,7 +27,7 @@ import * as CR from '../../shared/record-editor.jsx';
 import { personEdit } from './people-dialogs.jsx';
 import { compose } from '../communicate/messaging-dialogs.jsx';
 import { download } from '../../shell/actions.jsx';
-import { persist } from '../../model/persist.js';
+import { persist, hydrate } from '../../model/persist.js';
 import { createdId, savePhoto } from '../../model/modules/people.js';
 import { MergeHistory, dupCompare } from './people-duplicates.jsx';
 import {
@@ -48,7 +48,7 @@ import { inviteWithRole, unlinkAccount } from './invite-with-role.jsx';
 import { directoryConsents, exportPeople, previewExport } from '../../model/modules/people-workflows.js';
 import { printSheet } from '../../shared/print.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
-import { api, session, newOperationId } from '../../model/api.js';
+import { api, parishAPI, session, newOperationId } from '../../model/api.js';
 import * as D from '../../model/data.js';
 import {
   PEOPLE,
@@ -459,29 +459,6 @@ function accountAccess(p) {
 /** Typed confirmation before a permanent delete. dry: the style-guide specimen, which
     shows the whole flow but leaves the register untouched. */
 export function deleteGuard(p, { dry = false } = {}) {
-  const mentions = (value, id) =>
-    value === id ||
-    (Array.isArray(value) && value.some(x => mentions(x, id))) ||
-    (value &&
-      typeof value === 'object' &&
-      Object.entries(value).some(([key, item]) => key === id || mentions(item, id)));
-  const excluded = new Set([
-    'PEOPLE',
-    'ARCHIVED',
-    'PERSON_EXTRA',
-    'PHOTOS',
-    'PREFS',
-    'HOUSEHOLDS',
-    'GROUP_DETAIL',
-    'NOTES',
-    'SACRAMENTS',
-    'PLEDGES',
-    'BATCH'
-  ]);
-  const otherLinks =
-    Object.entries(D).filter(
-      ([key, value]) => !excluded.has(key) && typeof value === 'object' && value !== null && mentions(value, p.id)
-    ).length + PEOPLE.concat(ARCHIVED).filter(other => other.id !== p.id && mentions(other, p.id)).length;
   const links = [
     [t('Sacrament records', 'سجلات الأسرار'), SACRAMENTS.filter(s => s.person === p.id).length],
     [t('Households', 'العائلات'), HOUSEHOLDS.filter(h => h.members.includes(p.id)).length],
@@ -494,7 +471,7 @@ export function deleteGuard(p, { dry = false } = {}) {
       t('Offering and pledge records', 'سجلات العطاء والتعهد'),
       PLEDGES.filter(x => x.p === p.id).length + BATCH.lines.filter(x => x.p === p.id).length
     ],
-    [t('Other linked records', 'سجلات مرتبطة أخرى'), otherLinks]
+    [t('Linked sign-in account', 'حساب دخول مرتبط'), p.accountLinked ? 1 : 0]
   ];
   const blocked = !dry && links.some(([, count]) => count);
   openModal({
@@ -568,18 +545,18 @@ export function deleteGuard(p, { dry = false } = {}) {
             t('Confirmed', 'تمّ التأكيد'),
             t('Style-guide specimen — the register is untouched.', 'نموذج من دليل التصميم — السجل لم يُمَسّ.')
           );
-        const source = PEOPLE.includes(p) ? PEOPLE : ARCHIVED;
-        const index = source.indexOf(p);
-        if (index < 0)
-          return toast(
-            t('Record changed', 'تغيّر السجل'),
-            t('Reload and review the current record before deleting.', 'أعد التحميل وراجع السجل الحالي قبل الحذف.'),
-            'warning'
-          );
-        source.splice(index, 1);
-        delete PERSON_EXTRA[p.id];
-        delete PHOTOS[p.id];
-        if (!(await persist())) return;
+        /* the API deletes only a record with nothing linked (no sacrament, household or account) and says why otherwise */
+        try {
+          const fresh = await parishAPI(`people/${encodeURIComponent(p.id)}`);
+          await parishAPI(`people/${encodeURIComponent(p.id)}/erase`, 'POST', {
+            operationId: newOperationId(),
+            version: fresh.version,
+            confirmName: `${fresh.value.givenName || ''} ${fresh.value.familyName || ''}`.trim()
+          });
+        } catch (e) {
+          return toast(t('The record was not deleted', 'لم يُحذف السجل'), e.message, 'danger');
+        }
+        await hydrate().catch(() => {}); // read the register again: the record is gone there
         if (S.route === 'person') go('people');
         else bus.refresh();
         toast(t('Record deleted', 'حُذف السجل'), p.lat, 'danger');
