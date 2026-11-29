@@ -1,13 +1,13 @@
 # Release: combined-28nov to parish-life.org
 
-Prepared 29 November 2026. **Not deployed.** It goes live only with the owner's go-ahead, from the owner's own `az login`.
+Prepared 29 November 2026. **Deployed 29 November 2026, 02:32–02:36 UTC, as `f2e4e5f`** (the tested head: `c3b442b` plus the test speed-up and the rail's "Close all" contrast fix), at the owner's go-ahead, from the owner's own `az login`. Healthy, smoke 3/3; details in the deployment log of [frontend-hosting.md](frontend-hosting.md).
 The general steps live in [deployment-and-rollback.md](deployment-and-rollback.md); this page is only what is particular to this release.
 
 | | |
 |---|---|
-| Live now | `ae3ff34` (Colin's base) |
-| This release | branch `combined-28nov`, commit `c3b442b` (47 commits over `ae3ff34`) |
-| Package | `artifacts/api-c3b442b.zip`, built by `pwsh tools/Publish-ParishLife.ps1` |
+| Live before | `ae3ff34` (Colin's base); rollback package `artifacts/api-ae3ff34.zip` |
+| This release | branch `combined-28nov`, commit `f2e4e5f` (49 commits over `ae3ff34`) |
+| Package | `artifacts/api-f2e4e5f.zip`, built by `pwsh tools/Publish-ParishLife.ps1` |
 
 ## What changes for people
 
@@ -36,13 +36,13 @@ a parish opens at once (the opened page first, the rest in the background).
 ## Deploy (owner's terminal, after `az login`)
 
 ```bash
-az webapp deploy -g rg-parishlife -n app-parishlife --src-path artifacts/api-c3b442b.zip --type zip --clean true
+az webapp deploy -g rg-parishlife -n app-parishlife --src-path artifacts/api-f2e4e5f.zip --type zip --clean true
 ```
 
 ## After the deploy
 
 1. `https://parish-life.org/health/ready` answers Healthy.
-2. Smoke test from a clean checkout of `c3b442b`:
+2. Smoke test from a clean checkout of `f2e4e5f`:
    `cd frontend && npm ci && SMOKE_URL=https://parish-life.org npx playwright test e2e/smoke.spec.mjs --reporter=list`
 3. By hand: sign in, open a parish (the page shows at once, a thin bar runs while the rest loads), send an inbox message, record a
    voice note, and try a call between two people.

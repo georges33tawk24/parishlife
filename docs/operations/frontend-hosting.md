@@ -122,6 +122,14 @@ Before each deploy, preview the Cosmos index with `tools/Initialize-Cosmos.ps1` 
   - The Microsoft app registration got its home page (`/public.html`), terms and privacy URLs via Graph.
   - Resend was then switched on (see `docs/operations/notification-delivery.md`, "Email: live setup").
 
+- **29 November 2026, `f2e4e5f`** (this Mac's session, owner's go-ahead "Yes, deploy", owner's own `az login` with MFA): combined-28nov, the owner's lists of 27–28 November, calls and voice notes, progressive loading. Replaces Colin's `ae3ff34`.
+  - Packaged with `Publish-ParishLife.ps1`: 399 files, `artifacts/api-f2e4e5f.zip`. Rollback package built from `ae3ff34` beside it: `artifacts/api-ae3ff34.zip` (397 files).
+  - Before: setting groups complete (Turnstile, Email, Google, Microsoft with managed identity, WebPush), no `Calls__*` (STUN only), plan B1 with 1 instance (the live channel needs one), `/health/ready` 200.
+  - No Cosmos index change in this release, so nothing was applied.
+  - Deployed 02:32:50–02:36:37 UTC: `RuntimeSuccessful`, 1 of 1 instances.
+  - `/health/ready` Healthy; `Permissions-Policy` now allows `camera=(self)` and `microphone=(self)`; the served portal chunk `portal-BKiXo0WS.js` matches the build. Production smoke 3/3 (11 s).
+  - Not checked: Application Insights after the deploy (CLI extension not installed), and a signed-in visit, a two-person call and a voice note by hand.
+
 ## Google and Microsoft sign-in configuration (20–21 November 2026)
 
 Configured by the Azure session with the owner's go-ahead. The secret never passed through the session: the owner created the Google client and stored its secret in Key Vault directly.
