@@ -66,7 +66,8 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 /* Inbox and Messages (communicate/inbox.jsx), laid out like a mail or chat app: the conversations on the
    left, the open one on the right as chat bubbles with the reply box under them. On a phone the list and
    the chat take turns. */
-.mail{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);height:clamp(520px,calc(100dvh - var(--h-topbar,56px) - 170px),1100px);border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+/* the inbox fills the page (no title above it): the window less the top bar and the page's own top and bottom space */
+.mail{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);height:max(520px,calc(100dvh - var(--h-topbar,56px) - 48px));border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
 .mail-list{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--border);background:var(--surface)}
 .mail-tools{display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--border)}
 .mail-search{position:relative;flex:1;min-width:0}
@@ -134,9 +135,28 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 .ticks{display:inline-flex;color:var(--text-3)}
 .ticks.is-read{color:var(--info)}
 .bubble-call{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
-.voice{display:flex;align-items:center;gap:8px;min-width:min(260px,62vw)}
-.voice audio{flex:1;min-width:0;height:36px}
-.voice-len{flex:none;color:var(--text-2);font-size:12px;font-variant-numeric:tabular-nums}
+/* A voice note like WhatsApp's: picture with a microphone (a speed button once started), round play button, a waveform
+   that fills as it plays with a dot to drag, the length under it; the message time sits on the same line. */
+.voice{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:6px 8px;min-inline-size:min(340px,70vw);padding-block:2px}
+.voice audio{display:none}
+.voice-who{position:relative;display:inline-flex}
+.voice-av{inline-size:46px;block-size:46px;font-size:15px}
+.voice-mic{position:absolute;inset-block-end:-2px;inset-inline-end:-4px;display:grid;place-items:center;inline-size:20px;block-size:20px;border-radius:50%;background:var(--surface);color:var(--primary);box-shadow:0 0 0 2px var(--surface)}
+.mine .voice-mic{box-shadow:0 0 0 2px var(--primary-subtle)}
+.voice-rate{display:grid;place-items:center;inline-size:46px;block-size:30px;border:0;border-radius:999px;background:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text);font:600 13px/1 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.voice-play{display:grid;place-items:center;inline-size:40px;block-size:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
+.voice-play svg{stroke-width:2.6}
+.voice-play svg path{fill:currentColor;stroke-linejoin:round}
+.voice-play:hover:not(:disabled){color:var(--text)}
+.voice-play:disabled{opacity:.45;cursor:default}
+.voice-main{display:flex;flex-direction:column;gap:2px;min-inline-size:0;padding-block-start:14px}
+.voice-wave{position:relative;display:flex;align-items:center;justify-content:space-between;block-size:28px;cursor:pointer;touch-action:none;border-radius:4px}
+.voice-wave:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.voice-wave i{flex:0 0 3px;min-block-size:4px;border-radius:2px;background:var(--text-3);opacity:.6}
+.voice-wave i.on{background:var(--primary);opacity:1}
+.voice-dot{position:absolute;inset-block-start:50%;inline-size:13px;block-size:13px;margin-inline-start:-6px;border-radius:50%;background:var(--primary);transform:translateY(-50%);pointer-events:none}
+.voice-len{color:var(--text-2);font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}
+.bubble:has(> .voice) .bubble-time{margin-block-start:-17px}
 .composer-rec{align-items:center}
 .rec-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--danger);animation:rec-pulse 1.2s ease-in-out infinite}
 .rec-time{flex:none;font-variant-numeric:tabular-nums;font-weight:600}
@@ -165,7 +185,7 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 @media(hover:hover) and (pointer:fine){.mail-row:hover:not([aria-current=true]){background:var(--muted)}.link-btn:hover{color:var(--text)}}
 @media(hover:none){.bubble-tools{opacity:1}}
 @media(max-width:860px){
-  .mail{grid-template-columns:1fr;height:calc(100dvh - var(--h-topbar,56px) - 140px);min-height:480px}
+  .mail{grid-template-columns:1fr;height:calc(100dvh - var(--h-topbar,56px) - 100px);min-height:480px}
   .mail.is-reading .mail-list,.mail:not(.is-reading) .mail-pane{display:none}
   /* an open conversation takes the screen under the top bar, as a chat app does */
   .mail.is-reading{position:fixed;top:var(--h-topbar,56px);bottom:calc(62px + env(safe-area-inset-bottom));inset-inline:0;z-index:30;height:auto;min-height:0;margin:0;border:0;border-radius:0}
@@ -176,3 +196,6 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
   .chat-row{max-width:88%}
   .composer{padding:10px 12px}
 }
+/* the inbox page keeps only a little space under the chat, so it fits the window without scrolling */
+.wellpad:has(> .mail){padding-block-end:24px}
+.wellpad > .sr-only + .mail{margin-block-start:0}

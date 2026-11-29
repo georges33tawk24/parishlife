@@ -27,7 +27,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from '../../model/api.js';
 import { t, lang } from '../../../lib/i18n.js';
-import { PageHead, openDrawer, closeOverlays, toast, Pill, Avatar } from '../../ui/ui.jsx';
+import { openDrawer, closeOverlays, toast, Pill, Avatar } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import {
@@ -294,10 +294,47 @@ const Ticks = ({ m }) => {
   );
 };
 
-/* A voice note: its audio is read with the session, then played from memory. */
-function VoiceNote({ c, m }) {
+/* A voice note drawn like WhatsApp's (owner, 29 November 2026): a round play button, a waveform that fills as it plays with
+   a dot to drag (also a slider for the keyboard), the length under it, and the sender's picture with a microphone, which
+   becomes a 1×/1.5×/2× speed button once it has started. The audio is read with the session, then played from memory. */
+const BARS = 34;
+
+/* The recording's loudness in BARS steps, from the audio itself; a steady pattern from the message id when the browser
+   cannot decode the format. */
+async function peaksOf(blob, seed) {
+  try {
+    const audio = await new OfflineAudioContext(1, 8000, 8000).decodeAudioData(await blob.arrayBuffer());
+    const data = audio.getChannelData(0),
+      step = Math.max(1, Math.floor(data.length / BARS));
+    const peaks = Array.from({ length: BARS }, (_, i) => {
+      let top = 0;
+      for (let j = i * step; j < Math.min(data.length, (i + 1) * step); j += 8) top = Math.max(top, Math.abs(data[j]));
+      return top;
+    });
+    const loudest = Math.max(...peaks) || 1;
+    return peaks.map(x => Math.max(0.14, x / loudest));
+  } catch {
+    let h = 0;
+    for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return Array.from({ length: BARS }, () => {
+      h = (h * 1103515245 + 12345) >>> 0;
+      return 0.2 + ((h >>> 16) % 75) / 100;
+    });
+  }
+}
+
+const RATES = [1, 1.5, 2];
+
+function VoiceNote({ c, m, who }) {
   const [src, setSrc] = useState(''),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [peaks, setPeaks] = useState(null),
+    [playing, setPlaying] = useState(false),
+    [at, setAt] = useState(0),
+    [rate, setRate] = useState(1),
+    [started, setStarted] = useState(false);
+  const audio = useRef(null);
+  const total = Math.max(1, m.voiceSeconds || 1);
   useEffect(() => {
     let url = '',
       alive = true;
@@ -308,6 +345,7 @@ function VoiceNote({ c, m }) {
           if (!alive) return;
           url = URL.createObjectURL(blob);
           setSrc(url);
+          peaksOf(blob, m.id).then(p => alive && setPeaks(p));
         },
         () => alive && setError(L('The voice message could not be loaded.', 'تعذّر تحميل الرسالة الصوتية.'))
       );
@@ -316,15 +354,126 @@ function VoiceNote({ c, m }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [m.id]);
+  // smooth progress while it plays (timeupdate alone moves in quarter-second steps)
+  useEffect(() => {
+    if (!playing) return;
+    let frame;
+    const tick = () => {
+      if (audio.current) setAt(audio.current.currentTime);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+  const toggle = () => {
+    const a = audio.current;
+    if (!a) return;
+    if (a.paused)
+      a.play().catch(() => setError(L('This voice message cannot play here.', 'لا يمكن تشغيل هذه الرسالة هنا.')));
+    else a.pause();
+  };
+  const seekTo = seconds => {
+    const a = audio.current;
+    if (!a) return;
+    a.currentTime = Math.min(total, Math.max(0, seconds));
+    setAt(a.currentTime);
+    setStarted(true);
+  };
+  const seekAt = e => {
+    const box = e.currentTarget.getBoundingClientRect(),
+      rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    seekTo(((rtl ? box.right - e.clientX : e.clientX - box.left) / box.width) * total);
+  };
+  const keys = e => {
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    const step = { ArrowUp: 2, ArrowDown: -2, ArrowRight: rtl ? -2 : 2, ArrowLeft: rtl ? 2 : -2 }[e.key];
+    if (step != null) seekTo(at + step);
+    else if (e.key === 'Home') seekTo(0);
+    else if (e.key === 'End') seekTo(total);
+    else if (e.key === ' ' || e.key === 'Enter') toggle();
+    else return;
+    e.preventDefault();
+  };
+  const fraction = Math.min(1, at / total);
+  const name = String(who || '').replace(/[^\p{L}\s-]/gu, ' ');
   return (
-    <div className="voice" data-voice={m.id}>
-      <Icon name="mic" size={16} />
-      {src ? (
-        <audio controls preload="metadata" src={src} />
+    <div className={'voice' + (playing ? ' playing' : '')} data-voice={m.id}>
+      {started ? (
+        <button
+          type="button"
+          className="voice-rate"
+          onClick={() => {
+            const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
+            setRate(next);
+            if (audio.current) audio.current.playbackRate = next;
+          }}
+          aria-label={L(`Playback speed ${rate}×`, `سرعة التشغيل ${rate}×`)}
+        >
+          <span dir="ltr">{rate}×</span>
+        </button>
       ) : (
-        <span className="help">{error || L('Loading…', 'جارٍ التحميل…')}</span>
+        <span className="voice-who">
+          <Avatar p={{ id: m.authorAccountId, lat: name || '·' }} cls="voice-av" />
+          <span className="voice-mic">
+            <Icon name="mic" size={12} />
+          </span>
+        </span>
       )}
-      <span className="voice-len">{minutes(m.voiceSeconds)}</span>
+      <button
+        type="button"
+        className="voice-play"
+        onClick={toggle}
+        disabled={!src}
+        aria-label={playing ? L('Pause', 'إيقاف مؤقت') : L('Play the voice message', 'تشغيل الرسالة الصوتية')}
+      >
+        <Icon name={playing ? 'pause' : 'play'} size={26} />
+      </button>
+      <div className="voice-main">
+        <div
+          className="voice-wave"
+          role="slider"
+          tabIndex={src ? 0 : -1}
+          aria-label={L('Position in the voice message', 'الموضع في الرسالة الصوتية')}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(total)}
+          aria-valuenow={Math.round(at)}
+          aria-valuetext={`${minutes(at)} / ${minutes(total)}`}
+          onPointerDown={e => {
+            if (!src) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            seekAt(e);
+          }}
+          onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && seekAt(e)}
+          onKeyDown={keys}
+        >
+          {(peaks || Array(BARS).fill(0.22)).map((h, i) => (
+            <i
+              key={i}
+              className={(i + 0.5) / BARS <= fraction ? 'on' : undefined}
+              style={{ blockSize: `${Math.round(h * 100)}%` }}
+            />
+          ))}
+          <b className="voice-dot" style={{ insetInlineStart: `${fraction * 100}%` }} aria-hidden="true" />
+        </div>
+        <span className="voice-len">
+          {error || (src ? minutes(playing || at > 0 ? at : total) : L('Loading…', 'جارٍ التحميل…'))}
+        </span>
+      </div>
+      <audio
+        ref={audio}
+        src={src || undefined}
+        preload="metadata"
+        onPlay={() => {
+          setPlaying(true);
+          setStarted(true);
+          if (audio.current) audio.current.playbackRate = rate;
+        }}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setAt(0);
+        }}
+      />
     </div>
   );
 }
@@ -572,7 +721,7 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
                 <div className="bubble">
                   {!mine && !sameAuthor ? <span className="bubble-who">{author(m)}</span> : null}
                   {m.voiceSeconds ? (
-                    <VoiceNote c={c} m={m} />
+                    <VoiceNote c={c} m={m} who={mine ? session.user?.name : nameOf(c.parishId, m.authorAccountId)} />
                   ) : missed ? (
                     <div className="bubble-body bubble-call">
                       <Icon name="phone" size={15} />
@@ -1094,12 +1243,6 @@ export function InboxPage({ params = [] }) {
   );
 }
 
-const Head = () => (
-  <PageHead
-    title={L('Inbox', 'البريد')}
-    sub={L(
-      'One chat per person: messages, voice notes and calls with the parish office and parishioners, inside ParishLife.',
-      'محادثة واحدة لكل شخص: رسائل ورسائل صوتية ومكالمات مع مكتب الرعية والمؤمنين، داخل ParishLife.'
-    )}
-  />
-);
+/* The inbox fills the page like a chat app (owner, 29 November 2026): no visible title or sentence above it; the heading
+   stays for screen readers. */
+const Head = () => <h1 className="sr-only">{L('Inbox', 'البريد')}</h1>;
