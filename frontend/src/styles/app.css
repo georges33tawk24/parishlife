@@ -393,11 +393,12 @@ body.app-body{overflow:hidden}
 .panel-h{display:flex;align-items:center;gap:10px 14px;padding:14px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap;flex:none}
 .panel-h :is(h2,h3){font:600 15px/22px var(--sans);min-width:0}
 /* a short link gets room to be hit, without taking any from the layout */
-.panel-h .more a,.section-h .more a{display:inline-block;padding:5px 6px;margin:-5px -6px}
+/* a text link in a header gets a larger tap area without moving; a button keeps its own box (it overlapped its neighbour) */
+.panel-h .more a:not(.btn),.section-h .more a:not(.btn){display:inline-block;padding:5px 6px;margin:-5px -6px}
 .stat .d a{display:inline-block;padding-block:5px;margin-block:-5px}
 .panel-none{margin:0;font:400 14px/22px var(--sans);color:var(--text-2)}
 .panel-b.tight > .panel-none{padding:16px 18px}
-.panel-h .more{margin-inline-start:auto;font:500 12px/18px var(--sans);white-space:nowrap;flex:none}
+.panel-h .more{margin-inline-start:auto;font:500 12px/18px var(--sans);white-space:nowrap;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .panel-b{padding:18px}
 .panel-b.tight{padding:0}
 .panel-b.tight > .tablewrap{border:0;border-radius:0;box-shadow:none}
@@ -478,7 +479,7 @@ body.app-body{overflow:hidden}
 .ministry-content>.toolbar:first-child,.ministry-content>.alert:first-child,.ministry-content>.splitview:first-child{margin-top:16px}
 .formation-cards .panel-h{align-items:flex-start;gap:8px}
 .formation-cards .panel-h :is(h2,h3){min-width:0;overflow-wrap:anywhere}
-.formation-cards .panel-h .more{display:flex;gap:4px}
+.formation-cards .panel-h .more{display:flex;gap:8px}
 .ministry-filters{margin:16px 0;gap:8px}
 .ministry-filters>.input{flex:1 1 200px;width:auto;max-width:360px}
 .ministry-filters>.select,.ministry-filters>.select-wrap{flex:0 1 210px;width:210px}
@@ -1600,7 +1601,7 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 /* Requests: counts on the filters; the other queues folded under one line with an arrow that points down when open */
 .seg-counts .seg-n{display:inline-block;min-width:20px;margin-inline-start:4px;padding:0 6px;border-radius:999px;background:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
 .seg-counts button[aria-pressed=true] .seg-n{background:var(--surface)}
-.request-queues-fold{margin:0 0 14px}
+.request-queues-fold{margin:14px 0}
 .request-queues-fold>summary{display:inline-flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;color:var(--text-2);font-weight:600;list-style:none}
 .request-queues-fold>summary::-webkit-details-marker{display:none}
 .request-queues-fold>summary::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
@@ -1610,3 +1611,19 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 /* New sacrament request: one boxed line per person not in People */
 .srq-row{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 #srq-add-row{justify-self:start;margin-bottom:8px}
+
+/* ---------- Spacing between neighbours (owner, 29 November 2026: "components too close, colliding") ----------
+   Found with scripts/qa-layout.mjs (npm run qa:layout). Two fields stacked in one form row get a gap. */
+.formrow > :is(.input, .textarea, .select, select, input, textarea) + :is(.input, .textarea, .select, select, input, textarea) {
+  margin-top: 8px;
+}
+/* Buttons side by side: one row with an 8 px gap that wraps on a phone. */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* a heading right after a row of buttons gets room above it */
+.toolbar + :is(h2, h3, h4) {
+  margin-top: 16px;
+}

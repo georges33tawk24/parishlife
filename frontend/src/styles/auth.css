@@ -228,5 +228,9 @@
 .account-auth ::selection{background:rgb(201 162 77 / .32)}
 @media(pointer:fine){.account-auth{cursor:auto}}
 @media(max-width:900px){.auth-art{background-position:center 40%}.auth-art::after{display:none}}
-.af-forgot-row{flex-wrap:wrap;gap:4px 20px}
+.af-forgot-row{flex-wrap:wrap;gap:10px 20px}
 .auth-passkey+.auth-passkey{margin-top:10px}
+/* room under the sign-in buttons: the provider note, the way back, and the terms each stand apart (owner, 29 November 2026) */
+.auth-passkey ~ .af-help{margin-top:12px}
+.auth-back{margin-top:24px}
+.auth-back + .auth-legal{margin-top:14px}

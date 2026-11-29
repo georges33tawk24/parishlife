@@ -726,7 +726,7 @@ export function sacraments(tab = '', below = null) {
                   ''
                 )}
               </>,
-              <span className="row" style={{ gap: '6px' }}>
+              <span className="row" style={{ gap: '8px' }}>
                 <a className="btn btn-secondary btn-dense" href={`#/certificate/${s.id}`}>
                   {L('View', 'عرض')}
                 </a>

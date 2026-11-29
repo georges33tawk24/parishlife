@@ -224,7 +224,7 @@ export function PhoneList({ phones = [], max = 5 }) {
         <button
           type="button"
           className="btn btn-ghost btn-dense"
-          style={{ marginTop: '6px', alignSelf: 'flex-start' }}
+          style={{ marginTop: '10px', alignSelf: 'flex-start' }}
           onClick={() => setRows(rs => [...rs, { country: 'LB', number: '', kind: '' }])}
         >
           {t('+ Add another number', '+ إضافة رقم آخر')}
