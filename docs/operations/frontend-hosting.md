@@ -130,6 +130,11 @@ Before each deploy, preview the Cosmos index with `tools/Initialize-Cosmos.ps1` 
   - `/health/ready` Healthy; `Permissions-Policy` now allows `camera=(self)` and `microphone=(self)`; the served portal chunk `portal-BKiXo0WS.js` matches the build. Production smoke 3/3 (11 s).
   - Not checked: Application Insights after the deploy (CLI extension not installed), and a signed-in visit, a two-person call and a voice note by hand.
 
+- **29 November 2026, `e1e0966`** (this Mac's session, owner's go-ahead "push and deploy"): name suggestions English↔Arabic, WhatsApp-style voice notes, full-page inbox, dropdowns that stay open while the page glides, a failed save that says so at once.
+  - Packaged with `Publish-ParishLife.ps1`: 402 files, `artifacts/api-e1e0966.zip`. Before it: the full browser suite on that build, 55 passed in 3 parts (a first run on `3c4be28` found the dropdown and save-message bugs, fixed in `e1e0966`).
+  - No Cosmos index or setting change. Deployed 11:08:36–11:11:06 UTC: `RuntimeSuccessful`, 1 of 1 instances.
+  - `/health/ready` Healthy; served portal chunk `portal-DABFcPZl.js` matches the build; production smoke 3/3. Rollback: `artifacts/api-f2e4e5f.zip` (the previous release) or `artifacts/api-ae3ff34.zip`.
+
 ## Google and Microsoft sign-in configuration (20–21 November 2026)
 
 Configured by the Azure session with the owner's go-ahead. The secret never passed through the session: the owner created the Google client and stored its secret in Key Vault directly.
