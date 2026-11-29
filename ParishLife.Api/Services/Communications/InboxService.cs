@@ -238,6 +238,74 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         return await MessageViewAsync(parish, message, ct);
     }
 
+    internal const long MaximumAttachmentBytes = 25 * 1024 * 1024;
+
+    // A photo, video or document (owner, 29 November 2026), checked by its content: only these kinds pass, so nothing a browser would
+    // run (HTML, SVG, scripts) is ever stored; documents are only downloaded. Encrypted like voice notes, stored before the message commits.
+    public async Task<InboxMessageDto> PostAttachmentAsync(string parish, string id, Guid operationId, byte[] content, string fileName, string? caption,
+        CancellationToken ct)
+    {
+        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        await AccessibleAsync(parish, id, ct);
+        if (content.Length == 0 || content.Length > MaximumAttachmentBytes)
+            throw new DomainException("invalid_file", "A file must be between 1 byte and 25 MB.");
+        var (kind, type) = DetectAttachment(content, fileName) ?? throw new DomainException("invalid_file",
+            "This kind of file cannot be sent. Send a photo, a video, a PDF or a Word, Excel or PowerPoint document.");
+        var name = Path.GetFileName(Guard.Text(string.IsNullOrWhiteSpace(fileName) ? kind.ToLowerInvariant() : fileName, "File name", 200));
+        var text = string.IsNullOrWhiteSpace(caption) ? kind switch { "Image" => "Photo", "Video" => "Video", _ => name } : Guard.Text(caption, "Message", 10000);
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content));
+        var op = actor.CreateOperation(operationId, new { conversation = id, size = content.Length, digest, name, caption = text }, clock, "inbox-attachment:v1:" + id);
+        if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
+            return await MessageViewAsync(parish, (await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + prior.Id, ct))!.Value, ct);
+        var attachment = new InboxAttachment
+        {
+            StoragePath = parish + "/attachment/" + op.Id + "-" + Guid.NewGuid().ToString("N"), Kind = kind, ContentType = type, FileName = name,
+            Size = content.Length, Sha256 = digest
+        };
+        await store.PutAsync(attachment.StoragePath, AttachmentKey(parish).Protect(content), "application/octet-stream", ct);
+        await AccessibleAsync(parish, id, ct); // still allowed after the upload
+        var message = await AppendAsync(parish, row, op, new InboxMessage { Body = text, Attachment = attachment }, "inbox.attachment", ct);
+        return await MessageViewAsync(parish, message, ct);
+    }
+
+    public async Task<(byte[] Content, string ContentType, string Kind, string FileName)> AttachmentAsync(string parish, string conversation, string id, CancellationToken ct)
+    {
+        await AccessibleAsync(parish, conversation, ct);
+        var row = await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + id, ct);
+        if (row?.Value is not { Attachment: { } file } message || message.Id != id || message.ConversationId != conversation) throw Missing();
+        var stored = await store.OpenAsync(file.StoragePath, ct) ?? throw Missing();
+        byte[] content;
+        try { content = AttachmentKey(parish).Unprotect(stored); }
+        catch (System.Security.Cryptography.CryptographicException) { content = []; }
+        if (content.Length != file.Size || !string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content)), file.Sha256, StringComparison.Ordinal))
+            throw new DomainException("evidence_integrity_unavailable", "The stored file failed its integrity check.", FailureKind.Unavailable);
+        return (content, file.ContentType, file.Kind, file.FileName);
+    }
+
+    private IDataProtector AttachmentKey(string parish) => protection.CreateProtector("ParishLife.InboxAttachment.v1", parish);
+
+    // (kind, content type) by the file's own bytes; Office documents are ZIP packages named .docx/.xlsx/.pptx, legacy ones OLE files.
+    internal static (string Kind, string Type)? DetectAttachment(byte[] c, string? name)
+    {
+        bool At(int offset, params byte[] bytes) => c.Length >= offset + bytes.Length && c.AsSpan(offset, bytes.Length).SequenceEqual(bytes);
+        var ext = Path.GetExtension(name ?? "").ToLowerInvariant();
+        if (At(0, 0xFF, 0xD8, 0xFF)) return ("Image", "image/jpeg");
+        if (At(0, 0x89, 0x50, 0x4E, 0x47)) return ("Image", "image/png");
+        if (At(0, (byte)'G', (byte)'I', (byte)'F', (byte)'8')) return ("Image", "image/gif");
+        if (At(0, (byte)'R', (byte)'I', (byte)'F', (byte)'F') && At(8, (byte)'W', (byte)'E', (byte)'B', (byte)'P')) return ("Image", "image/webp");
+        if (At(4, (byte)'f', (byte)'t', (byte)'y', (byte)'p'))
+        {
+            var brand = c.Length >= 12 ? System.Text.Encoding.ASCII.GetString(c, 8, 4) : "";
+            if (brand is "heic" or "heix" or "mif1" or "msf1") return ("File", "application/octet-stream"); // most browsers cannot show HEIC
+            return brand == "qt  " ? ("Video", "video/quicktime") : ("Video", "video/mp4");
+        }
+        if (At(0, 0x1A, 0x45, 0xDF, 0xA3)) return ("Video", "video/webm");
+        if (At(0, (byte)'%', (byte)'P', (byte)'D', (byte)'F')) return ("File", "application/pdf");
+        if (At(0, (byte)'P', (byte)'K', 0x03, 0x04) && ext is ".docx" or ".xlsx" or ".pptx") return ("File", "application/octet-stream");
+        if (At(0, 0xD0, 0xCF, 0x11, 0xE0) && ext is ".doc" or ".xls" or ".ppt") return ("File", "application/octet-stream");
+        return null;
+    }
+
     // Voice notes are encrypted with the API's own key ring (Key Vault-wrapped when hosted) and bound to their parish, whatever the storage.
     private IDataProtector VoiceKey(string parish) => protection.CreateProtector("ParishLife.InboxVoice.v1", parish);
 
@@ -431,6 +499,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
 
     private static InboxMessageDto Project(InboxMessage m) => new()
     {
-        Id = m.Id, AuthorAccountId = m.AuthorAccountId, Capacity = m.Capacity, Body = m.Body, At = m.At, VoiceSeconds = m.Voice?.Seconds, VoiceType = m.Voice?.ContentType
+        Id = m.Id, AuthorAccountId = m.AuthorAccountId, Capacity = m.Capacity, Body = m.Body, At = m.At, VoiceSeconds = m.Voice?.Seconds, VoiceType = m.Voice?.ContentType,
+        AttachmentKind = m.Attachment?.Kind, AttachmentName = m.Attachment?.FileName, AttachmentType = m.Attachment?.ContentType, AttachmentSize = m.Attachment?.Size
     };
 }

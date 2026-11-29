@@ -466,6 +466,25 @@ export async function postVoice(parishId, id, blob, seconds) {
   if (response?.ok) return data;
   throw new Error(data?.detail || t('The voice message was not sent.', 'لم تُرسل الرسالة الصوتية.'));
 }
+/* A photo, video or document with an optional caption (25 MB at most; the API checks what it really is). */
+export async function postAttachment(parishId, id, file, caption) {
+  const { token } = await api('auth/csrf');
+  const form = new FormData();
+  form.append('operationId', newOperationId());
+  if (caption) form.append('caption', caption);
+  form.append('file', file, file.name || 'file');
+  const response = await fetch(`/api/${base(parishId)}/inbox/${enc(id)}/attachments`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
+    body: form
+  }).catch(() => null);
+  const data = await response?.json().catch(() => null);
+  if (response?.ok) return data;
+  throw new Error(data?.detail || t('The file was not sent.', 'لم يُرسل الملف.'));
+}
+export const attachmentURL = (parishId, conversationId, id) =>
+  `/api/${base(parishId)}/inbox/${enc(conversationId)}/messages/${enc(id)}/attachment`;
 export const voiceURL = (parishId, conversationId, id) =>
   `/api/${base(parishId)}/inbox/${enc(conversationId)}/messages/${enc(id)}/voice`;
 /* Calls: the API only passes the WebRTC offer and answer between the two portals (features/communicate/calls.jsx). */

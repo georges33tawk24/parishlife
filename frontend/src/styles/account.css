@@ -205,3 +205,22 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 .mail-offer .btn{flex:none;min-block-size:32px;padding-inline:12px}
 .mail-offer-x{display:grid;place-items:center;flex:none;inline-size:28px;block-size:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
 .mail-offer-x:hover{color:var(--text)}
+/* Photos, videos and documents in a chat, the file chosen to send, and the emoji picker (owner, 29 November 2026) */
+.att-media{display:block;max-inline-size:min(320px,64vw);max-block-size:360px;margin-block-end:4px;padding:0;border:0;border-radius:10px;background:none;overflow:hidden;cursor:zoom-in}
+.att-media img,video.att-media{display:block;inline-size:100%;max-block-size:360px;object-fit:cover;border-radius:10px}
+video.att-media{cursor:auto;background:#000}
+.att-wait{display:grid;place-items:center;inline-size:220px;block-size:140px;background:var(--muted);color:var(--text-2);font-size:12px;cursor:default}
+.att-file{display:flex;align-items:center;gap:10px;min-inline-size:min(260px,60vw);margin-block-end:4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer}
+.att-file span{flex:1;min-inline-size:0}
+.att-file b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.att-file small{color:var(--text-2);font-size:12px}
+.composer-picked{flex-basis:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--primary-subtle)}
+.composer-picked img,.composer-picked video{inline-size:48px;block-size:48px;object-fit:cover;border-radius:8px}
+.composer-picked span{flex:1;min-inline-size:0}
+.composer-picked b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.composer-picked small{color:var(--text-2);font-size:12px}
+.composer-tool{color:var(--text-2)}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-block-size:240px;overflow-y:auto;padding:4px}
+.emoji-grid button{display:grid;place-items:center;block-size:34px;padding:0;border:0;border-radius:8px;background:none;font-size:20px;cursor:pointer}
+.emoji-grid button:hover,.emoji-grid button:focus-visible{background:var(--muted)}
+

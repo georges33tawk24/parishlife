@@ -18,6 +18,22 @@ async function device(browser, n) {
   return { context, page };
 }
 
+// a real-sized picture to send, drawn in the page (a sky and a church)
+const picture = page =>
+  page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 420 });
+    const g = c.getContext('2d'),
+      sky = g.createLinearGradient(0, 0, 0, 420);
+    sky.addColorStop(0, '#7aa7c7');
+    sky.addColorStop(1, '#e9d8b4');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 640, 420);
+    g.fillStyle = '#8a6d4b';
+    g.fillRect(220, 160, 200, 260);
+    g.fillRect(300, 90, 40, 80);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+
 test('a colour preference is saved on the account and used on another device', async ({ page, browser }) => {
   await client(page, 130);
   const state = watch(page);
@@ -96,6 +112,28 @@ test('a conversation opens as the whole thread, a reply arrives without a reload
     ).toBeVisible();
     // the reply shows at once with a clock; it is stored once the clock gives way to the tick
     await expect(office.page.locator('.chat .ticks[aria-label="Sending"]')).toHaveCount(0);
+    // a photo with a caption and an emoji (owner, 29 November 2026): chosen with +, shown at once, kept once stored
+    await office.page
+      .locator('form[data-reply-form] input[type="file"]')
+      .setInputFiles({
+        name: 'hall.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(await picture(office.page), 'base64')
+      });
+    await expect(office.page.locator('[data-picked]')).toContainText('hall.png');
+    await office.page.locator('form[data-reply-form] textarea').fill('The hall ');
+    await office.page.locator('[data-emoji]').click();
+    // the emoji panel opens above its button (it sits at the bottom of the screen), whole
+    const panel = await office.page.locator('.emoji-grid').boundingBox();
+    expect(panel.height).toBeGreaterThan(150);
+    await office.page.screenshot({ path: 'test-results/inbox-composer.png' });
+    await office.page.locator('.emoji-grid button', { hasText: '🙏' }).click();
+    await office.page.locator('[data-reply]').click();
+    await expect(office.page.locator('.chat .chat-row.mine .bubble-body', { hasText: 'The hall 🙏' })).toBeVisible();
+    await expect(office.page.locator('.chat .ticks[aria-label="Sending"]')).toHaveCount(0);
+    await expect(office.page.locator('[data-picked]')).toHaveCount(0);
+    await expect(office.page.locator('.chat .chat-row.mine .att-media img')).toBeVisible();
+    await office.page.locator('.chat').screenshot({ path: 'test-results/inbox-attachment.png' });
     expect(officeState.problems, officeState.problems.join('\n')).toEqual([]);
   } finally {
     await office.context.close();
@@ -103,6 +141,7 @@ test('a conversation opens as the whole thread, a reply arrives without a reload
 
   // The member's open conversation shows the reply on the next live round (every 30 seconds), with no reload.
   await expect(page.locator('.chat .bubble-body', { hasText: 'Yes, this afternoon.' })).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('.chat .att-media img')).toBeVisible({ timeout: 45000 });
 
   // The conversation's own address (the link its notice carries) opens the thread directly.
   await page.evaluate(([p, c]) => (location.hash = `#/mymessages/${p}/${c}`), [M.parishId, conversation]);

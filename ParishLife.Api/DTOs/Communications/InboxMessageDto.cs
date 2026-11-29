@@ -22,6 +22,15 @@ public class InboxMessageDto
 
     public string? VoiceType { get; set; } = null;
 
+    // a photo, video or document sent with the message: Image, Video or File, its name, type and size
+    public string? AttachmentKind { get; set; } = null;
+
+    public string? AttachmentName { get; set; } = null;
+
+    public string? AttachmentType { get; set; } = null;
+
+    public long? AttachmentSize { get; set; } = null;
+
     public bool? Delivered { get; set; } = null;
 
     public bool? Read { get; set; } = null;

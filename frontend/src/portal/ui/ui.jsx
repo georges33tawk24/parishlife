@@ -802,11 +802,18 @@ function Layer({ layer }) {
     const el = box.current,
       r = layer.anchor.getBoundingClientRect(),
       rtl = document.documentElement.dir === 'rtl';
+    el.style.maxHeight = ''; // measured at its natural height, not the limit of the layer before it
     const mh = el.offsetHeight,
-      mw = el.offsetWidth;
-    let top = r.bottom + 8,
+      mw = el.offsetWidth,
+      roomBelow = innerHeight - r.bottom - 24,
+      roomAbove = r.top - 24;
+    /* a menu flips upward when it does not fit below; a popover too when there is more room above (owner, 29 November
+       2026: the chat's emoji button sits at the bottom of the screen and its panel opened as a sliver under it) */
+    const up = r.bottom + 8 + mh > innerHeight - 8 && (layer.kind === 'menu' || roomAbove > roomBelow);
+    const room = up ? roomAbove : roomBelow,
+      h = layer.kind === 'popover' ? Math.min(mh, room) : mh;
+    let top = up ? Math.max(8, r.top - h - 8) : r.bottom + 8,
       left = rtl ? r.left : r.right - mw;
-    if (layer.kind === 'menu' && top + mh > innerHeight - 8) top = Math.max(8, r.top - mh - 8);
     left = Math.min(Math.max(8, left), innerWidth - mw - 8);
     /* it grows out of the corner nearest the button that opened it */
     el.style.transformOrigin = `${rtl ? 'left' : 'right'} ${top < r.top ? 'bottom' : 'top'}`;
@@ -814,7 +821,7 @@ function Layer({ layer }) {
       el.style,
       { position: 'fixed', top: top + 'px', left: left + 'px', zIndex: 140 },
       // the visible height (innerHeight), not 100vh, which on phones includes the space behind the browser's bars
-      layer.kind === 'popover' ? { maxHeight: `${innerHeight - r.bottom - 24}px`, overflowY: 'auto', padding: 0 } : {}
+      layer.kind === 'popover' ? { maxHeight: `${room}px`, overflowY: 'auto', padding: 0 } : {}
     );
     if (layer.kind === 'menu') el.querySelector('[data-mi]')?.focus();
   }, [layer]);

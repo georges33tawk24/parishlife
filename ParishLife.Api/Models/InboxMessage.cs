@@ -22,4 +22,6 @@ public class InboxMessage
 
     // A voice note's private stored audio; Body then holds a plain placeholder for lists, search and reports.
     public InboxVoice? Voice { get; set; } = null;
+
+    public InboxAttachment? Attachment { get; set; } = null;
 }

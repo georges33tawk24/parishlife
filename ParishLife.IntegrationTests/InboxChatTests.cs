@@ -128,6 +128,42 @@ public class InboxChatTests
         x.Live.Unsubscribe(member, tab);
     }
 
+    // Photos, videos and documents in a chat (owner, 29 November 2026): checked by their bytes (a web page is refused even when named
+    // .png), stored encrypted, readable by the conversation and nobody else; documents keep their name for the download.
+    [Fact]
+    public async Task Attachments_are_checked_encrypted_and_private()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var member = await LinkedMemberAsync(x);
+        var stranger = await f.CreateVerifiedMemberAsync();
+        f.As(member, mfa: false);
+        var chat = await x.Inbox.StartAsync(x.Parish, Start(null, "Hello"), default);
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4, 5, 6, 7, 8];
+        byte[] pdf = "%PDF-1.7 isolated"u8.ToArray();
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            x.Inbox.PostAttachmentAsync(x.Parish, chat.Id, Guid.NewGuid(), "<html><script>alert(1)</script></html>"u8.ToArray(), "photo.png", null, default));
+        var photo = await x.Inbox.PostAttachmentAsync(x.Parish, chat.Id, Guid.NewGuid(), png, "IMG_1.png", "The hall", default);
+        Assert.Equal(("Image", "image/png", "The hall"), (photo.AttachmentKind, photo.AttachmentType, photo.Body));
+        var file = await x.Inbox.PostAttachmentAsync(x.Parish, chat.Id, Guid.NewGuid(), pdf, "certificate.pdf", null, default);
+        Assert.Equal(("File", "certificate.pdf", "certificate.pdf"), (file.AttachmentKind, file.AttachmentName, file.Body));
+
+        var saved = (await f.Services.GetRequiredService<IRecordTransactions>()
+            .ReadAsync<InboxMessage>(RecordScopes.Parish(x.Parish), "inboxMessage:" + photo.Id, default))!.Value.Attachment!;
+        var stored = (await f.Services.GetRequiredService<IEvidenceStore>().OpenAsync(saved.StoragePath, default))!;
+        Assert.False(stored.AsSpan().IndexOf(png) >= 0);
+
+        f.As(x.Office);
+        var (content, type, kind, name) = await x.Inbox.AttachmentAsync(x.Parish, chat.Id, file.Id, default);
+        Assert.Equal(pdf, content);
+        Assert.Equal(("application/pdf", "File", "certificate.pdf"), (type, kind, name));
+
+        f.As(stranger, mfa: false);
+        await Assert.ThrowsAsync<DomainException>(() => x.Inbox.AttachmentAsync(x.Parish, chat.Id, photo.Id, default));
+    }
+
     [Fact]
     public async Task Voice_notes_are_checked_and_private()
     {

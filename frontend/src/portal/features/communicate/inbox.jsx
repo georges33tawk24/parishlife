@@ -27,7 +27,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from '../../model/api.js';
 import { t, lang } from '../../../lib/i18n.js';
-import { openDrawer, closeOverlays, toast, Pill, Avatar } from '../../ui/ui.jsx';
+import { openDrawer, closeOverlays, closeMenu, openPopover, toast, Pill, Avatar } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import {
@@ -45,7 +45,7 @@ import {
 import { useSubmit } from './messaging-dialogs.jsx';
 import { loadNames, nameOf } from '../../model/names.js';
 import { onLive, onPush } from '../../model/live.js';
-import { can, postVoice, voiceURL } from '../../model/modules/communications.js';
+import { attachmentURL, can, postAttachment, postVoice, voiceURL } from '../../model/modules/communications.js';
 import { enablePush, loadChannels, pushSupported } from '../../model/notify.js';
 import { PEOPLE } from '../../model/data.js';
 import { matches } from '../../../lib/i18n.js';
@@ -604,6 +604,107 @@ function useVoice(send) {
 
 const Mic = () => <Icon name="mic" size={20} />;
 
+/* A photo, video or document in a chat (owner, 29 November 2026): read with the session, then shown from memory. A message
+   still on its way shows the file chosen on this device. Photos open full size when tapped; documents download. */
+const fileSize = n =>
+  n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : (n || 0) + ' B';
+function Attachment({ c, m }) {
+  const [src, setSrc] = useState(m.localURL || ''),
+    [error, setError] = useState('');
+  const kind = m.attachmentKind;
+  const fetchFile = () =>
+    fetch(attachmentURL(c.parishId, m.conversationId, m.id), { credentials: 'same-origin', cache: 'no-store' }).then(
+      r => (r.ok ? r.blob() : Promise.reject(new Error()))
+    );
+  useEffect(() => {
+    if (m.localURL || kind === 'File') return;
+    let url = '',
+      alive = true;
+    fetchFile().then(
+      blob => {
+        if (!alive) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      },
+      () => alive && setError(L('The file could not be loaded.', 'تعذّر تحميل الملف.'))
+    );
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [m.id]);
+  const download = async () => {
+    try {
+      const url = URL.createObjectURL(await fetchFile());
+      const a = Object.assign(document.createElement('a'), { href: url, download: m.attachmentName || 'file' });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      setError(L('The file could not be downloaded.', 'تعذّر تنزيل الملف.'));
+    }
+  };
+  if (error) return <span className="help">{error}</span>;
+  if (kind === 'Image')
+    return src ? (
+      <button type="button" className="att-media" onClick={() => !m.pending && window.open(src, '_blank', 'noopener')}>
+        <img src={src} alt={m.attachmentName || L('Photo', 'صورة')} />
+      </button>
+    ) : (
+      <span className="att-media att-wait">{L('Loading…', 'جارٍ التحميل…')}</span>
+    );
+  if (kind === 'Video')
+    return src ? (
+      <video className="att-media" src={src} controls preload="metadata" playsInline />
+    ) : (
+      <span className="att-media att-wait">{L('Loading…', 'جارٍ التحميل…')}</span>
+    );
+  return (
+    <button type="button" className="att-file" onClick={download} disabled={m.pending} data-attachment-file="">
+      <Icon name="doc" size={22} />
+      <span>
+        <b>{m.attachmentName}</b>
+        <small>{fileSize(m.attachmentSize)}</small>
+      </span>
+      {m.pending ? null : <Icon name="export" size={16} />}
+    </button>
+  );
+}
+
+/* Emoji to add to a message, inserted where the cursor is (owner, 29 November 2026). */
+const EMOJI = (
+  '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤗 🤔 😐 😏 🙄 😌 😴 😢 😭 😤 😡 😱 😳 🥺 😎 ' +
+  '👍 👎 👏 🙌 🙏 🤝 💪 👋 ✌️ 🤞 👌 ☝️ ❤️ 🧡 💛 💚 💙 💜 🤍 💔 💕 💖 ✨ ⭐ 🔥 🎉 🎂 🎁 🌹 🌸 💐 ' +
+  '✝️ ☦️ ⛪ 📿 🕯️ 🕊️ 👼 🍞 🍇 📖 🔔 ☀️ 🌙 🌧️ ✅ ❌ ❓ ❗ 📅 ⏰ 📞 📍 🏠 🚗'
+).split(' ');
+function EmojiGrid({ onPick }) {
+  return (
+    <div className="emoji-grid" role="listbox" aria-label={L('Emoji', 'رموز تعبيرية')}>
+      {EMOJI.map(e => (
+        <button key={e} type="button" role="option" aria-selected="false" onClick={() => onPick(e)}>
+          {e}
+        </button>
+      ))}
+    </div>
+  );
+}
+const Smile = () => (
+  <svg
+    viewBox="0 0 20 20"
+    width="20"
+    height="20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    aria-hidden="true"
+  >
+    <circle cx="10" cy="10" r="7.4" />
+    <path d="M7 12c.8 1.1 1.8 1.6 3 1.6s2.2-.5 3-1.6" strokeLinecap="round" />
+    <path d="M7.4 8.2h.01M12.6 8.2h.01" strokeLinecap="round" strokeWidth="2.2" />
+  </svg>
+);
+
 /* A chat: every conversation with this person (or office), as one thread of bubbles by day (opening it marks it
    read), the ticks on one's own messages, voice notes, a reply box with a microphone, call buttons where the chat is
    with one person, and for each message the stored notice status or a way to report it. */
@@ -614,10 +715,35 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
     [notes, setNotes] = useState({}),
     [sending, setSending] = useState(false),
     // messages on their way (owner, 29 November 2026: like a chat app, a sent message shows at once with a clock; no popup)
-    [outbox, setOutbox] = useState([]);
+    [outbox, setOutbox] = useState([]),
+    // a photo, video or document chosen to send, shown above the box until sent or removed
+    [picked, setPicked] = useState(null);
   const scroller = useRef(null),
     input = useRef(null);
   const shown = list ? [...list, ...outbox] : null; // the thread and the messages still on their way
+  const fileInput = useRef(null);
+  const choose = file => {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024)
+      return toast(L('This file is larger than 25 MB.', 'هذا الملف أكبر من ٢٥ ميغابايت.'), file.name, 'warning');
+    const kind = file.type.startsWith('image/') ? 'Image' : file.type.startsWith('video/') ? 'Video' : 'File';
+    if (picked?.url) URL.revokeObjectURL(picked.url);
+    setPicked({ file, kind, url: kind === 'File' ? '' : URL.createObjectURL(file) });
+    input.current?.focus();
+  };
+  const unpick = () => {
+    if (picked?.url) URL.revokeObjectURL(picked.url);
+    setPicked(null);
+  };
+  const insertEmoji = e => {
+    const box = input.current;
+    if (!box) return;
+    const at = box.selectionStart ?? box.value.length;
+    box.value = box.value.slice(0, at) + e + box.value.slice(box.selectionEnd ?? at);
+    box.selectionStart = box.selectionEnd = at + e.length;
+    grow(box);
+    box.focus();
+  };
   /* closing the page while a message is still on its way would lose it: the browser asks first */
   useEffect(() => {
     if (!outbox.length) return;
@@ -662,29 +788,42 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
   }, [shown?.length]);
   const reply = useSubmit(async q => {
     const body = String(q.body || '').trim();
-    if (!body) return;
+    const file = picked;
+    if (!body && !file) return;
     const pending = {
       id: 'pending-' + Date.now(),
       body,
       at: new Date().toISOString(),
       authorAccountId: me,
-      pending: true
+      pending: true,
+      ...(file
+        ? {
+            attachmentKind: file.kind,
+            attachmentName: file.file.name,
+            attachmentSize: file.file.size,
+            localURL: file.url
+          }
+        : {})
     };
     setOutbox(o => [...o, pending]);
+    setPicked(null);
     if (input.current) {
       input.current.value = '';
       grow(input.current);
       input.current.focus();
     }
     try {
-      await postMessage(c.parishId, c.id, body);
+      if (file) await postAttachment(c.parishId, c.id, file.file, body);
+      else await postMessage(c.parishId, c.id, body);
       await load();
+      if (file?.url) URL.revokeObjectURL(file.url); // the stored copy is read from the server from now on
     } catch (e) {
-      // not sent: the text goes back in the box (unless something new was typed), with the reason under it
+      // not sent: the text goes back in the box (unless something new was typed) and the file stays chosen, with the reason
       if (input.current && !input.current.value) {
         input.current.value = body;
         grow(input.current);
       }
+      if (file) setPicked(file);
       throw e;
     } finally {
       setOutbox(o => o.filter(x => x !== pending));
@@ -830,6 +969,15 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
                   {!mine && !sameAuthor ? <span className="bubble-who">{author(m)}</span> : null}
                   {m.voiceSeconds ? (
                     <VoiceNote c={c} m={m} who={mine ? session.user?.name : nameOf(c.parishId, m.authorAccountId)} />
+                  ) : m.attachmentKind ? (
+                    <>
+                      <Attachment c={c} m={m} />
+                      {m.body && !['Photo', 'Video', m.attachmentName].includes(m.body) ? (
+                        <div className="bubble-body" dir="auto">
+                          {m.body}
+                        </div>
+                      ) : null}
+                    </>
                   ) : missed ? (
                     <div className="bubble-body bubble-call">
                       <Icon name="phone" size={15} />
@@ -902,6 +1050,72 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
         </div>
       ) : (
         <form className="composer" onSubmit={reply.submit} data-reply-form="">
+          {picked ? (
+            <div className="composer-picked" data-picked="">
+              {picked.kind === 'Image' ? (
+                <img src={picked.url} alt="" />
+              ) : picked.kind === 'Video' ? (
+                <video src={picked.url} muted playsInline />
+              ) : (
+                <Icon name="doc" size={22} />
+              )}
+              <span>
+                <b>{picked.file.name}</b>
+                <small>
+                  {fileSize(picked.file.size)} · {L('add a caption below, then send', 'أضف تعليقاً أدناه ثم أرسل')}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="mail-offer-x"
+                onClick={unpick}
+                aria-label={L('Remove the file', 'إزالة الملف')}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          ) : null}
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+            onChange={e => {
+              choose(e.currentTarget.files?.[0]);
+              e.currentTarget.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-ghost composer-send composer-tool"
+            onClick={() => fileInput.current?.click()}
+            aria-label={L('Attach a photo, video or file', 'إرفاق صورة أو فيديو أو ملف')}
+            title={L('Attach a photo, video or file', 'إرفاق صورة أو فيديو أو ملف')}
+            data-attach=""
+          >
+            <Icon name="plus" size={20} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost composer-send composer-tool"
+            onClick={e =>
+              openPopover(
+                e.currentTarget,
+                <EmojiGrid
+                  onPick={emoji => {
+                    insertEmoji(emoji);
+                    closeMenu();
+                  }}
+                />,
+                { width: 320 }
+              )
+            }
+            aria-label={L('Emoji', 'رموز تعبيرية')}
+            title={L('Emoji', 'رموز تعبيرية')}
+            data-emoji=""
+          >
+            <Smile />
+          </button>
           <label className="sr-only" htmlFor={'reply-' + c.id}>
             {L('Reply', 'رد')}
           </label>
@@ -910,7 +1124,7 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
             ref={input}
             className="textarea composer-input"
             name="body"
-            required
+            required={!picked}
             maxLength="10000"
             rows="1"
             placeholder={L('Write a reply…', 'اكتب رداً…')}
