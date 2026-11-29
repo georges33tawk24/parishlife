@@ -165,21 +165,51 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 .mail-to{margin:0 0 16px;padding:0;border:0}
 /* A call over the portal: the other person's picture (or their initials for a voice call), one's own picture in a
    corner, the buttons at the bottom. Dark in both themes, as call screens are. */
-.call{position:fixed;inset:0;z-index:200;display:grid;grid-template-rows:1fr auto;justify-items:center;padding:calc(24px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));background:#14181d;color:#fff}
+.call{position:fixed;inset:0;z-index:200;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(130% 90% at 50% 22%,#2c4a40 0%,#15221d 55%,#0c1311 100%);color:#fff;overflow:hidden}
+.call-video{background:#000}
+.call-video::before{content:"";position:absolute;inset:0 0 auto;z-index:1;block-size:170px;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none}
 .call-remote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
-.call-self{position:absolute;inset-inline-end:16px;top:calc(16px + env(safe-area-inset-top));z-index:2;width:min(28vw,180px);aspect-ratio:3/4;object-fit:cover;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.4);transform:scaleX(-1)}
-.call-who{position:relative;z-index:1;display:grid;justify-items:center;align-content:center;gap:8px;text-align:center}
-.call-video .call-who{align-content:start;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.call-who h2{margin:0;font-size:24px;font-weight:600}
+.call-screen .call-remote{object-fit:contain}
+.call-top{position:relative;z-index:2;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;inline-size:100%}
+.call-min{display:grid;place-items:center;inline-size:44px;block-size:44px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+.call-lock{display:flex;align-items:center;justify-content:center;gap:4px;color:rgba(255,255,255,.7);font-size:12px}
+.call-who{position:relative;z-index:2;display:grid;justify-items:center;align-content:center;gap:8px;text-align:center}
+.call-video .call-who{align-content:start;padding-block-start:4px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.call-who h2{margin:0;font-size:26px;font-weight:600}
 .call-who p{margin:0;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
-.call-av{width:96px;height:96px;font-size:34px}
-.call-acts{position:relative;z-index:1;display:flex;gap:28px}
-.call-btn{display:grid;justify-items:center;gap:6px;border:0;background:none;color:#fff;font:500 12px var(--sans);cursor:pointer}
-.call-btn svg{box-sizing:content-box;padding:16px;border-radius:50%;background:rgba(255,255,255,.16)}
+.call-av{width:112px;height:112px;font-size:40px;box-shadow:0 0 0 12px rgba(255,255,255,.06),0 0 0 26px rgba(255,255,255,.03)}
+.call-acts{position:relative;z-index:2;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:40px;background:rgba(10,14,13,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.call[data-call=incoming] .call-acts{gap:72px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.call-btn{display:grid;justify-items:center;gap:6px;padding:0;border:0;background:none;color:#fff;font:500 12px var(--sans);cursor:pointer}
+.call-btn svg{box-sizing:content-box;padding:15px;border-radius:50%;background:rgba(255,255,255,.14)}
+.call-btn:disabled{opacity:.5;cursor:default}
 .call-btn[aria-pressed=true] svg{background:#fff;color:#14181d}
 .call-ok svg{background:#1f9d55}
 .call-end svg{background:#d93025}
-.call-btn:focus-visible svg{outline:3px solid #fff;outline-offset:3px}
+.call-btn:focus-visible svg,.call-min:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* your own picture (or your shared screen): dragged to any corner */
+.call-self{position:absolute;z-index:3;width:min(28vw,168px);aspect-ratio:3/4;object-fit:cover;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.45);background:#222;touch-action:none;cursor:grab}
+.call-self[data-mirror]{transform:scaleX(-1)}
+.call-self[data-corner^=t]{top:calc(68px + env(safe-area-inset-top))}
+.call-self[data-corner^=b]{bottom:calc(110px + env(safe-area-inset-bottom))}
+.call-self[data-corner$=l]{left:16px}
+.call-self[data-corner$=r]{right:16px}
+/* the call made small, back in ParishLife: a card in a corner, dragged anywhere, tapped to open again */
+.call-mini{inset:auto;inline-size:min(300px,calc(100vw - 32px));grid-template-rows:auto;grid-template-columns:1fr auto;align-items:center;justify-items:stretch;gap:10px;padding:10px 12px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);touch-action:none;cursor:pointer}
+.call-mini[data-corner^=t]{top:calc(76px + env(safe-area-inset-top))}
+.call-mini[data-corner^=b]{bottom:calc(16px + env(safe-area-inset-bottom))}
+.call-mini[data-corner$=l]{left:16px}
+.call-mini[data-corner$=r]{right:16px}
+.call-mini .call-who{grid-template-columns:auto minmax(0,1fr);justify-items:start;text-align:start;column-gap:10px;row-gap:0}
+.call-mini .call-av{grid-row:span 2;width:40px;height:40px;font-size:15px;box-shadow:none}
+.call-mini .call-who h2{max-inline-size:100%;overflow:hidden;font-size:15px;text-overflow:ellipsis;white-space:nowrap}
+.call-mini .call-who p{font-size:12px}
+.call-mini .call-acts{gap:6px;padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.call-mini .call-btn svg{padding:9px}
+.call-mini.call-video{inline-size:min(200px,44vw);aspect-ratio:3/4;grid-template-columns:1fr;grid-template-rows:1fr auto;padding:8px}
+.call-mini.call-video::before{block-size:80px}
+.call-mini.call-video .call-who{grid-template-columns:1fr;align-self:start}
+.call-mini.call-video .call-acts{justify-self:center}
 @media(prefers-reduced-motion:reduce){.rec-dot{animation:none}}
 [dir=rtl] .mail-flip{transform:scaleX(-1)}
 @media(hover:hover) and (pointer:fine){.mail-row:hover:not([aria-current=true]){background:var(--muted)}.link-btn:hover{color:var(--text)}}
