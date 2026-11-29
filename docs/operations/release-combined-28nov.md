@@ -6,8 +6,8 @@ The general steps live in [deployment-and-rollback.md](deployment-and-rollback.m
 | | |
 |---|---|
 | Live now | `ae3ff34` (Colin's base) |
-| This release | branch `combined-28nov`, commit `COMMIT` (45+ commits over `ae3ff34`) |
-| Package | `artifacts/api-COMMIT.zip`, built by `pwsh tools/Publish-ParishLife.ps1` |
+| This release | branch `combined-28nov`, commit `c3b442b` (47 commits over `ae3ff34`) |
+| Package | `artifacts/api-c3b442b.zip`, built by `pwsh tools/Publish-ParishLife.ps1` |
 
 ## What changes for people
 
@@ -36,13 +36,13 @@ a parish opens at once (the opened page first, the rest in the background).
 ## Deploy (owner's terminal, after `az login`)
 
 ```bash
-az webapp deploy -g rg-parishlife -n app-parishlife --src-path artifacts/api-COMMIT.zip --type zip --clean true
+az webapp deploy -g rg-parishlife -n app-parishlife --src-path artifacts/api-c3b442b.zip --type zip --clean true
 ```
 
 ## After the deploy
 
 1. `https://parish-life.org/health/ready` answers Healthy.
-2. Smoke test from a clean checkout of `COMMIT`:
+2. Smoke test from a clean checkout of `c3b442b`:
    `cd frontend && npm ci && SMOKE_URL=https://parish-life.org npx playwright test e2e/smoke.spec.mjs --reporter=list`
 3. By hand: sign in, open a parish (the page shows at once, a thin bar runs while the rest loads), send an inbox message, record a
    voice note, and try a call between two people.
