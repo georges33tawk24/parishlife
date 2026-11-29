@@ -94,6 +94,8 @@ test('a conversation opens as the whole thread, a reply arrives without a reload
     await expect(
       office.page.locator('.chat .chat-row.mine .bubble-body', { hasText: 'Yes, this afternoon.' })
     ).toBeVisible();
+    // the reply shows at once with a clock; it is stored once the clock gives way to the tick
+    await expect(office.page.locator('.chat .ticks[aria-label="Sending"]')).toHaveCount(0);
     expect(officeState.problems, officeState.problems.join('\n')).toEqual([]);
   } finally {
     await office.context.close();

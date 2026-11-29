@@ -172,8 +172,7 @@ function Compose({ done, onBack, initialTo = 'office' }) {
       c = await startConversation(parish, '', q.body.trim());
     }
     closeOverlays();
-    await done(c, parish);
-    toast(L('Message stored in the app', 'حُفظت الرسالة داخل التطبيق'), c.notificationOutcome?.meaning || '', 'success');
+    await done(c, parish); // the new chat opens with the message in it: that is the confirmation
   });
   const search = query =>
     Promise.resolve({
@@ -271,6 +270,24 @@ const minutes = s => {
   const n = Math.max(0, Math.round(s || 0));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
+
+/* On its way: a small clock, as in a chat app, until the server has it. */
+const Sending = () => (
+  <span className="ticks" role="img" aria-label={L('Sending', 'جارٍ الإرسال')} title={L('Sending', 'جارٍ الإرسال')}>
+    <svg
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="6" r="4.8" />
+      <path d="M6 3.4V6l1.8 1.2" strokeLinecap="round" />
+    </svg>
+  </span>
+);
 
 /* Sent, delivered (the other side's inbox showed it) or read (they opened it), as the ticks in a chat app. */
 const Ticks = ({ m }) => {
@@ -595,9 +612,19 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
     [error, setError] = useState(''),
     [reports, setReports] = useState([]),
     [notes, setNotes] = useState({}),
-    [sending, setSending] = useState(false);
+    [sending, setSending] = useState(false),
+    // messages on their way (owner, 29 November 2026: like a chat app, a sent message shows at once with a clock; no popup)
+    [outbox, setOutbox] = useState([]);
   const scroller = useRef(null),
     input = useRef(null);
+  const shown = list ? [...list, ...outbox] : null; // the thread and the messages still on their way
+  /* closing the page while a message is still on its way would lose it: the browser asks first */
+  useEffect(() => {
+    if (!outbox.length) return;
+    const hold = e => e.preventDefault();
+    addEventListener('beforeunload', hold);
+    return () => removeEventListener('beforeunload', hold);
+  }, [outbox.length]);
   const me = session.accountUser?.id;
   const loadedAt = useRef('');
   const ids = c.ids || [c.id];
@@ -610,10 +637,11 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
           m.map(x => x.authorAccountId)
         );
         loadedAt.current = m.length ? m[m.length - 1].at : '';
+        setError('');
         setList(m);
         onChange();
       },
-      e => setError(e.message)
+      e => list === null && setError(e.message) // a later refresh failing keeps the thread on screen
     );
   useEffect(() => {
     load();
@@ -631,16 +659,36 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
   /* the newest message is in view, as in any chat */
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [list?.length]);
+  }, [shown?.length]);
   const reply = useSubmit(async q => {
-    const sent = await postMessage(c.parishId, c.id, q.body.trim());
-    toast(L('Reply stored in the app', 'حُفظ الرد داخل التطبيق'), sent.notificationOutcome?.meaning || '', 'success');
+    const body = String(q.body || '').trim();
+    if (!body) return;
+    const pending = {
+      id: 'pending-' + Date.now(),
+      body,
+      at: new Date().toISOString(),
+      authorAccountId: me,
+      pending: true
+    };
+    setOutbox(o => [...o, pending]);
     if (input.current) {
       input.current.value = '';
       grow(input.current);
+      input.current.focus();
     }
-    await load();
-    input.current?.focus();
+    try {
+      await postMessage(c.parishId, c.id, body);
+      await load();
+    } catch (e) {
+      // not sent: the text goes back in the box (unless something new was typed), with the reason under it
+      if (input.current && !input.current.value) {
+        input.current.value = body;
+        grow(input.current);
+      }
+      throw e;
+    } finally {
+      setOutbox(o => o.filter(x => x !== pending));
+    }
   });
   const voice = useVoice(async (blob, seconds) => {
     setSending(true);
@@ -747,12 +795,26 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
         </div>
       </header>
       <div className="chat" ref={scroller} aria-live="polite">
-        {error ? <p className="help-error">{error}</p> : null}
+        {error ? (
+          <p className="help-error chat-wait">
+            {error}{' '}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setError('');
+                load();
+              }}
+            >
+              {L('Try again', 'حاول مجدداً')}
+            </button>
+          </p>
+        ) : null}
         {!list && !error ? <p className="help chat-wait">{L('Loading messages…', 'جارٍ تحميل الرسائل…')}</p> : null}
-        {(list || []).map((m, i) => {
+        {(shown || []).map((m, i) => {
           const mine = !!me && m.authorAccountId === me,
             filed = reports.find(r => r.messageId === m.id),
-            prev = list[i - 1],
+            prev = shown[i - 1],
             newDay = !prev || !sameDay(dateOf(prev.at) || new Date(0), dateOf(m.at) || new Date(0)),
             sameAuthor = prev && !newDay && prev.authorAccountId === m.authorAccountId,
             missed = !m.voiceSeconds && MISSED[m.body];
@@ -780,11 +842,11 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
                   )}
                   <span className="bubble-time">
                     <time dateTime={m.at}>{clock(m.at)}</time>
-                    {mine ? <Ticks m={m} /> : null}
+                    {m.pending ? <Sending /> : mine ? <Ticks m={m} /> : null}
                   </span>
                 </div>
                 <div className="bubble-tools">
-                  {mine ? (
+                  {m.pending ? null : mine ? (
                     <button type="button" className="link-btn" onClick={() => note(m)}>
                       {L('Notice status', 'حالة الإشعار')}
                     </button>

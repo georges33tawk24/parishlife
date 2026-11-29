@@ -106,6 +106,28 @@ public class InboxChatTests
         Assert.True(Assert.Single(await x.Inbox.MessagesAsync(x.Parish, office.Id, default)).Read);
     }
 
+    // Opening a chat marks it read and tells the other side once; opening it again with nothing new does neither (owner, 29 November
+    // 2026: two open chats re-read each other endlessly, the inbox hung on "Loading messages…" and sends timed out).
+    [Fact]
+    public async Task Opening_a_chat_again_with_nothing_new_tells_nobody()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var member = await LinkedMemberAsync(x);
+        f.As(member, mfa: false);
+        var chat = await x.Inbox.StartAsync(x.Parish, Start(null, "Hello office"), default);
+
+        var (tab, events) = x.Live.Subscribe(member);
+        f.As(x.Office);
+        await x.Inbox.MessagesAsync(x.Parish, chat.Id, default);
+        Assert.Contains("\"type\":\"inbox-read\"", await events.ReadAsync()); // the member's tick turns to read
+        await x.Inbox.MessagesAsync(x.Parish, chat.Id, default);
+        await x.Inbox.MessagesAsync(x.Parish, chat.Id, default);
+        Assert.False(events.TryRead(out _)); // nothing new: no write, no event
+        x.Live.Unsubscribe(member, tab);
+    }
+
     [Fact]
     public async Task Voice_notes_are_checked_and_private()
     {

@@ -130,28 +130,33 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         var result = new List<ConversationDto>();
         var listed = new HashSet<string>(StringComparer.Ordinal);
         var shown = new List<string>(); // this account's list now shows a newer message than it last did: the sender's delivered tick
-        foreach (var id in ids)
-            if (await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) is { } row
+        // each conversation and this account's state of it, read at once rather than one after another (the list took a second)
+        var rows = await Task.WhenAll(ids.Select(async id =>
+            (Id: id, Row: await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct), Member: await MemberAsync(parish, id, ct))));
+        foreach (var (id, row, member) in rows)
+            if (row is not null
                 && row.Value.ParticipantAccountIds.Contains(actor.AccountId, StringComparer.Ordinal)
                 && (row.Value.Kind != "Direct" || row.Value.CreatedBy != actor.AccountId || office))
             {
                 listed.Add(id);
-                var member = await MemberAsync(parish, id, ct);
                 result.Add(Project(row.Value, member));
                 if (member?.SeenAt is not { } seen || seen < row.Value.LastMessageAt) shown.Add(id);
             }
         // The shared office inbox is visible to authorized office staff, each acting under their own account. Staff who opened a
         // member's Office conversation have a read-state row without being a participant, so only already-listed rows are skipped.
         if (office)
-            foreach (var row in await records.CollectAsync<Conversation>(RecordScopes.Parish(parish), "conversation", ct, 2000, RecordConditions.Equal("kind", "Office")))
-                if (!listed.Contains(row.Value.Id))
-                {
-                    var member = await MemberAsync(parish, row.Value.Id, ct);
-                    result.Add(Project(row.Value, member));
-                    if (member is not null && (member.SeenAt is not { } seen || seen < row.Value.LastMessageAt)) shown.Add(row.Value.Id);
-                }
+        {
+            var more = (await records.CollectAsync<Conversation>(RecordScopes.Parish(parish), "conversation", ct, 2000, RecordConditions.Equal("kind", "Office")))
+                .Where(row => !listed.Contains(row.Value.Id)).ToList();
+            var states = await Task.WhenAll(more.Select(row => MemberAsync(parish, row.Value.Id, ct)));
+            for (var i = 0; i < more.Count; i++)
+            {
+                result.Add(Project(more[i].Value, states[i]));
+                if (states[i] is { } member && (member.SeenAt is not { } seen || seen < more[i].Value.LastMessageAt)) shown.Add(more[i].Value.Id);
+            }
+        }
         var now = clock.GetUtcNow();
-        foreach (var id in shown)
+        foreach (var id in shown) // writes one after another; usually none or one
             await SetMemberAsync(parish, id, m => m.SeenAt = now, ct);
         return result.OrderByDescending(c => c.LastMessageAt).ToArray();
     }
@@ -161,8 +166,16 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         var item = await AccessibleAsync(parish, id, ct);
         var messages = await records.CollectAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage", ct, 2000, RecordConditions.Equal("conversationId", id));
         var now = clock.GetUtcNow();
-        await SetMemberAsync(parish, item.Id, m => { m.LastReadAt = now; m.SeenAt = now; }, ct);
-        await PushAsync(parish, item, "inbox-read", ct);
+        // Read only when something from the others is newer than this account last read (owner, 29 November 2026: with both sides
+        // looking at the chat, every opening wrote a read state and told the other side, whose refresh did the same: an endless loop
+        // that made the inbox slow and the sends time out).
+        var newest = messages.Where(m => m.Value.AuthorAccountId != actor.AccountId).Select(m => (DateTimeOffset?)m.Value.At).Max();
+        var mine = await MemberAsync(parish, item.Id, ct);
+        if (newest is not null && (mine?.LastReadAt is not { } last || last < newest))
+        {
+            await SetMemberAsync(parish, item.Id, m => { m.LastReadAt = now; m.SeenAt = now; }, ct);
+            await PushAsync(parish, item, "inbox-read", ct);
+        }
         // The ticks on the caller's own messages come from the other side's state: the member for staff, the office staff who opened it for a
         // member writing to the office, the other participant in a direct chat. Opening implies the list showed it.
         var participant = item.ParticipantAccountIds.Contains(actor.AccountId, StringComparer.Ordinal);
