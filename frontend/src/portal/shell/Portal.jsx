@@ -22,11 +22,13 @@ import {
 } from '../ui/ui.jsx';
 import { S, MOBILE_NAV, role, me, canSee, go, save, bus } from '../model/store.js';
 import { runAction } from './actions.jsx';
-import { hydrate, persist, saveFailed, loadFailures } from '../model/persist.js';
+import { hydrate, persist, saveFailed, loadFailures, pendingRoutes } from '../model/persist.js';
+import { MODULES } from '../model/modules/index.js';
+/* the pages each module loads the data for (the rest, like the dashboard, gather from many) */
+const MODULE_ROUTES = new Set(MODULES.filter(m => m.keys.length).flatMap(m => m.routes));
 // endSession: the API sign-out. Named apart from the shell's own signOut handler below, which used to shadow it
 // and call itself forever, so auth/logout was never sent.
 import { api, loadSession, session, selectParish, signOut as endSession } from '../model/api.js';
-import { MODULES } from '../model/modules/index.js';
 import { M, loadMember } from '../model/member-data.js';
 import { applyTheme } from '../../lib/theme.js';
 import { confirmPlanNavigation, planDirty } from '../model/planning.js';
@@ -574,6 +576,29 @@ const Here = () => (
   </span>
 );
 
+/* While the rest of a parish loads in the background: a thin bar along the top, gone when everything has arrived. */
+function LoadingBar() {
+  const [step, setStep] = useState({ done: 0, total: 0 });
+  useEffect(() => {
+    const on = e => setStep(e.detail);
+    document.addEventListener('parish-loading', on);
+    return () => document.removeEventListener('parish-loading', on);
+  }, []);
+  if (!step.total || step.done >= step.total) return null;
+  return (
+    <div
+      className="loading-bar"
+      role="progressbar"
+      aria-label={t('Loading the rest of the parish', 'جارٍ تحميل بقية الرعية')}
+      aria-valuemin={0}
+      aria-valuemax={step.total}
+      aria-valuenow={step.done}
+    >
+      <span style={{ width: `${(100 * step.done) / step.total}%` }}></span>
+    </div>
+  );
+}
+
 /* While a parish (or the administration) opens: how much has loaded and about how long is left. */
 function Switching({ to }) {
   const [step, setStep] = useState({ done: 0, total: 0 });
@@ -784,7 +809,8 @@ export function Portal() {
     pickParish();
     if (parishId && session.parishes.some(p => p.id === parishId)) selectParish(parishId);
     S.role = session.user.role;
-    await hydrate();
+    // the page being opened loads first; the rest follows in the background (model/persist.js progressive)
+    await hydrate({ progressive: true, route: location.hash.replace(/^#\/?/, '').split('/')[0] || 'dashboard' });
     startLive(); // new notices and messages show without a reload (model/live.js)
     S.route =
       S.role === 'member' && !session.user.person_id
@@ -866,10 +892,11 @@ export function Portal() {
     selectParish(x.id);
     S.role = session.user.role;
     try {
-      await hydrate().finally(() => setSwitching(null));
+      // from the ParishLife administration (no parish), the parish opens on its own start page
+      const landing = !previous && ['workspace', 'insights'].includes(S.route) ? 'dashboard' : S.route;
+      await hydrate({ progressive: true, route: landing }).finally(() => setSwitching(null));
       closeOverlays();
-      // from the ParishLife administration (no parish), open the parish's own start page
-      if (!previous && ['workspace', 'insights'].includes(S.route)) location.hash = '#/dashboard';
+      if (landing !== S.route) location.hash = '#/' + landing;
       renderAll();
       const here = role();
       toast(
@@ -1091,6 +1118,14 @@ export function Portal() {
       persist();
     };
     bus.switchParish = switchParish;
+    /* a module's data arrived in the background: redraw if this page shows it (its own page, or the dashboard and other
+       pages that gather from many modules); a page whose data was already there is left alone, so nothing typed is lost */
+    const arrived = e => {
+      const routes = e.detail?.routes || [];
+      const ownPage = MODULE_ROUTES.has(S.route);
+      if (!routes.length || routes.includes(S.route) || !ownPage) refresh();
+    };
+    document.addEventListener('parish-module-ready', arrived);
     const keys = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -1126,6 +1161,7 @@ export function Portal() {
       document.removeEventListener('change', onChange);
       document.removeEventListener('input', onInput);
       document.removeEventListener('keydown', keys);
+      document.removeEventListener('parish-module-ready', arrived);
       removeEventListener('pagehide', persist);
       document.removeEventListener('visibilitychange', hidden);
       removeEventListener('hashchange', route);
@@ -1299,6 +1335,7 @@ export function Portal() {
       </div>
       <Palette open={palette} onClose={() => setPalette(false)} />
       <CallLayer />
+      <LoadingBar />
       {switching ? <Switching to={switching} /> : null}
       <OverlayHost />
     </>
@@ -1431,6 +1468,8 @@ function View() {
     <div className="wellpad" id="view" ref={host}>
       {waiting ? (
         <PageSkeleton label={t('Loading your parish life…', 'جارٍ تحميل حياتك الرعوية…')} />
+      ) : pendingRoutes.has(S.route) ? (
+        <PageSkeleton label={t(`Loading ${t(rt.en, rt.ar)}…`, `جارٍ تحميل ${t(rt.en, rt.ar)}…`)} />
       ) : (
         <>
           {loadFailures.has(S.route) ? (

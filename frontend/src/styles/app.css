@@ -1627,3 +1627,7 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 .toolbar + :is(h2, h3, h4) {
   margin-top: 16px;
 }
+/* a thin bar along the top while the rest of a parish loads in the background */
+.loading-bar{position:fixed;inset:0 0 auto;z-index:140;height:3px;background:transparent;pointer-events:none}
+.loading-bar span{display:block;height:100%;background:var(--primary);transition:width .3s ease}
+@media(prefers-reduced-motion:reduce){.loading-bar span{transition:none}}

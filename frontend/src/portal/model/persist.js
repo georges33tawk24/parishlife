@@ -1,5 +1,6 @@
 /* Purpose: keeps the portal's shared view model (model/data.js) in step with ParishLife.Api.
-   Main functions: hydrate (every connected module loads its collections at once; those that need People wait for it), persist (each module sends
+   Main functions: hydrate (every connected module loads its collections at once; those that need People wait for it; progressive:
+   the opened page first and the rest in the background, pendingRoutes until each arrives), persist (each module sends
    its changes; changes no module can save are undone and reported), applyData, replaceLoaded, workflow, savedAt,
    savedSize, backupJSON. The modules are in model/modules/.
 
@@ -86,10 +87,26 @@ const progress = (done, total) =>
   typeof window !== 'undefined' &&
   document.dispatchEvent(new CustomEvent('parish-loading', { detail: { done, total } }));
 
-export async function hydrate() {
+/* Opening a parish (owner, 29 November 2026: "draw the church right away with placeholders and fill each section as its
+   data arrives"; "load the screen you're opening first, the other modules quietly in the background"). With progressive,
+   the empty parish goes on screen at once; People and the modules of the page being opened (route) load first and hydrate
+   returns when they have; the other modules then load in the background. Each module's collections go on screen, and
+   become what was loaded (so persist never takes them for an edit), the moment it answers; until then its pages are in
+   pendingRoutes and show a placeholder. A newer hydrate (another parish, a reload after a save) makes the older run's
+   late answers be ignored. */
+let generation = 0;
+export const pendingRoutes = new Set();
+const ready = routes =>
+  typeof window !== 'undefined' &&
+  document.dispatchEvent(new CustomEvent('parish-module-ready', { detail: { routes } }));
+const clone = value => JSON.parse(JSON.stringify(value));
+
+export async function hydrate({ progressive = false, route = '' } = {}) {
+  const gen = ++generation;
   const parish = session.parishes.find(p => p.id === session.parishId);
   const d = emptyParish(parish);
   loadFailures.clear();
+  pendingRoutes.clear();
   let done = 0;
   const total = parish ? MODULES.length : MODULES.filter(m => !m.keys.length).length;
   progress(0, total);
@@ -109,6 +126,42 @@ export async function hydrate() {
      that names people from d.PEOPLE while loading says so (`needs = ['PEOPLE']`) and gets `ready.people`, which
      it awaits only where it reads them, so its own requests still start at once. One after another, a reload
      took the sum of twelve modules' round trips; People first, the sum of two. */
+  if (parish && progressive) {
+    applyData(d); // nothing of the previous parish stays on screen
+    baseline = snapshot();
+    saveFailed = false;
+    for (const m of MODULES) if (m.keys.length) m.routes.forEach(r => pendingRoutes.add(r));
+    const owned = new Set(MODULES.flatMap(m => m.keys));
+    const settle = m => {
+      if (gen !== generation) return; // a newer load has taken over
+      for (const k of [...m.keys, ...DERIVED])
+        if (KEYS.includes(k)) {
+          applyKey(k, d[k]);
+          baseline[k] = clone(D[k]);
+        }
+      m.routes.forEach(r => pendingRoutes.delete(r));
+      ready(m.routes);
+    };
+    const people = MODULES.filter(m => m.keys.includes('PEOPLE'));
+    const peopleReady = Promise.all(people.map(m => load(m).then(() => settle(m))));
+    const opened = MODULES.filter(m => !people.includes(m) && m.routes.includes(route));
+    const start = m => load(m, m.needs?.includes('PEOPLE') ? { people: peopleReady } : {}).then(() => settle(m));
+    await Promise.all([peopleReady, ...opened.map(start)]);
+    const rest = MODULES.filter(m => !people.includes(m) && !opened.includes(m));
+    Promise.all(rest.map(start))
+      .then(() => {
+        if (gen !== generation) return;
+        // what a module wrote outside its own collections (nothing saves those) becomes what was loaded too
+        for (const k of KEYS)
+          if (!owned.has(k)) {
+            applyKey(k, d[k]);
+            baseline[k] = clone(D[k]);
+          }
+        ready([]);
+      })
+      .catch(() => {}); // a signed-out session (401) is handled by the next request and the live updates
+    return true;
+  }
   if (parish) {
     const first = MODULES.filter(m => m.keys.includes('PEOPLE'));
     const people = Promise.all(first.map(m => load(m)));
@@ -117,6 +170,7 @@ export async function hydrate() {
       ...MODULES.filter(m => !first.includes(m)).map(m => load(m, m.needs?.includes('PEOPLE') ? { people } : {}))
     ]);
   } else await Promise.all(MODULES.filter(m => !m.keys.length).map(m => load(m))); // the account's own appearance needs no parish
+  if (gen !== generation) return true; // a newer load has taken over
   applyData(d);
   baseline = snapshot();
   saveFailed = false;
