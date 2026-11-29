@@ -6,13 +6,18 @@
 // through Azure; or, without Azure, Calls:TurnUrls with Calls:TurnSecret for a self-hosted TURN server such as coturn, given time-limited
 // credentials signed with the shared secret; or Cloudflare's TURN relay with Calls:CloudflareTurnKeyId and Calls:CloudflareTurnToken, whose
 // short-lived credentials the API asks Cloudflare for and caches for an hour), PlaceAsync (rings the other person's open portal),
-// Answer, Candidates (each side's network candidates go to the other as they are found: trickle ICE), EndAsync.
+// Answer, Candidates (each side's network candidates go to the other as they are found: trickle ICE), EndAsync, Pending.
+// When the other person has ParishLife closed everywhere, their devices with push allowed are rung (a high-urgency push that lives one
+// minute); the call then waits as it would ring, and the tab they open receives it with the caller's candidates so far (Pending).
+// Unanswered, the ringing notice is replaced by a quiet "missed call" one.
 // Media is always encrypted end to end by WebRTC (DTLS-SRTP); a relay only forwards packets it cannot read.
 // A call is with one person: a direct chat, or staff calling the member of an office conversation; a member cannot ring "the parish office".
 
 using System.Net.Http.Json;
 using Azure.Communication.NetworkTraversal;
 using Azure.Core;
+using Microsoft.AspNetCore.Identity;
+using ParishLife.Api.Identity;
 using ParishLife.Api.DTOs.Communications;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Models;
@@ -21,7 +26,7 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Communications;
 
 public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, TimeProvider clock, IConfiguration configuration, TokenCredential credential,
-    IHttpClientFactory http, ILogger<CallService> log)
+    IHttpClientFactory http, DeliveryService delivery, WebPushSender push, IUserStore<ParishUser> users, ILogger<CallService> log)
 {
     internal const string CloudflareClient = "cloudflare-turn";
     private static readonly TimeSpan RingFor = TimeSpan.FromSeconds(60), LastsAtMost = TimeSpan.FromHours(4);
@@ -167,19 +172,76 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
             live.Calls.TryRemove(old.Id, out _);
         if (live.Calls.Values.Any(c => c.CallerAccountId == callee || c.CalleeAccountId == callee))
             throw new DomainException("call_busy", "This person is already on a call.", FailureKind.Conflict);
-        if (!live.Online(callee))
-        {
-            await MissedAsync(parish, conversation, request.Video, ct);
-            return new CallDto { Ringing = false };
-        }
         var call = new LiveCall
         {
             Id = Guid.NewGuid().ToString("N"), ParishId = parish, ConversationId = conversation, CallerAccountId = actor.AccountId,
-            CalleeAccountId = callee, Video = request.Video, StartedAt = now
+            CalleeAccountId = callee, Video = request.Video, StartedAt = now, Offer = request.Sdp
         };
+        if (!live.Online(callee))
+        {
+            // ParishLife closed on every device (owner, 29 November 2026): ring their phone or computer through push where they allowed it
+            if (!await PushToCalleeAsync(call, ringing: true, ct))
+            {
+                await MissedAsync(parish, conversation, request.Video, ct);
+                return new CallDto { Ringing = false };
+            }
+            call.Pushed = true;
+        }
         live.Calls[call.Id] = call;
-        live.Publish(callee, new { type = "call", callId = call.Id, parishId = parish, conversationId = conversation, from = actor.AccountId, video = call.Video, sdp = request.Sdp });
-        return new CallDto { Id = call.Id, Ringing = true };
+        if (!call.Pushed)
+            live.Publish(callee, Ring(call));
+        return new CallDto { Id = call.Id, Ringing = true, Pushed = call.Pushed };
+    }
+
+    private static object Ring(LiveCall call) => new
+    {
+        type = "call", callId = call.Id, parishId = call.ParishId, conversationId = call.ConversationId, from = call.CallerAccountId,
+        video = call.Video, sdp = call.Offer
+    };
+
+    // A call still ringing for this account, for a tab that has just opened (after a push, or a reload): the ring, then the caller's
+    // candidates so far. Only for the tab that opened; the account's other tabs had it already.
+    public IReadOnlyList<object> Pending(string account)
+    {
+        var now = clock.GetUtcNow();
+        var events = new List<object>();
+        foreach (var call in live.Calls.Values.Where(c => c.CalleeAccountId == account && !c.Answered && now - c.StartedAt < RingFor))
+        {
+            events.Add(Ring(call));
+            lock (call)
+                if (call.CallerCandidates.Count > 0)
+                    events.Add(new { type = "call-candidate", callId = call.Id, candidates = call.CallerCandidates.ToArray() });
+        }
+        return events;
+    }
+
+    // The callee's devices that allow push get "Incoming voice/video call — <caller>" (one minute to live, high urgency, so it arrives at
+    // once and not after the ring is over), or later the quiet "missed call" under the same tag. False when there is nobody to reach:
+    // push not set up, turned off, or no device.
+    private async Task<bool> PushToCalleeAsync(LiveCall call, bool ringing, CancellationToken ct)
+    {
+        if (!push.Configured)
+            return false;
+        var target = await delivery.TargetAsync(call.CalleeAccountId, ct);
+        if (target is null || !target.Preferences.Push || target.Devices.Count == 0)
+            return false;
+        var caller = (await users.FindByIdAsync(call.CallerAccountId, ct))?.DisplayName;
+        var arabic = string.Equals(target.Preferences.Language, "ar", StringComparison.OrdinalIgnoreCase);
+        var title = (ringing, call.Video, arabic) switch
+        {
+            (true, true, false) => "Incoming video call", (true, false, false) => "Incoming voice call",
+            (true, true, true) => "مكالمة فيديو واردة", (true, false, true) => "مكالمة صوتية واردة",
+            (false, true, false) => "Missed video call", (false, false, false) => "Missed voice call",
+            (false, true, true) => "مكالمة فيديو فائتة", _ => "مكالمة صوتية فائتة"
+        };
+        var payload = new
+        {
+            title, body = string.IsNullOrWhiteSpace(caller) ? (arabic ? "من رعيتك" : "From your parish") : caller, url = "/index.html",
+            kind = ringing ? "call" : "call-end", tag = "call-" + call.Id
+        };
+        var sent = await Task.WhenAll(target.Devices.Select(device =>
+            push.SendAsync(device.Value, payload, ct, ttlSeconds: ringing ? 60 : 3600, urgency: ringing ? "high" : "normal")));
+        return sent.Contains(PushSendResult.Sent);
     }
 
     public void Answer(string id, AnswerCallDto request)
@@ -199,6 +261,14 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         if (!live.Calls.TryGetValue(id, out var call) || call.CallerAccountId != actor.AccountId && call.CalleeAccountId != actor.AccountId)
             throw Missing();
         var to = call.CallerAccountId == actor.AccountId ? call.CalleeAccountId : call.CallerAccountId;
+        if (to == call.CalleeAccountId)
+            lock (call)
+            {
+                // kept for a tab of the callee's that opens later (after a push); the newest 60 are plenty for one call
+                call.CallerCandidates.AddRange(request.Candidates.Select(c => (object)new { candidate = c.Candidate, sdpMid = c.SdpMid, sdpMLineIndex = c.SdpMLineIndex }));
+                if (call.CallerCandidates.Count > 60)
+                    call.CallerCandidates.RemoveRange(0, call.CallerCandidates.Count - 60);
+            }
         live.Publish(to, new
         {
             type = "call-candidate", callId = id,
@@ -214,7 +284,11 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         foreach (var account in new[] { call.CallerAccountId, call.CalleeAccountId })
             live.Publish(account, new { type = "call-end", callId = id, reason = request.Reason });
         if (!call.Answered && call.CallerAccountId == actor.AccountId && request.Reason is "Cancelled" or "NoAnswer")
+        {
             await MissedAsync(call.ParishId, call.ConversationId, call.Video, ct);
+            if (call.Pushed)
+                await PushToCalleeAsync(call, ringing: false, ct); // the ringing notice becomes a quiet "missed call"
+        }
     }
 
     // The unanswered call stays in the chat, from the caller, like any message (with its notice).

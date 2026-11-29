@@ -47,8 +47,14 @@ export const onPush = fn => {
   return () => pushes.delete(fn);
 };
 /* fn({ type: 'call' | 'call-answer' | 'call-candidate' | 'call-taken' | 'call-end', callId, … }) */
+/* A call event that comes before the call screen is listening (a tab just opened from a "call" notice, the ring sent first)
+   is held for it, for at most a minute. */
+let held = [];
 export const onCall = fn => {
   calls.add(fn);
+  const waiting = held.filter(item => Date.now() - item.at < 60000);
+  held = [];
+  waiting.forEach(item => fn(item.event));
   return () => calls.delete(fn);
 };
 let stream = null;
@@ -62,8 +68,10 @@ function connect() {
     } catch {
       return;
     }
-    if (String(event.type).startsWith('call')) calls.forEach(fn => fn(event));
-    else {
+    if (String(event.type).startsWith('call')) {
+      if (calls.size) calls.forEach(fn => fn(event));
+      else held = [...held, { event, at: Date.now() }].slice(-60);
+    } else {
       pushes.forEach(fn => fn(event));
       pollNow(true);
     }

@@ -146,7 +146,7 @@ public class InboxChatTests
         IConfiguration Settings(params (string Key, string Value)[] pairs) =>
             new ConfigurationBuilder().AddInMemoryCollection(pairs.ToDictionary(p => p.Key, p => (string?)p.Value)).Build();
         var turn = Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"), ("Calls:TurnSecret", "test-shared-secret"));
-        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, NullLogger<CallService>.Instance);
+        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, null!, null!, null!, NullLogger<CallService>.Instance);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turns:turn.example.org:5349"], server.Urls);
@@ -182,7 +182,7 @@ public class InboxChatTests
                 Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json")
             };
         });
-        var calls = new CallService(null!, null!, null!, clock, settings, null!, new OneClient(cloudflare), NullLogger<CallService>.Instance);
+        var calls = new CallService(null!, null!, null!, clock, settings, null!, new OneClient(cloudflare), null!, null!, null!, NullLogger<CallService>.Instance);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], server.Urls);
@@ -205,6 +205,69 @@ public class InboxChatTests
     private sealed class OneClient(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    // ParishLife closed on every device of the person called: their phone is rung through push (one minute to live, high urgency), the
+    // call waits, and the tab they open gets the ring and the caller's candidates; unanswered, the notice becomes a quiet missed call.
+    [Fact]
+    public async Task A_call_to_someone_with_ParishLife_closed_rings_their_phone_and_waits_for_the_tab_they_open()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var member = await LinkedMemberAsync(x);
+        using (var browser = System.Security.Cryptography.ECDiffieHellman.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
+        {
+            var q = browser.ExportParameters(false).Q;
+            var device = new PushDevice
+            {
+                Id = "phone", Endpoint = "https://fcm.googleapis.com/fcm/send/isolated-phone",
+                P256dh = System.Buffers.Text.Base64Url.EncodeToString([0x04, .. q.X!, .. q.Y!]),
+                Auth = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)),
+                CreatedAt = f.Clock.GetUtcNow()
+            };
+            await f.Services.GetRequiredService<IRecordTransactions>().CommitAsync(new RecordScope { Area = ParishLife.Api.Models.Enums.RecordArea.Account, OwnerId = member },
+                Operation.Create(Guid.NewGuid(), member, new { Kind = "test.push_device" }, f.Clock), "test.push_device", device.Id,
+                [RecordChange.Create("pushDevice:" + device.Id, "pushDevice", device)], new CommandResult { Id = device.Id, Status = "Saved" }, default);
+        }
+        f.As(x.Office);
+        var chat = await x.Inbox.StartAsync(x.Parish, Start(null, "Hi", member), default);
+        var pushes = new List<HttpRequestMessage>();
+        using var vapid = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var keys = vapid.ExportParameters(true);
+        var sender = new WebPushSender(new OneClient(new Answering(request =>
+            {
+                pushes.Add(request);
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Created));
+            })),
+            Microsoft.Extensions.Options.Options.Create(new ParishLife.Api.Configuration.WebPushOptions
+            {
+                PublicKey = System.Buffers.Text.Base64Url.EncodeToString([0x04, .. keys.Q.X!, .. keys.Q.Y!]),
+                PrivateKey = System.Buffers.Text.Base64Url.EncodeToString(keys.D!)
+            }), f.Clock, NullLogger<WebPushSender>.Instance);
+        var calls = new CallService(x.Inbox, x.Live, f.Services.GetRequiredService<ParishLife.Api.Interfaces.Services.Common.ICurrentActor>(), f.Clock,
+            new ConfigurationBuilder().Build(), null!, null!, f.Services.GetRequiredService<DeliveryService>(), sender,
+            f.Services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserStore<ParishLife.Api.Identity.ParishUser>>(), NullLogger<CallService>.Instance);
+
+        Assert.False(x.Live.Online(member));
+        var call = await calls.PlaceAsync(x.Parish, chat.Id, new PlaceCallDto { Sdp = "v=0 offer" }, default);
+        Assert.True(call.Ringing && call.Pushed);
+        var ring = Assert.Single(pushes);
+        Assert.Equal("60", Assert.Single(ring.Headers.GetValues("TTL")));
+        Assert.Equal("high", Assert.Single(ring.Headers.GetValues("Urgency")));
+
+        calls.Candidates(call.Id, new CallCandidatesDto { Candidates = [new CallCandidateDto { Candidate = "candidate:1 1 udp 1 192.0.2.7 4000 typ host", SdpMid = "0" }] });
+        var waiting = System.Text.Json.JsonSerializer.Serialize(calls.Pending(member));
+        Assert.Contains("\"type\":\"call\"", waiting);
+        Assert.Contains("v=0 offer", waiting);
+        Assert.Contains("192.0.2.7 4000", waiting);
+        Assert.Empty(calls.Pending(x.Office)); // only the person called
+
+        await calls.EndAsync(call.Id, new EndCallDto { Reason = "NoAnswer" }, default);
+        Assert.Equal(2, pushes.Count); // the ringing notice is replaced by "missed call"
+        Assert.Equal("normal", Assert.Single(pushes[1].Headers.GetValues("Urgency")));
+        Assert.Empty(calls.Pending(member));
+        Assert.Contains((await x.Inbox.MessagesAsync(x.Parish, chat.Id, default)), m => m.Body == "Missed voice call");
     }
 
     [Fact]

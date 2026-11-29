@@ -121,13 +121,21 @@ self.addEventListener('push', event => {
     typeof data.url === 'string' && new URL(data.url, self.location.origin).origin === self.location.origin
       ? data.url
       : '/index.html';
+  // a call (owner, 29 November 2026): it rings like a phone and stays until tapped; unanswered, the same notice turns quietly into
+  // "missed call" (same tag); a tap opens ParishLife, where the call is still ringing
+  const ringing = data.kind === 'call',
+    missed = data.kind === 'call-end',
+    tag = (ringing || missed) && /^call-[0-9a-f]{32}$/.test(String(data.tag)) ? data.tag : undefined;
   event.waitUntil(
     self.registration.showNotification(String(data.title || 'ParishLife').slice(0, 120), {
       body: typeof data.body === 'string' ? data.body.slice(0, 200) : undefined,
       icon: '/assets/images/icons/apple-touch-icon.png',
       badge: '/assets/images/icons/apple-touch-icon.png',
       data: { url },
-      lang: /[؀-ۿ]/.test(String(data.title || '')) ? 'ar' : 'en'
+      lang: /[؀-ۿ]/.test(String(data.title || '')) ? 'ar' : 'en',
+      ...(tag ? { tag, renotify: ringing } : {}),
+      ...(ringing ? { requireInteraction: true, vibrate: [500, 250, 500, 250, 500, 250, 500] } : {}),
+      ...(missed ? { silent: true } : {})
     })
   );
 });

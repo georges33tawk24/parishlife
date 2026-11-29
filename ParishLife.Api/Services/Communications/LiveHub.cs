@@ -1,6 +1,6 @@
 // Purpose: pushes small live events to a signed-in account's open portal tabs (server-sent events): a conversation changed or was read,
 // and a call being placed, answered or ended. It also holds the calls that are ringing or in progress.
-// Main functions: Subscribe/Unsubscribe (one reader per open tab), Publish (to every tab of one account), Online and Calls.
+// Main functions: Subscribe/Unsubscribe (one reader per open tab), Publish (to every tab of one account), PublishTo (one tab), Online and Calls.
 // ponytail: in memory, for one API instance (the current App Service plan). Several instances need a shared backplane (Azure SignalR
 // or Redis) first; until then an event reaches only the tabs connected to the instance that raised it.
 
@@ -33,6 +33,13 @@ public class LiveHub
     }
 
     public bool Online(string account) => tabs.TryGetValue(account, out var open) && !open.IsEmpty;
+
+    // One tab only: a call that rang while ParishLife was closed, for the tab just opened (the account's other tabs already know it).
+    public void PublishTo(string account, Guid tab, object payload)
+    {
+        if (tabs.TryGetValue(account, out var open) && open.TryGetValue(tab, out var channel))
+            channel.Writer.TryWrite(JsonSerializer.Serialize(payload, Json));
+    }
 
     public void Publish(string account, object payload)
     {

@@ -20,6 +20,9 @@ public class LiveController(LiveHub hub, CallService calls, ICurrentActor actor)
         Response.Headers["X-Accel-Buffering"] = "no";
         var account = actor.AccountId;
         var (id, reader) = hub.Subscribe(account);
+        // a call that rang this account while ParishLife was closed (a push brought them here) still rings in this tab
+        foreach (var pending in calls.Pending(account))
+            hub.PublishTo(account, id, pending);
         try
         {
             await Response.WriteAsync(": open\n\n", ct);

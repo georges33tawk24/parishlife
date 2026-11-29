@@ -2,13 +2,16 @@
    The API only passes the offer and the answer between the two portals over the live channel (model/live.js); the
    sound and picture go straight between the two browsers, found through the STUN servers the API names
    (Calls:IceServers); with a relay set up (Cloudflare's TURN on parish-life.org), a call between two very restrictive
-   networks goes through the relay instead of failing. A call rings only where the other person has ParishLife open; otherwise, or when nobody
-   answers, the API leaves a "missed call" message in the chat.
+   networks goes through the relay instead of failing. A call rings where the other person has ParishLife open, or on their
+   devices through push when it is closed; when nobody can be reached, or nobody answers, the API leaves a "missed call"
+   message in the chat.
    Main members: startCall (a chat's call buttons), hangUp, CallLayer (mounted once by the shell: the incoming ring
    and the call screen). Trickle ICE (owner, 29 November 2026: calls were slow to start and stuck on "Connecting"): the
    offer and the answer go at once, and each side's network candidates follow as the browser finds them (batched every
    150 ms), so a call rings at once and a relay route that takes a few seconds is not cut off. A candidate that arrives
-   before its call or its remote description waits for it. */
+   before its call or its remote description waits for it. When the other person has ParishLife closed, the API rings their
+   devices through push ("Calling their phone…"); the tab they open receives the call (model/live.js holds it until this
+   screen listens). */
 import { useEffect, useReducer, useSyncExternalStore } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { toast, Avatar } from '../../ui/ui.jsx';
@@ -161,7 +164,12 @@ export async function startCall({ parishId, conversationId, name, peer, video })
       );
     }
     if (call?.pc !== pc) return endCall(placed.id, 'Cancelled').catch(() => {});
-    set({ id: placed.id, state: 'ringing', timer: setTimeout(() => hangUp('NoAnswer'), RING_MS) });
+    set({
+      id: placed.id,
+      state: 'ringing',
+      pushed: !!placed.pushed,
+      timer: setTimeout(() => hangUp('NoAnswer'), RING_MS)
+    });
     flush(); // the candidates found while the call was being placed
   } catch (error) {
     cleanup();
@@ -370,7 +378,9 @@ export function CallLayer() {
   useCallAlert(c);
   useEffect(() => {
     if (!c) return;
-    const leave = () => hangUp();
+    // leaving the page ends a call in progress; a call still ringing here keeps ringing (another tab or the phone may answer it,
+    // and a tab opened again picks it up), so it is not declined
+    const leave = () => call?.state !== 'incoming' && hangUp();
     addEventListener('pagehide', leave);
     return () => removeEventListener('pagehide', leave);
   }, [!!c]);
@@ -384,7 +394,9 @@ export function CallLayer() {
       : c.state === 'starting'
         ? L('Starting…', 'جارٍ البدء…')
         : c.state === 'ringing'
-          ? L('Ringing…', 'يرنّ…')
+          ? c.pushed
+            ? L('Calling their phone…', 'يرنّ على هاتفه…') // ParishLife was closed: their device was rung through a notice
+            : L('Ringing…', 'يرنّ…')
           : c.state === 'connecting'
             ? L('Connecting…', 'جارٍ الوصل…')
             : duration(Date.now() - (c.started || Date.now()));
