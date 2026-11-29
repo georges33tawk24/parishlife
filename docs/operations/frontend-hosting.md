@@ -149,6 +149,13 @@ Before each deploy, preview the Cosmos index with `tools/Initialize-Cosmos.ps1` 
   - Deployed 13:00:12–13:03:30 UTC: `RuntimeSuccessful`, 1 of 1. Healthy; served `portal-CmF2UBvx.js` matches the build; `sw.js` carries the call notices; `POST api/calls/{id}/candidates` 401 signed out; `Calls__CloudflareTurnToken` still Resolved; production smoke 3/3. Rollback: `artifacts/api-b1543a9.zip`.
   - Not checked here: a real call between two people on strict networks through the relay, and a phone receiving the ringing push.
 
+- **29 November 2026, `0260ae9`** (this Mac's session, owner's go-ahead "Deploy + turn on HTTP/2"): the inbox read-receipt loop (it froze "Loading messages…" and timed sends out), a faster inbox list, instant sending without popups. Deployed 16:27–16:29 UTC; HTTP/2 turned on for `app-parishlife` (`az webapp config set --http20-enabled true`). Rollback: `artifacts/api-7351098.zip`.
+
+- **29 November 2026, `3c60138`** (this Mac's session, owner's go-ahead "Push and deploy"; pushed to `combined-28nov` first, `0260ae9..3c60138`): Organizations as tables with the setup checklist and simple placement, administration pages in the rail, chat photos/videos/documents and emoji, calls with screen sharing, a minimised call, corners and a camera switch, and editing/deleting never-verified organizations.
+  - 405 files, `artifacts/api-3c60138.zip`; nothing from tests, AppHost or the e2e host (only the usual `appsettings.Development.json`, local-storage settings with no secrets, read only in Development). Before it: 122 unit and 598 integration tests; the full browser suite on the previous build (its failures were the setup checklist's 400, fixed, and two test sign-ins that reused an authenticator code), then the failed tests and the new call and attachment tests again, passing.
+  - Deployed 17:16:56–17:19:44 UTC: `RuntimeSuccessful`, 1 of 1. Healthy; served `portal-BNiA5ogF.js` matches the build; the new routes answer 401 signed out; production smoke 3/3. **HTTP/2 now negotiated on `parish-life.org`** and on the default host. Application Insights: 16 asset/page 500s within 17:19:30–17:19:31 (`BadImageFormatException`, the file-swap window), then 0 errors in 35 requests. Rollback: `artifacts/api-0260ae9.zip`.
+  - Not checked here: a real call with screen sharing between two people, the camera switch on a phone, and an attachment sent on the live site.
+
 ## Google and Microsoft sign-in configuration (20–21 November 2026)
 
 Configured by the Azure session with the owner's go-ahead. The secret never passed through the session: the owner created the Google client and stored its secret in Key Vault directly.
