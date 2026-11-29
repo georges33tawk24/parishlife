@@ -1,6 +1,7 @@
 // Purpose: HTTP endpoints for parishes workflows; delegates work to backend services.
 // Main functions: Register, Get, HandOverControl (POST {id}/control), Verify, Grant, Revoke, Propose, Decide, PendingAssociations, Association,
-// EndAssociation, Setup (GET {id}/setup: the green/red setup checklist).
+// EndAssociation, Setup (GET {id}/setup: the green/red setup checklist), Update (PUT {id}: a super admin corrects the details),
+// Remove (POST {id}/remove: a super admin deletes a registration that was never verified).
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,15 @@ public sealed class ParishesController(ParishService service, ParishControlServi
     {
         var row = await service.GetAsync(Guard.Id(parishId), ct);
         return Ok(new Versioned<ParishDto> { Value = ParishDto.From(row.Value), Version = row.Version });
+    }
+
+    [HttpPut("{parishId:guid}")]
+    public async Task<IActionResult> Update(Guid parishId, UpdateOrganizationDto request, CancellationToken ct) => Ok(ParishDto.From(await service.UpdateAsync(Guard.Id(parishId), request, ct)));
+    [HttpPost("{parishId:guid}/remove")]
+    public async Task<IActionResult> Remove(Guid parishId, RemoveOrganizationDto request, CancellationToken ct)
+    {
+        await service.RemoveAsync(Guard.Id(parishId), request, ct);
+        return NoContent();
     }
 
     [HttpPost("{parishId:guid}/control")]

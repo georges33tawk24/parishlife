@@ -6,7 +6,8 @@
 // Main functions: RegisterAsync, GetAsync, VerifyAsync, GrantAsync, RevokeAsync,
 // RegisterArchdioceseAsync, VerifyArchdioceseAsync, ProposeAssociationAsync, DecideAssociationAsync,
 // GetAssociationAsync, GetArchdioceseAsync, InspectVerificationAsync, InspectArchdioceseVerificationAsync,
-// EndAssociationAsync.
+// EndAssociationAsync, UpdateAsync, RemoveAsync, UpdateArchdioceseAsync, RemoveArchdioceseAsync (a super admin corrects details or
+// deletes a registration that was never verified).
 
 using ParishLife.Api.Authorization;
 using ParishLife.Api.DTOs.Organizations;
@@ -114,6 +115,34 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         if (target == parish.Value.OwnerAccountId)
             throw new DomainException("owner_change_requires_review", "Use the separate controlling-owner recovery/succession procedure.", FailureKind.Conflict);
         await repository.RevokeAsync(id, Versions.Require(request.Version), target, Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    // A super admin corrects a church's or an archdiocese's details, or deletes a registration that was never verified (owner,
+    // 29 November 2026: "CRUD for archdiocese and parishes"). A verified one is closed or suspended instead, never deleted.
+    public async Task<Parish> UpdateAsync(string id, UpdateOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        return await repository.UpdateDetailsAsync(id, Versions.Require(request.Version), Guard.Text(request.Name, "Name"), Guard.Text(request.Locality, "Locality"),
+            Guard.Text(request.Contact, "Contact", 320), actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    public async Task RemoveAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        await repository.RemoveUnverifiedAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    public async Task<Archdiocese> UpdateArchdioceseAsync(string id, UpdateOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        return await repository.UpdateArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Name, "Name"), Guard.Text(request.Locality, "Locality"),
+            actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    public async Task RemoveArchdioceseAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        await repository.RemoveUnverifiedArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
     public async Task<Archdiocese> RegisterArchdioceseAsync(RegisterArchdioceseDto request, CancellationToken ct)

@@ -103,6 +103,13 @@ export const verifyParish = (id, version, evidenceReference) =>
   api(`parishes/${e(id)}/verify`, 'POST', op({ version, evidenceReference }));
 export const verifyArchdiocese = (id, version, evidenceReference) =>
   api(`archdioceses/${e(id)}/verify`, 'POST', op({ version, evidenceReference }));
+/* a super admin corrects the details, or deletes a registration that was never verified (owner, 29 November 2026) */
+export const updateParish = (id, version, details) => api(`parishes/${e(id)}`, 'PUT', op({ version, ...details }));
+export const removeParish = (id, version, reason) => api(`parishes/${e(id)}/remove`, 'POST', op({ version, reason }));
+export const updateArchdiocese = (id, version, details) =>
+  api(`archdioceses/${e(id)}`, 'PUT', op({ version, ...details }));
+export const removeArchdiocese = (id, version, reason) =>
+  api(`archdioceses/${e(id)}/remove`, 'POST', op({ version, reason }));
 /* action: suspend | reinstate | close (the jurisdiction bishop) */
 export const changeParishStatus = (id, version, action, reason) =>
   api(`parishes/${e(id)}/status`, 'POST', op({ version, action, reason }));

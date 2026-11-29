@@ -303,6 +303,47 @@ function Organizations({ data, reload, mode = 'lists' }) {
       toast(L('Could not open verification', 'تعذّر فتح التوثيق'), e.message, 'danger');
     }
   };
+  /* A super admin corrects a name, place or contact, or deletes a registration that was never verified (nothing belongs to it
+     yet; a verified church is closed instead). Owner, 29 November 2026: "CRUD for archdiocese and parishes". */
+  const versionOf = (org, kind) =>
+    (kind === 'parish'
+      ? org.status === 'PendingVerification'
+        ? A.inspectParishVerification(org.id)
+        : A.getParish(org.id)
+      : org.verified
+        ? A.getArchdiocese(org.id)
+        : A.inspectArchdioceseVerification(org.id)
+    ).then(row => row.version);
+  const editDetails = (org, kind) =>
+    openForm({
+      title: L('Edit details', 'تعديل التفاصيل') + ' · ' + org.name,
+      fields: [
+        { name: 'name', label: L('Name', 'الاسم'), value: org.name },
+        { name: 'locality', label: L('Locality', 'المنطقة'), value: org.locality },
+        ...(kind === 'parish' ? [{ name: 'contact', label: L('Contact', 'جهة الاتصال'), value: org.contact }] : [])
+      ],
+      save: async v =>
+        (kind === 'parish' ? A.updateParish : A.updateArchdiocese)(org.id, await versionOf(org, kind), v),
+      done: reload
+    });
+  const removeRegistration = (org, kind) =>
+    openForm({
+      title: L('Delete registration', 'حذف التسجيل') + ' · ' + org.name,
+      intro: L(
+        'It was never verified, so nothing belongs to it yet. The record of who registered and deleted it is kept.',
+        'لم يُوثَّق قط، فلا شيء تابع له بعد. يُحفظ سجل من سجّله ومن حذفه.'
+      ),
+      fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }],
+      label: L('Delete', 'حذف'),
+      saved: L('Deleted', 'حُذف'),
+      save: async v =>
+        (kind === 'parish' ? A.removeParish : A.removeArchdiocese)(org.id, await versionOf(org, kind), v.reason),
+      done: async () => {
+        await loadSession().catch(() => {}); // the church switcher forgets it
+        bus.renderAll?.();
+        reload();
+      }
+    });
   const changeStatus = p =>
     openForm({
       title: L('Operating status', 'الحالة التشغيلية') + ' · ' + p.name,
@@ -525,8 +566,21 @@ function Organizations({ data, reload, mode = 'lists' }) {
           ? [{ label: L('Operating status', 'الحالة التشغيلية'), icon: 'settings', fn: () => changeStatus(p) }]
           : []),
         { label: L('Status history', 'سجل الحالة'), icon: 'clock', fn: () => historyDrawer(p) },
+        ...(operator
+          ? [{ label: L('Edit details', 'تعديل التفاصيل'), icon: 'edit', fn: () => editDetails(p, 'parish') }]
+          : []),
         { sep: true },
-        { label: L('Copy reference', 'نسخ المرجع'), icon: 'link', fn: () => copy(p.id) }
+        { label: L('Copy reference', 'نسخ المرجع'), icon: 'link', fn: () => copy(p.id) },
+        ...(operator && p.status === 'PendingVerification'
+          ? [
+              {
+                label: L('Delete registration', 'حذف التسجيل'),
+                icon: 'trash',
+                danger: true,
+                fn: () => removeRegistration(p, 'parish')
+              }
+            ]
+          : [])
       ],
       { width: 260 }
     );
@@ -579,7 +633,27 @@ function Organizations({ data, reload, mode = 'lists' }) {
                         icon: 'people',
                         fn: () => (window.location.hash = '#/workspace/appointments')
                       },
-                      { label: L('Copy reference', 'نسخ المرجع'), icon: 'link', fn: () => copy(a.id) }
+                      ...(operator
+                        ? [
+                            {
+                              label: L('Edit details', 'تعديل التفاصيل'),
+                              icon: 'edit',
+                              fn: () => editDetails(a, 'archdiocese')
+                            }
+                          ]
+                        : []),
+                      { label: L('Copy reference', 'نسخ المرجع'), icon: 'link', fn: () => copy(a.id) },
+                      ...(operator && !a.verified
+                        ? [
+                            { sep: true },
+                            {
+                              label: L('Delete registration', 'حذف التسجيل'),
+                              icon: 'trash',
+                              danger: true,
+                              fn: () => removeRegistration(a, 'archdiocese')
+                            }
+                          ]
+                        : [])
                     ])
                   }
                 >

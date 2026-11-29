@@ -24,10 +24,11 @@ public class ParishSetupService(IParishAccess access, IParishRepository parishes
         var coverage = await parishes.GetCoveragesAsync(parishId, ct);
         var location = await records.ReadAsync<ParishLocation>(scope, ParishLocationService.Key, ct);
         var profile = await records.ReadAsync<ParishProfile>(scope, ParishProfileService.Key, ct);
-        var priests = (await records.CollectAsync<StaffAppointment>(scope, "staffAppointment", ct, 200))
+        var priests = (await records.CollectAsync<StaffAppointment>(scope, "staffAppointment", ct))
             .Select(row => row.Value).Where(a => a.Role == StaffAppointmentRole.Priest && a.ParishId == parishId && a.IsEffective(now)).ToList();
-        var ministries = await records.CollectAsync<Ministry>(scope, "ministry", ct, 1);
-        var people = await records.CollectAsync<Person>(scope, "person", ct, 1);
+        // one row is enough to know there are some (CollectAsync refuses more than its maximum: a church with two parishioners got a 400)
+        var ministries = (await records.PageAsync<Ministry>(scope, "ministry", 1, null, ct)).Items;
+        var people = (await records.PageAsync<Person>(scope, "person", 1, null, ct)).Items;
         var setup = new ParishSetupDto
         {
             Verified = parish.Status == ParishStatus.Verified,
