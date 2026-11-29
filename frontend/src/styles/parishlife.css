@@ -298,7 +298,8 @@ button.chip svg{flex:none}
 .input::placeholder,.textarea::placeholder{color:var(--text-3)}
 .input:hover,.select:hover,.textarea:hover{border-color:var(--text-2)}
 .input:focus,.select:focus,.textarea:focus{outline:none;border-color:var(--primary);box-shadow:var(--focus-soft)}
-.input:disabled,.select:disabled{background:var(--muted);color:var(--text-3);cursor:not-allowed}
+/* the colour only: the background shorthand also reset the arrow's no-repeat, so dark mode's arrow tiled across a disabled dropdown */
+.input:disabled,.select:disabled{background-color:var(--muted);color:var(--text-3);cursor:not-allowed}
 .input[aria-invalid=true],.select[aria-invalid=true],.textarea[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 3px rgb(var(--primary-rgb) / .16)}
 /* iPhone Safari zooms into any field set below 16px, and leaves the page zoomed afterwards */
 @media (hover:none) and (pointer:coarse){.input,.select,.textarea,.dd-q{font-size:16px}}
