@@ -144,6 +144,11 @@ Before each deploy, preview the Cosmos index with `tools/Initialize-Cosmos.ps1` 
   - App settings (11:46:42 UTC): `Calls__CloudflareTurnKeyId` (the key's ID, not secret) and `Calls__CloudflareTurnToken` = `@Microsoft.KeyVault(SecretUri=https://keyvault-parishlife.vault.azure.net/secrets/cloudflare-turn-token)`. The reference read AccessToKeyVaultDenied until the grant, then Resolved at 12:04:37 after a reference refresh; app restarted 12:04:48; Healthy and smoke 3/3 again.
   - Not checked here: a real call through the relay (needs two signed-in people on strict networks). Rollback of the relay alone: remove the two `Calls__Cloudflare*` settings.
 
+- **29 November 2026, `7351098`** (this Mac's session, owner's go-ahead "Push and deploy"): calls with trickle ICE (ring in about a second, connect at once), a phone-like ring and a system notice for incoming calls, "Too many attempts" reads retried after Retry-After, and a call ringing a closed ParishLife through push.
+  - 405 files, `artifacts/api-7351098.zip`. Before it: full browser suite on `6b8e86b` (55, the axe tour rerun with its new 4-minute limit), backend inbox/calls/delivery/sweep, rate-limit and security tests, 122 unit tests; two-browser call timings and a tab reopened mid-ring. The full browser suite was not rerun for `7351098` (calls only).
+  - Deployed 13:00:12–13:03:30 UTC: `RuntimeSuccessful`, 1 of 1. Healthy; served `portal-CmF2UBvx.js` matches the build; `sw.js` carries the call notices; `POST api/calls/{id}/candidates` 401 signed out; `Calls__CloudflareTurnToken` still Resolved; production smoke 3/3. Rollback: `artifacts/api-b1543a9.zip`.
+  - Not checked here: a real call between two people on strict networks through the relay, and a phone receiving the ringing push.
+
 ## Google and Microsoft sign-in configuration (20–21 November 2026)
 
 Configured by the Azure session with the owner's go-ahead. The secret never passed through the session: the owner created the Google client and stored its secret in Key Vault directly.
