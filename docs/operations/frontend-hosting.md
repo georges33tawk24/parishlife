@@ -138,6 +138,12 @@ Before each deploy, preview the Cosmos index with `tools/Initialize-Cosmos.ps1` 
 - **29 November 2026, `2185214`** (this Mac's session, owner's go-ahead "Push and deploy"): one style line over `e1e0966`, disabled dropdowns show one arrow in dark mode (District before a governorate). Checked by screenshots (dark English and Arabic, light); the full browser suite was not rerun for this one-line change.
   - 402 files, `artifacts/api-2185214.zip`. Deployed 11:16:29–11:19:13 UTC: `RuntimeSuccessful`, 1 of 1 instances. Healthy; the served `portal-CuitbKgO.css` carries the new rule; production smoke 3/3. Rollback: `artifacts/api-e1e0966.zip`.
 
+- **29 November 2026, `b1543a9` and the Cloudflare TURN relay switched on** (this Mac's session, owner's go-ahead "Deploy and switch on", after a live call failed between two strict networks):
+  - Deployed 11:43:47–11:46:12 UTC: `RuntimeSuccessful`, 1 of 1 instances; Healthy; production smoke 3/3; `GET api/calls/settings` still 401 signed out.
+  - The owner created the TURN key in Cloudflare and saved its API token in `keyvault-parishlife` as `cloudflare-turn-token` himself (after giving his own account Key Vault Secrets Officer on that vault). He also granted `id-parishlife` Key Vault Secrets User on that one secret, like the other four.
+  - App settings (11:46:42 UTC): `Calls__CloudflareTurnKeyId` (the key's ID, not secret) and `Calls__CloudflareTurnToken` = `@Microsoft.KeyVault(SecretUri=https://keyvault-parishlife.vault.azure.net/secrets/cloudflare-turn-token)`. The reference read AccessToKeyVaultDenied until the grant, then Resolved at 12:04:37 after a reference refresh; app restarted 12:04:48; Healthy and smoke 3/3 again.
+  - Not checked here: a real call through the relay (needs two signed-in people on strict networks). Rollback of the relay alone: remove the two `Calls__Cloudflare*` settings.
+
 ## Google and Microsoft sign-in configuration (20–21 November 2026)
 
 Configured by the Azure session with the owner's go-ahead. The secret never passed through the session: the owner created the Google client and stored its secret in Key Vault directly.
