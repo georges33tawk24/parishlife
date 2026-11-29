@@ -1,6 +1,7 @@
 /* Purpose: the form pieces of a person's record (owner, 27 November 2026), shared by the new-person drawer, the edit drawer and the
    profile dialogs, each with the same checks the API applies (ParishLife.Api PersonRules):
    - names: separate first and last name in English and in Arabic, letters only (Latin letters for English, Arabic letters for Arabic);
+     leaving one fills the other language with a suggested spelling while it is empty (lib/name-spelling.js), always editable;
    - phones: several numbers, Lebanese or foreign, with the country-code picker; Lebanese mobiles and landlines are recognised;
    - date of birth typed as dd/mm/yyyy, not in the future and not more than 110 years ago;
    - several languages, free-text skills added one at a time (no digits), and the consents a new person gives (all ticked by default).
@@ -8,6 +9,8 @@
    LANGUAGES/languageLabel, LanguagesField/readLanguages, SkillsEditor/readSkills, CONSENTS, ConsentChoices/readConsents. */
 import { useState } from 'react';
 import { t } from '../../../lib/i18n.js';
+import { suggestInto } from '../../../lib/name-spelling.js';
+import { PEOPLE } from '../../model/data.js';
 import * as C from '../../ui/components.jsx';
 import { COUNTRIES, formatPhone, lebaneseKind, phoneProblem, splitPhone } from '../../ui/phone-input.jsx';
 
@@ -40,8 +43,10 @@ const NAME_FIELDS = [
   ['givenAr', 'First name in Arabic', 'الاسم الأول بالعربية', true, 'جورج'],
   ['familyAr', 'Last name in Arabic', 'اسم العائلة بالعربية', true, 'حدّاد']
 ];
+// each name and its spelling in the other language: leaving one suggests the other
+const PAIR = { given: 'givenAr', givenAr: 'given', family: 'familyAr', familyAr: 'family' };
 
-function NameInput({ id, label, arabic, value, required, placeholder }) {
+function NameInput({ id, label, arabic, value, required, placeholder, pair }) {
   const [problem, setProblem] = useState('');
   return (
     <div className="formrow">
@@ -60,7 +65,10 @@ function NameInput({ id, label, arabic, value, required, placeholder }) {
         placeholder={placeholder}
         autoComplete="off"
         aria-invalid={problem ? 'true' : undefined}
+        data-pair={pair}
+        onBlur={e => suggestInto(e.currentTarget, PEOPLE)}
         onInput={e => {
+          if (e.nativeEvent.isTrusted) delete e.currentTarget.dataset.suggested; // typed by the person: theirs now
           const why = nameProblem(e.currentTarget.value, arabic);
           e.currentTarget.setCustomValidity(why);
           setProblem(why);
@@ -84,6 +92,7 @@ export function NameFields({ p = {}, requireArabic = true }) {
           value={p[key]}
           required={!arabic || requireArabic}
           placeholder={ph}
+          pair={`pf_${PAIR[key]}`}
         />
       ))}
     </div>

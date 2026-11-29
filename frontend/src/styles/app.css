@@ -375,6 +375,10 @@ body.app-body{overflow:hidden}
    own still wins: these are only the floor. */
 :where(label.formrow){display:block}
 .formrow > :is(.input,.select,select,textarea,.help) + :is(.btn,button){margin-block-start:var(--s2)}
+/* a name's spelling suggested from the other language (lib/name-spelling.js): marked until the person edits it */
+.input[data-suggested]{border-style:dashed}
+.formrow:has(> .input[data-suggested])::after{content:"Suggested spelling — check it";display:block;margin-block-start:4px;font:400 12px/16px var(--sans);color:var(--text-2)}
+html[lang="ar"] .formrow:has(> .input[data-suggested])::after{content:"تهجئة مقترحة — تحقّق منها"}
 :is(.wellpad,.tabbody) > div:not([class]) > * + *,div:not([class]) > .panel + .panel{margin-block-start:var(--s3)}
 :where(.panel-b,.account-sessions,.account-mfa,.empty,div:not([class]),p,td,li) > .btn{margin-block:2px}
 :where(.panel-b,.account-sessions,.account-mfa,.empty,div:not([class]),p,td,li) > .btn + .btn{margin-inline-start:var(--s1)}
