@@ -146,7 +146,7 @@ public class InboxChatTests
         IConfiguration Settings(params (string Key, string Value)[] pairs) =>
             new ConfigurationBuilder().AddInMemoryCollection(pairs.ToDictionary(p => p.Key, p => (string?)p.Value)).Build();
         var turn = Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"), ("Calls:TurnSecret", "test-shared-secret"));
-        var calls = new CallService(null!, null!, null!, clock, turn, null!, NullLogger<CallService>.Instance);
+        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, NullLogger<CallService>.Instance);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turns:turn.example.org:5349"], server.Urls);
@@ -157,6 +157,54 @@ public class InboxChatTests
         Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"))));
         Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnSecret", "test-shared-secret"))));
         Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnUrls:0", "https://turn.example.org"), ("Calls:TurnSecret", "s"))));
+    }
+
+    // Cloudflare's relay: the API asks for short-lived credentials with the key's token (never sent on), keeps the TURN addresses without
+    // port 53 and reuses them for an hour. The answer below has the shape Cloudflare documents; no request leaves the test.
+    [Fact]
+    public async Task Cloudflare_relay_credentials_are_asked_for_with_the_token_and_reused()
+    {
+        var clock = new ScenarioClock();
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Calls:CloudflareTurnKeyId"] = "key-123", ["Calls:CloudflareTurnToken"] = "test-token"
+        }).Build();
+        var asked = new List<(string Url, string? Auth, string Body)>();
+        const string answer =
+            "{\"iceServers\":[{\"urls\":[\"stun:stun.cloudflare.com:3478\",\"stun:stun.cloudflare.com:53\"]},"
+            + "{\"urls\":[\"turn:turn.cloudflare.com:3478?transport=udp\",\"turn:turn.cloudflare.com:53?transport=udp\",\"turns:turn.cloudflare.com:443?transport=tcp\"],"
+            + "\"username\":\"u-1\",\"credential\":\"c-1\"}]}";
+        var cloudflare = new Answering(async request =>
+        {
+            asked.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString(), await request.Content!.ReadAsStringAsync()));
+            return new HttpResponseMessage(System.Net.HttpStatusCode.Created)
+            {
+                Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json")
+            };
+        });
+        var calls = new CallService(null!, null!, null!, clock, settings, null!, new OneClient(cloudflare), NullLogger<CallService>.Instance);
+
+        var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
+        Assert.Equal(["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], server.Urls);
+        Assert.Equal(("u-1", "c-1"), (server.Username, server.Credential));
+        var (url, auth, body) = Assert.Single(asked);
+        Assert.Equal("https://rtc.live.cloudflare.com/v1/turn/keys/key-123/credentials/generate-ice-servers", url);
+        Assert.Equal("Bearer test-token", auth);
+        Assert.Contains("\"ttl\":28800", body);
+        await calls.SettingsAsync(default);
+        Assert.Single(asked); // reused within the hour
+        Assert.NotNull(CallService.ConfigurationProblem(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Calls:CloudflareTurnKeyId"] = "key-123" }).Build()));
+    }
+
+    private sealed class Answering(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answer(request);
+    }
+
+    private sealed class OneClient(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 
     [Fact]

@@ -4,10 +4,13 @@
 // Main functions: SettingsAsync (STUN servers from Calls:IceServers; with Calls:RelayEndpoint, the Azure Communication Services TURN relay
 // with credentials issued to the API's own Azure identity, cached until shortly before they expire, so two strict networks still connect
 // through Azure; or, without Azure, Calls:TurnUrls with Calls:TurnSecret for a self-hosted TURN server such as coturn, given time-limited
-// credentials signed with the shared secret), PlaceAsync (rings the other person's open portal), AnswerAsync, EndAsync.
+// credentials signed with the shared secret; or Cloudflare's TURN relay with Calls:CloudflareTurnKeyId and Calls:CloudflareTurnToken, whose
+// short-lived credentials the API asks Cloudflare for and caches for an hour), PlaceAsync (rings the other person's open portal),
+// AnswerAsync, EndAsync.
 // Media is always encrypted end to end by WebRTC (DTLS-SRTP); a relay only forwards packets it cannot read.
 // A call is with one person: a direct chat, or staff calling the member of an office conversation; a member cannot ring "the parish office".
 
+using System.Net.Http.Json;
 using Azure.Communication.NetworkTraversal;
 using Azure.Core;
 using ParishLife.Api.DTOs.Communications;
@@ -18,20 +21,84 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Communications;
 
 public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, TimeProvider clock, IConfiguration configuration, TokenCredential credential,
-    ILogger<CallService> log)
+    IHttpClientFactory http, ILogger<CallService> log)
 {
+    internal const string CloudflareClient = "cloudflare-turn";
     private static readonly TimeSpan RingFor = TimeSpan.FromSeconds(60), LastsAtMost = TimeSpan.FromHours(4);
     private static DomainException Missing() => new("resource_not_found", "The requested call is unavailable.", FailureKind.NotFound);
 
     // The relay credentials last 48 hours; they are asked for again a day before they end. ponytail: one cache per API instance.
     private static (DateTimeOffset Until, CallIceServerDto[] Servers) relay;
 
+    // Cloudflare's credentials last 8 hours and are reused for one: a call starts with a pass at most about 70 minutes old (the portal
+    // keeps the settings 10 minutes) and lasts at most 4 hours. ponytail: one cache per API instance.
+    private static (DateTimeOffset Until, CallIceServerDto[] Servers) cloudflare;
+
     public async Task<CallSettingsDto> SettingsAsync(CancellationToken ct)
     {
         var stun = (configuration.GetSection("Calls:IceServers").Get<string[]>() ?? [])
             .Where(url => url.StartsWith("stun:", StringComparison.Ordinal))
             .Select(url => new CallIceServerDto { Urls = [url] });
-        return new CallSettingsDto { IceServers = [.. stun, .. Turn(), .. await RelayAsync(ct)] };
+        return new CallSettingsDto { IceServers = [.. stun, .. Turn(), .. await CloudflareAsync(ct), .. await RelayAsync(ct)] };
+    }
+
+    // POST rtc.live.cloudflare.com/v1/turn/keys/{key}/credentials/generate-ice-servers with the key's API token (never sent to the browser).
+    // Only the TURN entries are kept (the STUN ones repeat Calls:IceServers), without port 53, which browsers block: the portal gathers every
+    // route before ringing, so a dead address would only make each call wait.
+    private async Task<CallIceServerDto[]> CloudflareAsync(CancellationToken ct)
+    {
+        var key = configuration["Calls:CloudflareTurnKeyId"];
+        var token = configuration["Calls:CloudflareTurnToken"];
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(token))
+            return [];
+        var now = clock.GetUtcNow();
+        if (cloudflare.Until > now)
+            return cloudflare.Servers;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post,
+                $"https://rtc.live.cloudflare.com/v1/turn/keys/{Uri.EscapeDataString(key)}/credentials/generate-ice-servers")
+            {
+                Content = JsonContent.Create(new { ttl = 8 * 3600 })
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using var response = await http.CreateClient(CloudflareClient).SendAsync(request, ct);
+            response.EnsureSuccessStatusCode();
+            var issued = await response.Content.ReadFromJsonAsync<CloudflareIceServers>(ct);
+            var servers = (issued?.IceServers ?? [])
+                .Where(server => !string.IsNullOrEmpty(server.Username) && !string.IsNullOrEmpty(server.Credential))
+                .Select(server => new CallIceServerDto
+                {
+                    Urls = [.. server.Urls.Where(url => url.StartsWith("turn", StringComparison.Ordinal) && !url.Contains(":53?", StringComparison.Ordinal)
+                        && !url.EndsWith(":53", StringComparison.Ordinal))],
+                    Username = server.Username, Credential = server.Credential
+                })
+                .Where(server => server.Urls.Length > 0)
+                .ToArray();
+            cloudflare = (now.AddHours(1), servers);
+            return servers;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // Calls still try direct and STUN connections; Cloudflare is asked again on the next call.
+            log.LogWarning(error, "Cloudflare's TURN relay credentials could not be issued.");
+            return [];
+        }
+    }
+
+    // Cloudflare's answer: { "iceServers": [ { "urls": [...], "username": "...", "credential": "..." } ] }.
+    private sealed class CloudflareIceServers
+    {
+        public CloudflareIceServer[] IceServers { get; set; } = [];
+    }
+
+    private sealed class CloudflareIceServer
+    {
+        public string[] Urls { get; set; } = [];
+
+        public string? Username { get; set; }
+
+        public string? Credential { get; set; }
     }
 
     // The TURN REST credential scheme (coturn "use-auth-secret"): username = expiry in Unix seconds, credential = HMAC-SHA1 of it with the
@@ -48,12 +115,15 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         return [new CallIceServerDto { Urls = urls, Username = username, Credential = credential }];
     }
 
-    // Startup check, like the other secret groups: both TURN settings or neither, and only turn:/turns: addresses.
+    // Startup check, like the other secret groups: both TURN settings or neither (and both Cloudflare settings or neither), and only
+    // turn:/turns: addresses.
     public static string? ConfigurationProblem(IConfiguration configuration)
     {
         var urls = configuration.GetSection("Calls:TurnUrls").Get<string[]>() ?? [];
         if (urls.Length == 0 != string.IsNullOrWhiteSpace(configuration["Calls:TurnSecret"]))
             return "Calls needs both Calls:TurnUrls and Calls:TurnSecret, or neither; only one is set.";
+        if (string.IsNullOrWhiteSpace(configuration["Calls:CloudflareTurnKeyId"]) != string.IsNullOrWhiteSpace(configuration["Calls:CloudflareTurnToken"]))
+            return "Calls needs both Calls:CloudflareTurnKeyId and Calls:CloudflareTurnToken, or neither; only one is set.";
         return urls.All(url => url.StartsWith("turn:", StringComparison.Ordinal) || url.StartsWith("turns:", StringComparison.Ordinal))
             ? null : "Calls:TurnUrls takes turn: or turns: addresses only.";
     }
