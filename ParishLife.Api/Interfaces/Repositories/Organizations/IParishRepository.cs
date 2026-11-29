@@ -30,6 +30,7 @@ public interface IParishRepository
     Task<Archdiocese> SetBillingRepresentativeAsync(string id, string version, string accountId, Operation operation, CancellationToken ct);
     Task<AssociationRequest> ProposeAssociationAsync(string parishId, string version, string archdioceseId, Operation operation, CancellationToken ct);
     Task<Versioned<AssociationRequest>?> GetAssociationAsync(string parishId, string requestId, CancellationToken ct);
+    Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string parishId, CancellationToken ct);
     Task<AssociationRequest> DecideAssociationAsync(string parishId, string requestId, string version, bool accept, Operation operation, CancellationToken ct);
     Task<Parish> EndAssociationAsync(string parishId, string version, string reason, Operation operation, CancellationToken ct);
     Task<Versioned<PayerSchedule>?> GetPayerScheduleAsync(string parishId, CancellationToken ct);

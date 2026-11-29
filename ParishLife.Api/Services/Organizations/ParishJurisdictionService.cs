@@ -1,5 +1,6 @@
 // Purpose: records factual parish jurisdiction through its representative proposal and actual bishop decision, independent of commercial association. The bishop or a ParishLife super admin decides (owner decision, 23 November 2026).
-// Main functions: ProposeAsync, DecideAsync, GetAsync; conditional parish/proposal writes preserve existing grants, payer and coverage.
+// Main functions: ProposeAsync (the parish's representative, or a super admin), DecideAsync, GetAsync, PendingAsync (the proposals still
+// waiting, for whoever may see them); conditional parish/proposal writes preserve existing grants, payer and coverage.
 
 using ParishLife.Api.DTOs.Organizations;
 using ParishLife.Api.Interfaces.Repositories.Common;
@@ -21,7 +22,8 @@ public class ParishJurisdictionService(IRecordTransactions records, IParishRepos
     {
         await proof.RequireMfaAsync(ct);
         var parish = await parishes.GetAsync(parishId, ct) ?? throw Missing();
-        if (parish.Value.OwnerAccountId != actor.AccountId || actor.ActingAppointmentId is not null)
+        // the parish's representative, or a super admin placing it directly (owner, 29 November 2026: "simpler")
+        if (actor.ActingAppointmentId is not null || parish.Value.OwnerAccountId != actor.AccountId && !await platform.IsOperatorAsync(ct))
             throw Missing();
         var arch = Guard.Id(request.ArchdioceseId);
         if ((await parishes.GetArchdioceseAsync(arch, ct))?.Value.Verified != true)
@@ -97,6 +99,28 @@ public class ParishJurisdictionService(IRecordTransactions records, IParishRepos
             }
         }
         return new Versioned<ParishJurisdictionProposalDto> { Value = View(row.Value), Version = row.Version };
+    }
+
+    // The proposals of this parish still waiting for a decision, so the screen offers Accept/Decline instead of asking for a reference:
+    // the representative and a super admin see them all; a bishop sees those addressed to his archdiocese.
+    public async Task<IReadOnlyList<Versioned<ParishJurisdictionProposalDto>>> PendingAsync(string parishId, CancellationToken ct)
+    {
+        await proof.RequireMfaAsync(ct);
+        var parish = await parishes.GetAsync(parishId, ct) ?? throw Missing();
+        var rows = (await records.CollectAsync<ParishJurisdictionProposal>(RecordScopes.Parish(parishId), "jurisdictionProposal", ct, 50))
+            .Where(row => row.Value.Status == "Pending" && row.Value.ParishId == parishId).ToList();
+        if (parish.Value.OwnerAccountId != actor.AccountId && !await platform.IsOperatorAsync(ct))
+        {
+            var mine = new List<Versioned<ParishJurisdictionProposal>>();
+            foreach (var row in rows)
+            {
+                try { await bishops.RequireBishopAppointmentAsync(row.Value.ArchdioceseId, ct); mine.Add(row); }
+                catch (DomainException error) when (error.Kind is FailureKind.Forbidden or FailureKind.NotFound) { }
+            }
+            // nothing addressed to this account: as for a stranger, the parish's proposals do not exist for it
+            rows = mine.Count > 0 ? mine : throw Missing();
+        }
+        return rows.Select(row => new Versioned<ParishJurisdictionProposalDto> { Value = View(row.Value), Version = row.Version }).ToList();
     }
 
     private async Task<Versioned<ParishJurisdictionProposal>> ReadAsync(string parishId, string id, CancellationToken ct)

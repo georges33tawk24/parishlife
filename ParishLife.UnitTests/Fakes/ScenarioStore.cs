@@ -3,7 +3,7 @@
 // Main functions: Row, G, K, Missing, Conflict, Match, Mutate, IsActiveVerifiedAsync, GetGrantAsync,
 // RegisterAsync, VerifyAsync, GrantAsync, RevokeAsync, GetCoveragesAsync, ActivateCoverageAsync,
 // RegisterArchdioceseAsync, GetArchdioceseAsync, VerifyArchdioceseAsync, SetBillingRepresentativeAsync, ProposeAssociationAsync,
-// GetAssociationAsync, DecideAssociationAsync, EndAssociationAsync, PublishAsync, CreateInvoiceAsync,
+// GetAssociationAsync, PendingAssociationsAsync, DecideAssociationAsync, EndAssociationAsync, PublishAsync, CreateInvoiceAsync,
 // GetInvoiceAsync, GetReceiptsAsync, ReceiveCashAsync, GetActivationStatusAsync, FindDueActivationsAsync,
 // TryLeaseAsync, CompleteActivationAsync, GetPayerScheduleAsync, ListInvoicesAsync, CreateAsync, UpdateAsync, SetArchiveAsync, GetUtcNow, RequireOperatorAsync.
 
@@ -255,6 +255,13 @@ public sealed class ScenarioStore(TimeProvider clock) : IParishRepository, IBill
     {
         lock (gate)
             return Task.FromResult(associations.GetValueOrDefault(K(parishId, requestId)));
+    }
+
+    public Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string parishId, CancellationToken ct)
+    {
+        lock (gate)
+            return Task.FromResult<IReadOnlyList<AssociationRequest>>(associations.Values
+                .Where(row => row.Value.ParishId == parishId && row.Value.Status == "PendingArchdioceseApproval").Select(row => row.Value).ToList());
     }
 
     public Task<AssociationRequest> DecideAssociationAsync(string parishId, string requestId, string expected, bool accept, Operation op, CancellationToken ct) => Task.FromResult(Mutate("tenant:" + parishId, op, () =>

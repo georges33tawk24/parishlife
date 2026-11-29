@@ -205,6 +205,8 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
     }
 
     public Task<Versioned<AssociationRequest>?> GetAssociationAsync(string parishId, string requestId, CancellationToken ct) => documents.ReadAsync<AssociationRequest>(C, P(parishId), "association:" + requestId, ct);
+    public Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string parishId, CancellationToken ct) =>
+        documents.QueryAsync<AssociationRequest>(C, P(parishId), StorageQuery.Type("association").Where(StorageFilter.Eq("data.status", "PendingArchdioceseApproval")), ct, 20);
     public async Task<AssociationRequest> DecideAssociationAsync(string parishId, string requestId, string version, bool accept, Operation operation, CancellationToken ct)
     {
         var key = P(parishId);

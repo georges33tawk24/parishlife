@@ -136,6 +136,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<InboxService>();
         services.AddSingleton<LiveHub>();
         services.AddScoped<CallService>();
+        services.AddScoped<ParishSetupService>();
         services.AddHttpClient(CallService.CloudflareClient, client => client.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<MessageReviewService>();
         services.AddScoped<BroadcastService>();

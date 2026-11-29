@@ -59,27 +59,33 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
         switch (request.Action)
         {
             case "confirm":
-                if (value.Status != "Draft" || value.StartsAt <= clock.GetUtcNow())
-                    throw State();
+                if (value.Status != "Draft")
+                    throw State("Only a draft can be confirmed; this event is already " + value.Status.ToLowerInvariant() + ".");
+                if (value.StartsAt <= clock.GetUtcNow())
+                    throw State("This event has already started, so it can no longer be confirmed. Edit its date and time first.");
                 if ((await SchedulingScope.ReservationsAsync(records, parish, id, ct)).Any(item => item.Value.Status is not ("Confirmed" or "Cancelled" or "Declined")))
                     throw new DomainException("allocations_pending", "Resolve linked reservations before confirming the calendar occurrence.", FailureKind.Conflict);
                 value.Status = "Confirmed";
                 break;
             case "publish":
-                if (value.Status != "Confirmed" || value.Visibility != "Public")
-                    throw State();
+                if (value.Status != "Confirmed")
+                    throw State("Confirm the event before publishing it.");
+                if (value.Visibility != "Public")
+                    throw State("Only a public event can be published on the parish website. Edit it and make it public first.");
                 value.Published = true;
                 break;
             case "unpublish":
                 Guard.Text(request.Reason, "Unpublication reason", 2000);
                 if (!value.Published)
-                    throw State();
+                    throw State("This event is not published.");
                 value.Published = false;
                 break;
             case "cancel":
                 Guard.Text(request.Reason, "Cancellation reason", 2000);
-                if (value.Status == "Cancelled" || value.StartsAt <= clock.GetUtcNow())
-                    throw State();
+                if (value.Status == "Cancelled")
+                    throw State("This event is already cancelled.");
+                if (value.StartsAt <= clock.GetUtcNow())
+                    throw State("This event has already started, so it can no longer be cancelled.");
                 if ((await SchedulingScope.ReservationsAsync(records, parish, id, ct)).Any(item => !SchedulingScope.IsEnded(item.Value)))
                     throw new DomainException("reservations_active", "End linked reservations before cancelling their occurrence.", FailureKind.Conflict);
                 value.Status = "Cancelled";
@@ -274,5 +280,6 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
             throw new DomainException("recurrence_time_requires_review", "A recurrence reaches a missing or ambiguous local time. Create explicitly timed occurrences for that transition.");
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone), TimeSpan.Zero);
     }
-    private static DomainException State() => new("invalid_event_state", "This action is unavailable for the current event state or historical time.", FailureKind.Conflict);
+    // each refusal says what to do instead (owner, 29 November 2026: "This action is unavailable…" told nobody why)
+    private static DomainException State(string message = "This action is unavailable for the current event state or historical time.") => new("invalid_event_state", message, FailureKind.Conflict);
 }

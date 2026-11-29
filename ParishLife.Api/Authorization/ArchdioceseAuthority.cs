@@ -1,6 +1,6 @@
 // Purpose: resolves the current actor's evidenced bishop authority from the authoritative archdiocese partition.
 // Main functions: RequireBishopAsync and RequireBishopAppointmentAsync check current identity, lockout, MFA, exact scope and accepted office;
-// a current super admin passes in the seated bishop's place.
+// a current super admin passes in the seated bishop's place, and RequireBishopAsync also where no bishop is seated yet.
 
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Repositories.Organizations;
@@ -15,8 +15,25 @@ namespace ParishLife.Api.Authorization;
 internal class ArchdioceseAuthority(IRecordTransactions records, IParishRepository organizations,
     MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, IPlatformAccess platform) : IArchdioceseAuthority
 {
+    // A current super admin also passes where no bishop is seated yet (owner, 29 November 2026: a new archdiocese's appointments and
+    // "appoint a priest" refused the super admin with "The requested appointment or duty is unavailable in this scope"). Still checked:
+    // MFA, a verified archdiocese, and the super admin role itself; acts that need the bishop's own appointment record
+    // (RequireBishopAppointmentAsync) are unchanged.
     public async Task RequireBishopAsync(string archdioceseId, CancellationToken ct)
-        => _ = await RequireBishopAppointmentAsync(archdioceseId, ct);
+    {
+        try
+        {
+            _ = await RequireBishopAppointmentAsync(archdioceseId, ct);
+        }
+        catch (DomainException) when (actor.ActingAppointmentId is null)
+        {
+            try
+            { await proof.RequireMfaAsync(ct); }
+            catch (DomainException) { throw Missing(); }
+            if (!await platform.IsOperatorAsync(ct) || (await organizations.GetArchdioceseAsync(archdioceseId, ct))?.Value.Verified != true)
+                throw Missing();
+        }
+    }
 
     public async Task<Versioned<BishopAppointment>> RequireBishopAppointmentAsync(string archdioceseId, CancellationToken ct)
     {

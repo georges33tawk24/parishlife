@@ -119,6 +119,8 @@ function toEvent(row) {
     end = localParts(e.endsAt, e.timeZone);
   return {
     id: e.id,
+    // the instant it starts, so a screen can tell an event already under way (it can no longer be confirmed or cancelled)
+    startsAt: e.startsAt,
     d: start.d,
     t: start.t,
     to: end.t,

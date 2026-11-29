@@ -754,9 +754,16 @@ function eventDrawer(id, isNew = false, pre = null) {
             )}{' '}
             {e.status === 'Draft' ? (
               <>
-                <button className="btn btn-secondary" id="evconfirm">
-                  {L('Confirm', 'تثبيت')}
-                </button>{' '}
+                {e.startsAt && new Date(e.startsAt) <= new Date() ? (
+                  // the API refuses to confirm an event already under way: say so instead of offering the button
+                  <span className="help">
+                    {L('Already started: edit its date to confirm it.', 'بدأ بالفعل: عدّل تاريخه لتثبيته.')}
+                  </span>
+                ) : (
+                  <button className="btn btn-secondary" id="evconfirm">
+                    {L('Confirm', 'تثبيت')}
+                  </button>
+                )}{' '}
                 <button className="btn btn-primary" style={{ marginInlineStart: 'auto' }} id="evedit">
                   {L('Edit', 'تعديل')}
                 </button>

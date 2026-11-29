@@ -145,9 +145,27 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         RequirePersonalCapacity();
         var association = await repository.GetAssociationAsync(id, requestId, ct);
         var org = association is null ? null : await repository.GetArchdioceseAsync(association.Value.ArchdioceseId, ct);
-        if (org?.Value.Verified != true || org.Value.OwnerAccountId != actor.AccountId)
+        // the archdiocese's own representative, or a super admin (owner, 29 November 2026: "god mode")
+        if (org?.Value.Verified != true || org.Value.OwnerAccountId != actor.AccountId && !await IsOperatorAsync(ct))
             throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
         return await repository.DecideAssociationAsync(id, requestId, Versions.Require(request.Version), request.Accept, actor.CreateOperation(request.OperationId, request, clock, "association:" + requestId), ct);
+    }
+
+    // The billing requests of this parish still waiting, for the parish's managers, a super admin, or the archdiocese they are sent to.
+    public async Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string id, CancellationToken ct)
+    {
+        var pending = await repository.PendingAssociationsAsync(id, ct);
+        if (await IsOperatorAsync(ct))
+            return pending;
+        var grant = await repository.GetGrantAsync(id, actor.AccountId, ct);
+        if (grant?.Permits(Permissions.ParishManage, clock.GetUtcNow()) == true)
+            return pending;
+        var mine = new List<AssociationRequest>();
+        foreach (var item in pending)
+            if ((await repository.GetArchdioceseAsync(item.ArchdioceseId, ct))?.Value.OwnerAccountId == actor.AccountId)
+                mine.Add(item);
+        // nothing addressed to this account: as for a stranger, the parish's requests do not exist for it
+        return mine.Count > 0 ? mine : throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
     }
 
     public async Task<Versioned<AssociationRequest>> GetAssociationAsync(string id, string requestId, CancellationToken ct)
