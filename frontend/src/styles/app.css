@@ -1587,7 +1587,10 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 .navsection:not(.open) .navsection-items{display:none}
 .app.collapsed .navsection .navsection-items{display:block}
 /* the rail is dark: its own quiet text colour (4.5:1), and at least 24px to press */
-.navgroup-all{display:block;margin-inline-start:auto;margin-block:8px 0;padding:4px 10px;min-block-size:24px;border:0;background:none;color:var(--on-ink-quiet,rgb(var(--on-dark-rgb) / .66));font:500 12px/16px var(--sans);cursor:pointer}
+.navgroup-alls{display:flex;justify-content:flex-end;gap:2px;margin-block:8px 0}
+.navgroup-alls .navgroup-all{margin:0}
+.app.collapsed .navgroup-alls{display:none}
+.navgroup-all{display:inline-flex;align-items:center;gap:4px;margin-inline-start:auto;margin-block:8px 0;padding:4px 10px;min-block-size:24px;border:0;background:none;color:var(--on-ink-quiet,rgb(var(--on-dark-rgb) / .66));font:500 12px/16px var(--sans);cursor:pointer}
 .navgroup-all:disabled{opacity:.4;cursor:default}
 .app.collapsed .navgroup-all{display:none}
 
@@ -1636,3 +1639,17 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 .loading-bar{position:fixed;inset:0 0 auto;z-index:140;height:3px;background:transparent;pointer-events:none}
 .loading-bar span{display:block;height:100%;background:var(--primary);transition:width .3s ease}
 @media(prefers-reduced-motion:reduce){.loading-bar span{transition:none}}
+/* Organizations as tables (owner, 29 November 2026): one main action and a ⋯ menu per row; the setup progress in green or red */
+.org-actions{gap:6px;justify-content:flex-end;flex-wrap:nowrap}
+.org-more{inline-size:32px;padding:0;justify-content:center}
+.org-placement{display:flex;flex-direction:column;gap:4px}
+.org-waiting{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.setup-pill{min-inline-size:72px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:none;color:var(--text-2);font:600 12px/16px var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.setup-pill.is-done{border-color:transparent;background:var(--success-subtle,rgba(46,160,67,.16));color:var(--success,#2e7d32)}
+.setup-pill.is-todo{border-color:transparent;background:var(--danger-subtle,rgba(220,53,69,.14));color:var(--danger,#b42318)}
+.setup-step.is-done{border-inline-start:3px solid var(--success,#2e7d32);padding-inline-start:12px}
+.setup-step.is-todo{border-inline-start:3px solid var(--danger,#b42318);padding-inline-start:12px}
+.setup-list.is-complete{outline:2px solid var(--success,#2e7d32);outline-offset:8px;border-radius:8px}
+/* Administration lists as tables (Rows): actions stay on one line at the end */
+.rows-table td{vertical-align:top}
+.rows-actions{gap:6px;flex-wrap:nowrap;justify-content:flex-end;white-space:nowrap}

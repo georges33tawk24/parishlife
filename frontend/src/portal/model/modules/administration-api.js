@@ -118,6 +118,14 @@ export const decideAssociation = (id, requestId, version, accept) =>
 export const endAssociation = (id, version, reason) =>
   api(`parishes/${e(id)}/association/end`, 'POST', op({ version, reason }));
 export const proposeJurisdiction = (id, body) => api(`parishes/${e(id)}/jurisdiction-proposals`, 'POST', op(body));
+/* the proposals still waiting (Versioned list); 404 when none is addressed to this account */
+export const pendingJurisdiction = id =>
+  api(`parishes/${e(id)}/jurisdiction-proposals`).catch(err => (err.status === 404 ? [] : Promise.reject(err)));
+/* the billing requests still waiting (AssociationDto list); 404 when none is addressed to this account */
+export const pendingAssociations = id =>
+  api(`parishes/${e(id)}/association-requests`).catch(err => (err.status === 404 ? [] : Promise.reject(err)));
+/* how far the church's setup has come (ParishSetupDto: one yes/no per step, and complete) */
+export const parishSetup = id => api(`parishes/${e(id)}/setup`);
 export const getJurisdiction = (id, proposalId) => api(`parishes/${e(id)}/jurisdiction-proposals/${e(proposalId)}`);
 export const decideJurisdiction = (id, proposalId, body) =>
   api(`parishes/${e(id)}/jurisdiction-proposals/${e(proposalId)}/decision`, 'POST', op(body));

@@ -39,6 +39,9 @@ const P = {
   info: 'M10 3.4a6.6 6.6 0 1 0 0 13.2a6.6 6.6 0 1 0 0-13.2M10 9v4.6M10 6.6v.9',
   filter: 'M3.6 5.4h12.8l-5 5.6v4.4l-2.8 1.4v-5.8z',
   dots: 'M10 5.2v.1M10 10v.1M10 14.8v.1',
+  // expand all / collapse all, as large platforms draw them (chevrons apart, chevrons together)
+  unfold: 'M6.5 7.5 10 4l3.5 3.5M6.5 12.5 10 16l3.5-3.5',
+  fold: 'M6.5 4 10 7.5 13.5 4M6.5 16 10 12.5 13.5 16',
   export: 'M10 12.6V3.8M6.8 7l3.2-3.2L13.2 7M4 12.6v3.6h12v-3.6',
   print: 'M6 7.4V3.6h8v3.8M6 14.6H4.2V8.6h11.6v6H14M6 11.8h8v4.6H6z',
   edit: 'M13.4 3.8 16.2 6.6 7.4 15.4 3.8 16.2l.8-3.6zM11.6 5.6l2.8 2.8',

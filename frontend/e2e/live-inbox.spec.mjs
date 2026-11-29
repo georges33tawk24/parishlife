@@ -120,11 +120,13 @@ test("the operator's Administration page shows the parish follow-up and the site
   await page.goto(M.baseUrl + '/index.html');
   await signIn(page, state, M.accounts.operator, M.totpSecret, M.password, M.turnstile);
   // each on its own Administration tab now (owner, 28 November 2026)
-  await page.getByRole('tab', { name: 'Parish follow-up' }).click();
+  // each Administration page is its own rail item (owner, 29 November 2026)
+  await page.evaluate(() => (location.hash = '#/workspace'));
+  await page.locator('nav.rail-nav a[href="#/workspace/followup"]').click();
   await expect(
     page.locator('[data-platform-overview]').getByRole('heading', { name: 'Parish follow-up' })
   ).toBeVisible();
-  await page.getByRole('tab', { name: 'Analytics' }).click();
+  await page.locator('nav.rail-nav a[href="#/workspace/analytics"]').click();
   const analytics = page.locator('[data-platform-overview]');
   await expect(analytics.getByRole('heading', { name: 'Site analytics' })).toBeVisible();
   await expect(analytics.getByText('Recorded visits')).toBeVisible();
