@@ -135,6 +135,9 @@ Before each deploy, preview the Cosmos index with `tools/Initialize-Cosmos.ps1` 
   - No Cosmos index or setting change. Deployed 11:08:36–11:11:06 UTC: `RuntimeSuccessful`, 1 of 1 instances.
   - `/health/ready` Healthy; served portal chunk `portal-DABFcPZl.js` matches the build; production smoke 3/3. Rollback: `artifacts/api-f2e4e5f.zip` (the previous release) or `artifacts/api-ae3ff34.zip`.
 
+- **29 November 2026, `2185214`** (this Mac's session, owner's go-ahead "Push and deploy"): one style line over `e1e0966`, disabled dropdowns show one arrow in dark mode (District before a governorate). Checked by screenshots (dark English and Arabic, light); the full browser suite was not rerun for this one-line change.
+  - 402 files, `artifacts/api-2185214.zip`. Deployed 11:16:29–11:19:13 UTC: `RuntimeSuccessful`, 1 of 1 instances. Healthy; the served `portal-CuitbKgO.css` carries the new rule; production smoke 3/3. Rollback: `artifacts/api-e1e0966.zip`.
+
 ## Google and Microsoft sign-in configuration (20–21 November 2026)
 
 Configured by the Azure session with the owner's go-ahead. The secret never passed through the session: the owner created the Google client and stored its secret in Key Vault directly.
