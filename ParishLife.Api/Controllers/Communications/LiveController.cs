@@ -1,5 +1,5 @@
 // Purpose: the signed-in account's live channel (server-sent events) and its calls over HTTP.
-// Main functions: Live (GET api/me/live streams LiveHub events, with a keep-alive comment every 25 seconds), CallSettings, Place, Answer, End.
+// Main functions: Live (GET api/me/live streams LiveHub events, with a keep-alive comment every 25 seconds), CallSettings, Place, Answer, Candidates, End.
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -59,6 +59,13 @@ public class LiveController(LiveHub hub, CallService calls, ICurrentActor actor)
     public IActionResult Answer(Guid callId, AnswerCallDto request)
     {
         calls.Answer(Guard.Id(callId), request);
+        return NoContent();
+    }
+
+    [HttpPost("api/calls/{callId:guid}/candidates")]
+    public IActionResult Candidates(Guid callId, CallCandidatesDto request)
+    {
+        calls.Candidates(Guard.Id(callId), request);
         return NoContent();
     }
 

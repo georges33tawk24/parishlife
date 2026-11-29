@@ -81,6 +81,7 @@ test('public pages signed out pass axe in English and Arabic', async ({ page }) 
 test('every screen of the priest (English, Arabic, dark) and the member (English) passes axe', async ({
   page
 }, info) => {
+  test.setTimeout(240_000); // about a hundred screens in three looks: longer than the 2-minute limit of the other tests
   await client(page, 121);
   const state = watch(page);
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });

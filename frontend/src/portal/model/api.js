@@ -131,17 +131,32 @@ async function send(path, method, body, extra = {}) {
   );
   error.status = response.status;
   error.code = data?.title;
+  // how long the API asks a refused request to wait (Retry-After, in seconds), at most a minute
+  if (response.status === 429)
+    error.retryAfter = Math.min(60, Number(response.headers.get('Retry-After')) || 0) * 1000 || undefined;
   if (response.status === 401 && !path.startsWith('auth/login')) session.user = null;
   throw error;
 }
 
+/* A read refused for too many requests in a minute (several people reloading behind one address) waits as long as the API
+   asks, or 5, 10 and 20 seconds, and is asked again: the page then appears late instead of showing an error (owner,
+   29 November 2026). A write is never repeated here: it says so, and Save pressed again is safe. */
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function attempt(path, method, body, headers) {
-  try {
-    return await send(path, method, body, headers);
-  } catch (error) {
-    if (error.code !== 'csrf_invalid') throw error;
-    csrf = '';
-    return send(path, method, body, headers);
+  for (let tries = 0; ; tries++) {
+    try {
+      return await send(path, method, body, headers);
+    } catch (error) {
+      if (error.code === 'csrf_invalid' && tries === 0) {
+        csrf = '';
+        continue;
+      }
+      if (error.status === 429 && method === 'GET' && tries < 3) {
+        await pause(error.retryAfter ?? 5000 * 2 ** tries);
+        continue;
+      }
+      throw error;
+    }
   }
 }
 

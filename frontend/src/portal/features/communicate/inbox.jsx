@@ -46,6 +46,7 @@ import { useSubmit } from './messaging-dialogs.jsx';
 import { loadNames, nameOf } from '../../model/names.js';
 import { onLive, onPush } from '../../model/live.js';
 import { can, postVoice, voiceURL } from '../../model/modules/communications.js';
+import { enablePush, loadChannels, pushSupported } from '../../model/notify.js';
 import { PEOPLE } from '../../model/data.js';
 import { matches } from '../../../lib/i18n.js';
 import { PeopleSearch, selectedIds } from '../../shared/people-search.jsx';
@@ -474,6 +475,51 @@ function VoiceNote({ c, m, who }) {
           setAt(0);
         }}
       />
+    </div>
+  );
+}
+
+/* Calls and messages reach a tab in the background, or a locked phone, through the device's notices: offered here once per
+   device until the person answers it (owner, 29 November 2026). With push set up on the API this device is also registered
+   for notices sent while ParishLife is closed. */
+const OFFER_KEY = 'pl-notice-offer';
+function NoticeOffer() {
+  const [ask, setAsk] = useState(() => {
+    try {
+      return pushSupported() && Notification.permission === 'default' && !localStorage.getItem(OFFER_KEY);
+    } catch {
+      return false;
+    }
+  });
+  if (!ask) return null;
+  const done = () => {
+    try {
+      localStorage.setItem(OFFER_KEY, '1');
+    } catch {
+      /* private mode: asked again next time */
+    }
+    setAsk(false);
+  };
+  const turnOn = async () => {
+    try {
+      const channels = await loadChannels().catch(() => null);
+      if (channels?.pushPublicKey) await enablePush(channels.pushPublicKey);
+      else await Notification.requestPermission();
+    } catch {
+      /* refused or blocked: the browser has already said so */
+    }
+    done();
+  };
+  return (
+    <div className="mail-offer" role="note">
+      <Icon name="bell" size={16} />
+      <span>{L('Get a notice when someone calls or writes', 'تلقَّ إشعاراً عندما يتصل بك أحد أو يكتب لك')}</span>
+      <button type="button" className="btn btn-primary" onClick={turnOn} data-notice-on="">
+        {L('Turn on', 'تفعيل')}
+      </button>
+      <button type="button" className="mail-offer-x" onClick={done} aria-label={L('Not now', 'ليس الآن')}>
+        <Icon name="close" size={14} />
+      </button>
     </div>
   );
 }
@@ -1087,6 +1133,7 @@ export function InboxPage({ params = [] }) {
       ) : null}
       <div className={'mail' + (open ? ' is-reading' : '')} data-inbox="" aria-live="polite">
         <aside className="mail-list" aria-label={L('Conversations', 'المحادثات')} data-messages="">
+          <NoticeOffer />
           <div className="mail-tools">
             <div className="mail-search">
               <Icon name="search" size={16} />

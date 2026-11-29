@@ -6,7 +6,7 @@
 // through Azure; or, without Azure, Calls:TurnUrls with Calls:TurnSecret for a self-hosted TURN server such as coturn, given time-limited
 // credentials signed with the shared secret; or Cloudflare's TURN relay with Calls:CloudflareTurnKeyId and Calls:CloudflareTurnToken, whose
 // short-lived credentials the API asks Cloudflare for and caches for an hour), PlaceAsync (rings the other person's open portal),
-// AnswerAsync, EndAsync.
+// Answer, Candidates (each side's network candidates go to the other as they are found: trickle ICE), EndAsync.
 // Media is always encrypted end to end by WebRTC (DTLS-SRTP); a relay only forwards packets it cannot read.
 // A call is with one person: a direct chat, or staff calling the member of an office conversation; a member cannot ring "the parish office".
 
@@ -189,6 +189,21 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         call.Answered = true;
         live.Publish(call.CallerAccountId, new { type = "call-answer", callId = id, sdp = request.Sdp });
         live.Publish(call.CalleeAccountId, new { type = "call-taken", callId = id }); // the callee's other tabs stop ringing
+    }
+
+    // Trickle ICE (owner, 29 November 2026: calls were slow to start and stuck on "connecting"): the offer and answer go at once and
+    // each side's candidates follow as the browser finds them, so a relay route that takes a few seconds is not cut off. Only the two
+    // people of the call may send them, and they go only to the other one.
+    public void Candidates(string id, CallCandidatesDto request)
+    {
+        if (!live.Calls.TryGetValue(id, out var call) || call.CallerAccountId != actor.AccountId && call.CalleeAccountId != actor.AccountId)
+            throw Missing();
+        var to = call.CallerAccountId == actor.AccountId ? call.CalleeAccountId : call.CallerAccountId;
+        live.Publish(to, new
+        {
+            type = "call-candidate", callId = id,
+            candidates = request.Candidates.Select(c => new { candidate = c.Candidate, sdpMid = c.SdpMid, sdpMLineIndex = c.SdpMLineIndex })
+        });
     }
 
     public async Task EndAsync(string id, EndCallDto request, CancellationToken ct)

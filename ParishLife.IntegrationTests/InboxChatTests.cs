@@ -238,6 +238,16 @@ public class InboxChatTests
         var ring = await events.ReadAsync();
         Assert.Contains("\"type\":\"call\"", ring);
         Assert.Contains("\"video\":true", ring);
+        // trickle ICE: the caller's candidates reach the callee as they are found; nobody else may send any
+        var found = new CallCandidatesDto { Candidates = [new CallCandidateDto { Candidate = "candidate:1 1 udp 2122260223 192.0.2.1 54321 typ host", SdpMid = "0", SdpMLineIndex = 0 }] };
+        x.Calls.Candidates(call.Id, found);
+        var trickled = await events.ReadAsync();
+        Assert.Contains("\"type\":\"call-candidate\"", trickled);
+        Assert.Contains("192.0.2.1 54321", trickled);
+        var stranger = await f.CreateVerifiedMemberAsync();
+        f.As(stranger, mfa: false);
+        Assert.Throws<DomainException>(() => x.Calls.Candidates(call.Id, found));
+        f.As(x.Office);
 
         // Only the callee answers; then either side ends it and nothing is stored about an answered call.
         Assert.Throws<DomainException>(() => x.Calls.Answer(call.Id, new AnswerCallDto { Sdp = "v=0 answer" }));

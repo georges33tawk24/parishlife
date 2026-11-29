@@ -1,4 +1,4 @@
-// Purpose: answers a ringing call with the callee's WebRTC answer, its network candidates already gathered.
+// Purpose: answers a ringing call with the callee's WebRTC answer; its network candidates follow as they are found (CallCandidatesDto).
 // Main members: Sdp.
 
 using System.ComponentModel.DataAnnotations;

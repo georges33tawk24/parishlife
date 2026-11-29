@@ -96,6 +96,9 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = (context, _) =>
     {
+        // the portal waits this long and asks again for a read (model/api.js), instead of showing an error
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+            context.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         SecurityEvents.Log(context.HttpContext, "security.rate_limited");
         return ValueTask.CompletedTask;
     };

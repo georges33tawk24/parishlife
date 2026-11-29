@@ -46,7 +46,7 @@ export const onPush = fn => {
   pushes.add(fn);
   return () => pushes.delete(fn);
 };
-/* fn({ type: 'call' | 'call-answer' | 'call-taken' | 'call-end', callId, … }) */
+/* fn({ type: 'call' | 'call-answer' | 'call-candidate' | 'call-taken' | 'call-end', callId, … }) */
 export const onCall = fn => {
   calls.add(fn);
   return () => calls.delete(fn);

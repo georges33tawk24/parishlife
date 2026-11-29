@@ -474,6 +474,8 @@ export const placeCall = (parishId, conversationId, video, sdp) =>
   api(`${base(parishId)}/inbox/${enc(conversationId)}/calls`, 'POST', { video, sdp });
 export const answerCall = (id, sdp) => api(`calls/${enc(id)}/answer`, 'POST', { sdp });
 export const endCall = (id, reason) => api(`calls/${enc(id)}/end`, 'POST', { reason });
+/* trickle ICE: this side's network candidates, as the browser finds them, for the other side */
+export const sendCandidates = (id, candidates) => api(`calls/${enc(id)}/candidates`, 'POST', { candidates });
 export const archiveConversation = (parishId, id, archived) =>
   api(`${base(parishId)}/inbox/${enc(id)}/archive?archived=${archived ? 'true' : 'false'}`, 'POST');
 export const conversationOutcome = (parishId, id) => api(`${base(parishId)}/inbox/${enc(id)}/notification-outcome`);

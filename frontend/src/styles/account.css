@@ -199,3 +199,9 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 /* the inbox page keeps only a little space under the chat, so it fits the window without scrolling */
 .wellpad:has(> .mail){padding-block-end:24px}
 .wellpad > .sr-only + .mail{margin-block-start:0}
+/* the offer to turn on notices for calls and messages, above the conversation list */
+.mail-offer{display:flex;align-items:center;gap:10px;margin:12px 12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--primary-subtle);color:var(--text);font-size:13px;line-height:18px}
+.mail-offer > span{flex:1;min-inline-size:0}
+.mail-offer .btn{flex:none;min-block-size:32px;padding-inline:12px}
+.mail-offer-x{display:grid;place-items:center;flex:none;inline-size:28px;block-size:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
+.mail-offer-x:hover{color:var(--text)}

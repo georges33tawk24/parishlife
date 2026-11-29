@@ -1,23 +1,24 @@
 /* Purpose: voice and video calls between the two people of a chat (owner, 28 November 2026), peer to peer over WebRTC.
    The API only passes the offer and the answer between the two portals over the live channel (model/live.js); the
    sound and picture go straight between the two browsers, found through the STUN servers the API names
-   (Calls:IceServers); when the Azure relay is set up (Calls:RelayEndpoint), a call between two very restrictive
-   networks goes through Azure's TURN relay instead of failing. A call rings only where the other person has ParishLife open; otherwise, or when nobody
+   (Calls:IceServers); with a relay set up (Cloudflare's TURN on parish-life.org), a call between two very restrictive
+   networks goes through the relay instead of failing. A call rings only where the other person has ParishLife open; otherwise, or when nobody
    answers, the API leaves a "missed call" message in the chat.
    Main members: startCall (a chat's call buttons), hangUp, CallLayer (mounted once by the shell: the incoming ring
-   and the call screen). Network candidates are gathered before the offer or answer is sent (no trickle), so the API
-   carries two messages per call. */
+   and the call screen). Trickle ICE (owner, 29 November 2026: calls were slow to start and stuck on "Connecting"): the
+   offer and the answer go at once, and each side's network candidates follow as the browser finds them (batched every
+   150 ms), so a call rings at once and a relay route that takes a few seconds is not cut off. A candidate that arrives
+   before its call or its remote description waits for it. */
 import { useEffect, useReducer, useSyncExternalStore } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { toast, Avatar } from '../../ui/ui.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { onCall, pollNow } from '../../model/live.js';
-import { callSettings, placeCall, answerCall, endCall } from '../../model/modules/communications.js';
+import { callSettings, placeCall, answerCall, endCall, sendCandidates } from '../../model/modules/communications.js';
 import { loadNames, nameOf } from '../../model/names.js';
 
 const L = t;
-const RING_MS = 45000,
-  GATHER_MS = 2500;
+const RING_MS = 45000;
 
 /* The one call this tab knows about (null when there is none). */
 let call = null;
@@ -47,19 +48,20 @@ async function iceServers() {
   );
 }
 
-/* Every candidate found, or the wait is over: the description then carries what was found. */
-const gathered = pc =>
-  new Promise(resolve => {
-    if (pc.iceGatheringState === 'complete') return resolve();
-    const check = () => pc.iceGatheringState === 'complete' && done();
-    const done = () => {
-      clearTimeout(timer);
-      pc.removeEventListener('icegatheringstatechange', check);
-      resolve();
-    };
-    const timer = setTimeout(done, GATHER_MS);
-    pc.addEventListener('icegatheringstatechange', check);
-  });
+/* The other side's candidates: added once this side has its description, kept until then (and kept by call id when they
+   arrive before the ring itself). */
+const early = new Map();
+function addRemote(list) {
+  for (const candidate of list) {
+    if (call?.pc?.remoteDescription) call.pc.addIceCandidate(candidate).catch(() => {});
+    else (call.queued ||= []).push(candidate);
+  }
+}
+function drain() {
+  const waiting = call?.queued || [];
+  call.queued = [];
+  waiting.forEach(candidate => call.pc.addIceCandidate(candidate).catch(() => {}));
+}
 
 async function connection(video) {
   const local = await navigator.mediaDevices.getUserMedia({
@@ -73,10 +75,30 @@ async function connection(video) {
     remote.addTrack(e.track);
     set({ remote }); // redraw: the picture or sound has arrived
   };
-  pc.onconnectionstatechange = () => {
+  // this side's candidates go to the other one as they are found, once the call has its id (the caller's after the ring)
+  const outbox = [];
+  let timer = null;
+  const flush = () => {
+    timer = null;
+    if (!call?.id || call.pc !== pc) return;
+    while (outbox.length) sendCandidates(call.id, outbox.splice(0, 20)).catch(() => {});
+  };
+  pc.onicecandidate = e => {
+    if (!e.candidate?.candidate) return;
+    outbox.push({
+      candidate: e.candidate.candidate,
+      sdpMid: e.candidate.sdpMid,
+      sdpMLineIndex: e.candidate.sdpMLineIndex
+    });
+    timer ||= setTimeout(flush, 150);
+  };
+  // live as soon as either signal says so (some browsers move the ICE state first)
+  const settle = () => {
     if (call?.pc !== pc) return;
-    if (pc.connectionState === 'connected') set({ state: 'live', started: call.started || Date.now() });
-    if (pc.connectionState === 'failed') {
+    const ice = pc.iceConnectionState;
+    if (pc.connectionState === 'connected' || ice === 'connected' || ice === 'completed') {
+      if (call.state !== 'live') set({ state: 'live', started: call.started || Date.now() });
+    } else if (pc.connectionState === 'failed' || ice === 'failed') {
       hangUp('Failed');
       toast(
         L('The call could not connect', 'تعذّر وصل المكالمة'),
@@ -88,7 +110,9 @@ async function connection(video) {
       );
     }
   };
-  return { pc, local, remote };
+  pc.onconnectionstatechange = settle;
+  pc.oniceconnectionstatechange = settle;
+  return { pc, local, remote, flush };
 }
 
 function cleanup() {
@@ -117,15 +141,14 @@ export async function startCall({ parishId, conversationId, name, peer, video })
   set({ state: 'starting', video, name, peer, parishId, conversationId });
   const mine = call;
   try {
-    const { pc, local, remote } = await connection(video);
+    const { pc, local, remote, flush } = await connection(video);
     if (call !== mine) {
       // hung up while the browser asked for the microphone
       local.getTracks().forEach(track => track.stop());
       return pc.close();
     }
-    set({ pc, local, remote });
+    set({ pc, local, remote, flush });
     await pc.setLocalDescription(await pc.createOffer());
-    await gathered(pc);
     if (call?.pc !== pc) return;
     const placed = await placeCall(parishId, conversationId, video, pc.localDescription.sdp);
     if (!placed.ringing) {
@@ -139,6 +162,7 @@ export async function startCall({ parishId, conversationId, name, peer, video })
     }
     if (call?.pc !== pc) return endCall(placed.id, 'Cancelled').catch(() => {});
     set({ id: placed.id, state: 'ringing', timer: setTimeout(() => hangUp('NoAnswer'), RING_MS) });
+    flush(); // the candidates found while the call was being placed
   } catch (error) {
     cleanup();
     toast(refused(error, video), '', 'danger');
@@ -163,15 +187,15 @@ async function accept() {
   clearTimeout(offer.timer);
   set({ state: 'connecting' });
   try {
-    const { pc, local, remote } = await connection(offer.video);
+    const { pc, local, remote, flush } = await connection(offer.video);
     if (call?.id !== offer.id) {
       local.getTracks().forEach(track => track.stop());
       return pc.close();
     }
-    set({ pc, local, remote });
+    set({ pc, local, remote, flush });
     await pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
+    drain();
     await pc.setLocalDescription(await pc.createAnswer());
-    await gathered(pc);
     await answerCall(offer.id, pc.localDescription.sdp);
   } catch (error) {
     hangUp('Failed');
@@ -201,13 +225,22 @@ async function handle(event) {
       parishId: event.parishId,
       conversationId: event.conversationId,
       name: nameOf(event.parishId, event.from) || L('Someone from your parish', 'شخص من رعيتك'),
+      queued: early.get(event.callId) || [],
       timer: setTimeout(cleanup, RING_MS + 5000)
     });
+    early.clear();
+  } else if (event.type === 'call-candidate' && call?.id !== event.callId) {
+    // the ring is still on its way (names being read): keep them for it
+    if (!call) early.set(event.callId, [...(early.get(event.callId) || []), ...(event.candidates || [])].slice(-60));
   } else if (call?.id !== event.callId) return;
+  else if (event.type === 'call-candidate') addRemote(event.candidates || []);
   else if (event.type === 'call-answer') {
     clearTimeout(call.timer);
     set({ state: 'connecting' });
-    call.pc?.setRemoteDescription({ type: 'answer', sdp: event.sdp }).catch(() => hangUp('Failed'));
+    call.pc
+      ?.setRemoteDescription({ type: 'answer', sdp: event.sdp })
+      .then(drain)
+      .catch(() => hangUp('Failed'));
   } else if (event.type === 'call-taken' && call.state === 'incoming')
     cleanup(); // answered in another tab
   else if (event.type === 'call-end') {
@@ -218,31 +251,99 @@ async function handle(event) {
   }
 }
 
-/* A soft two-note ring while a call is ringing, made by the browser (no sound file). */
-function useRing(on) {
+/* One sound engine for the page, started by the person's first click or key (browsers keep sound off until then), so a call
+   that arrives later, even while they are in another tab, can ring. */
+let audio = null;
+const unlock = () => {
+  try {
+    audio ||= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch {
+    /* no Web Audio: the system notice still rings */
+  }
+};
+if (typeof window !== 'undefined' && typeof AudioContext !== 'undefined')
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock, { capture: true, passive: true });
+
+/* The ring (owner, 29 November 2026): an incoming call rings like a phone, "ring-ring" every 2.5 seconds; the caller hears a
+   soft ringback. Two tones together (440 and 480 Hz), made by the browser: no sound file. */
+function useRing(kind) {
   useEffect(() => {
-    if (!on || typeof AudioContext === 'undefined') return;
-    const ctx = new AudioContext();
-    const beep = () => {
-      [0, 0.25].forEach((at, i) => {
+    if (!kind || typeof AudioContext === 'undefined') return;
+    unlock();
+    const ctx = audio;
+    if (!ctx) return;
+    const playing = new Set();
+    const tone = (at, length, volume) => {
+      for (const frequency of [440, 480]) {
         const osc = ctx.createOscillator(),
-          gain = ctx.createGain();
-        osc.frequency.value = i ? 660 : 880;
-        gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
-        gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + at + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.22);
+          gain = ctx.createGain(),
+          t0 = ctx.currentTime + at;
+        osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.03);
+        gain.gain.setValueAtTime(volume, t0 + length - 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + length);
         osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + at);
-        osc.stop(ctx.currentTime + at + 0.24);
-      });
+        osc.onended = () => playing.delete(osc);
+        playing.add(osc);
+        osc.start(t0);
+        osc.stop(t0 + length + 0.02);
+      }
     };
-    beep();
-    const timer = setInterval(beep, 2000);
+    const ring = () => (kind === 'incoming' ? (tone(0, 0.4, 0.2), tone(0.6, 0.4, 0.2)) : tone(0, 1.2, 0.05));
+    ring();
+    const timer = setInterval(ring, kind === 'incoming' ? 2500 : 4000);
     return () => {
       clearInterval(timer);
-      ctx.close();
+      playing.forEach(osc => osc.stop());
     };
-  }, [on]);
+  }, [kind]);
+}
+
+/* While a call rings here: a system notice with the device's own sound when notices are allowed (seen from another tab or app;
+   a tap brings this tab back without reloading it), a vibration on phones, and the tab's title calling out. */
+function useCallAlert(c) {
+  const incoming = c?.state === 'incoming';
+  useEffect(() => {
+    if (!incoming) return;
+    const title = c.video
+      ? L('Incoming video call', 'مكالمة فيديو واردة')
+      : L('Incoming voice call', 'مكالمة صوتية واردة');
+    const tag = 'call-' + c.id;
+    let plain = null;
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const options = {
+        body: c.name,
+        tag,
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [400, 200, 400, 200, 400],
+        icon: '/assets/images/icons/apple-touch-icon.png',
+        data: { url: location.pathname + location.search + location.hash, focusOnly: true }
+      };
+      (navigator.serviceWorker?.getRegistration() || Promise.resolve(null))
+        .then(reg => (reg ? reg.showNotification(title, options) : (plain = new Notification(title, options))))
+        .catch(() => {});
+    }
+    navigator.vibrate?.([400, 200, 400]);
+    const original = document.title;
+    let lit = false;
+    const flash = setInterval(() => {
+      lit = !lit;
+      document.title = lit ? `📞 ${c.name}` : original;
+    }, 1000);
+    return () => {
+      clearInterval(flash);
+      document.title = original;
+      plain?.close();
+      navigator.serviceWorker
+        ?.getRegistration()
+        .then(reg => reg?.getNotifications({ tag }))
+        .then(list => list?.forEach(n => n.close()))
+        .catch(() => {});
+    };
+  }, [incoming, c?.id]);
 }
 
 const attach = stream => el => {
@@ -258,13 +359,15 @@ export function CallLayer() {
   const c = useSyncExternalStore(subscribe, snapshot);
   const [, tick] = useReducer(n => n + 1, 0);
   useEffect(() => onCall(handle), []);
+  useEffect(() => void iceServers(), []); // ready before the first call, so Starting is short
   useEffect(() => () => hangUp(), []); // leaving the portal ends the call
   useEffect(() => {
     if (c?.state !== 'live') return;
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [c?.state]);
-  useRing(c?.state === 'incoming' || c?.state === 'ringing');
+  useRing(c?.state === 'incoming' ? 'incoming' : c?.state === 'ringing' ? 'ringing' : null);
+  useCallAlert(c);
   useEffect(() => {
     if (!c) return;
     const leave = () => hangUp();
