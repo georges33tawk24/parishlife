@@ -75,15 +75,17 @@ export async function settle(page, state, quiet = 400, max = 6000) {
   }
 }
 
-/* The API takes an authenticator code from two 30-second steps either side of now and refuses one that already signed in
-   (per account), so each sign-in takes a step not yet used: now, then the next, the previous, the one after. It waits only
-   when all four are spent (never in practice), instead of up to 30 seconds whenever an account signed in twice in a row. */
+/* The API refuses an authenticator code that already signed in (per account), so each sign-in takes a 30-second step not
+   yet used: now, then the next one, then the previous one while it still has 10 seconds left (the API's window is one step
+   either side, so two ahead, or one behind as it rolls over, is refused). Only when those are spent does it wait for the
+   next step, instead of up to 30 seconds whenever an account signed in twice in a row. */
 const usedSteps = new Map();
 const freshCode = (account, secret) => {
   const used = usedSteps.get(account.username) || new Set();
   usedSteps.set(account.username, used);
-  const now = Math.floor(Date.now() / 30000);
-  const step = [now, now + 1, now - 1, now + 2].find(s => !used.has(s));
+  const now = Math.floor(Date.now() / 30000),
+    late = 30000 - (Date.now() % 30000) < 10000;
+  const step = [now, now + 1, ...(late ? [] : [now - 1])].find(s => !used.has(s));
   if (step === undefined) return null;
   used.add(step);
   return totp(secret, step * 30000);

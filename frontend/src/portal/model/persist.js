@@ -242,8 +242,9 @@ export function persist() {
     } catch (error) {
       again = false;
       saveFailed = true;
-      await hydrate().catch(() => applyData(baseline));
+      // say so at once; reloading what the API holds can take seconds on a slow line
       document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }));
+      await hydrate().catch(() => applyData(baseline));
       return false;
     } finally {
       running = null;

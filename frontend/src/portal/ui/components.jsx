@@ -1373,8 +1373,12 @@ function DropList({ sel, btn, onClose }) {
     const outside = e => {
       if (!list.current.contains(e.target) && !btn.contains(e.target)) onClose();
     };
+    // the list follows its button every frame, so a scroll closes it only once the button has left the window (closing on
+    // every scroll shut it the moment it opened while the page was still gliding, e.g. after a tap on a phone)
     const onScroll = e => {
-      if (!list.current.contains(e.target)) onClose();
+      if (list.current.contains(e.target)) return;
+      const r = btn.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) onClose();
     };
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', outside, true);
