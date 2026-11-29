@@ -124,7 +124,7 @@ function setupDrawer(parish, actions, state) {
             'Give the church its modules: free coverage, or a plan and invoice. Without them its menu stays empty.',
             'امنح الكنيسة وحداتها: تغطية مجانية أو باقة وفاتورة. من دونها تبقى قائمتها فارغة.'
           ),
-          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access')}>
+          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access/' + parish.id)}>
             {L('Open Access and billing', 'فتح الصلاحيات والفوترة')}
           </button>,
           has('modules')
@@ -152,7 +152,7 @@ function setupDrawer(parish, actions, state) {
             'Each person signs up first. Then give them office access by username or email, ticking what they may do.',
             'يسجّل كل شخص أولاً. ثم امنحه صلاحية المكتب باسم المستخدم أو البريد، مع اختيار ما يمكنه فعله.'
           ),
-          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access')}>
+          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access/' + parish.id)}>
             {L('Grant office access', 'منح صلاحية مكتب')}
           </button>
         )}
@@ -1043,7 +1043,7 @@ const openFromPlatform = reload => async (kind, id) => {
   toast(L('Opened', 'فُتح'), L('It now shows under Organizations.', 'يظهر الآن في المؤسسات.'), 'success');
 };
 
-export function WorkspacePage({ params: [tab = ''] = [] }) {
+export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
   if (S.route === 'assignments') tab = 'appointments';
   tab = ['register', 'followup', 'analytics', 'homepage', 'appointments', 'access', 'platform'].includes(tab)
     ? tab
@@ -1067,7 +1067,7 @@ export function WorkspacePage({ params: [tab = ''] = [] }) {
           tab === 'appointments' ? (
             <Appointments data={orgs.data} reload={orgs.reload} />
           ) : tab === 'access' ? (
-            <AccessAndBilling data={orgs.data} reload={orgs.reload} />
+            <AccessAndBilling key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
           ) : tab === 'platform' ? (
             <Platform data={orgs.data} open={openFromPlatform(orgs.reload)} />
           ) : tab === 'register' ? (

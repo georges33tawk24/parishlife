@@ -10,7 +10,6 @@ import {
   Panel,
   Who,
   Status,
-  Pill,
   Table,
   Empty,
   openDrawer,
@@ -46,10 +45,9 @@ import {
   GROUPS,
   groupInfo,
   VENUES,
-  SERVICE_REQUESTS,
+  MEMBER_REQUESTS,
   SERVICE_TEMPLATES,
   MUSIC,
-  person,
   venue,
   group
 } from '../../model/data.js';
@@ -61,7 +59,12 @@ const L = (en, ar) => t(en, ar);
 
 const STABS = () => [
   ['', 'This plan', 'هذه الخدمة'],
-  ['requests', 'Requests', 'الطلبات', SERVICE_REQUESTS.filter(r => r.status === 'pending').length],
+  [
+    'requests',
+    'Requests',
+    'الطلبات',
+    MEMBER_REQUESTS.filter(r => r.details?.ceremony && r.status === 'submitted').length
+  ],
   ['templates', 'Templates', 'القوالب']
 ];
 
@@ -86,7 +89,6 @@ const issueText = code => {
 };
 
 /* the preparation states a request can be in, for requests saved without their Arabic */
-const PREP_AR = { 'documents missing': 'مستندات ناقصة', 'awaiting venue': 'بانتظار القاعة' };
 
 export function services(tab = '', planId = '') {
   if (is('leader')) {
@@ -319,24 +321,20 @@ export function services(tab = '', planId = '') {
               { label: L('Ceremony', 'الاحتفال') },
               { label: L('Requested by', 'مقدَّم من') },
               { label: L('Date', 'التاريخ') },
-              { label: L('Preparation', 'التحضير'), cls: 'hide-sm' },
+              { label: L('Reference', 'المرجع'), cls: 'hide-sm' },
               { label: L('Status', 'الحالة'), cls: 'shrink' },
               { label: '', cls: 'shrink' }
             ]}
-            rows={SERVICE_REQUESTS.map(r => ({
+            rows={MEMBER_REQUESTS.filter(r => r.details?.ceremony).map(r => ({
               cells: [
-                <b>{L(r.kind, r.kindAr)}</b>,
-                <Who p={person(r.by)} />,
-                <span className="mono dim">{fmtDate(r.date)}</span>,
-                r.prep === 'complete' ? (
-                  <Pill label={L('Complete', 'مكتمل')} tone="success" />
-                ) : (
-                  <Pill label={L(r.prep, r.prepAr || PREP_AR[r.prep] || r.prep)} tone="warning" />
-                ),
+                <b>{L(r.details.ceremony, r.details.ceremonyAr || r.details.ceremony)}</b>,
+                <span>{r.requester.name}</span>,
+                <span className="mono dim">{fmtDate(r.details.date)}</span>,
+                <span className="mono dim">{r.reference}</span>,
                 <Status k={r.status} />,
-                <button className="btn btn-secondary btn-dense" data-act={`svc-request:${r.id}`}>
+                <a className="btn btn-secondary btn-dense" href={`#/requests/online/${r.id}`}>
                   {L('Open', 'فتح')}
-                </button>
+                </a>
               ]
             }))}
           />{' '}

@@ -37,7 +37,7 @@ import {
   PEOPLE,
   person,
   RESERVATIONS,
-  SERVICE_REQUESTS,
+  MEMBER_REQUESTS,
   PORTAL_REQUESTS,
   REQUEST_HISTORY,
   REGISTRATIONS,
@@ -303,21 +303,18 @@ export function sacraments(tab = '', below = null) {
         href: `#/reservations/${r.id}`,
         ref: r.ref || r.id
       })),
-      ...SERVICE_REQUESTS.map(r => ({
+      ...MEMBER_REQUESTS.filter(r => r.details?.ceremony).map(r => ({
         category: 'service',
-        title: `${L(r.kind, r.kindAr)} · ${fmtDate(r.date)}`,
-        who: person(r.by),
+        title: `${L(r.details.ceremony, r.details.ceremonyAr || r.details.ceremony)} · ${fmtDate(r.details.date)}`,
+        who: { lat: r.requester.name, ar: r.requester.name },
         state: r.status,
-        open: !['celebrated', 'rejected'].includes(r.status),
-        date: r.date,
-        priority: r.priority || '',
+        open: !['completed', 'declined', 'withdrawn', 'cancelled'].includes(r.status),
+        date: r.details.date,
+        priority: '',
         owner: L('Priest or service team', 'الكاهن أو فريق الخدمة'),
-        next:
-          r.prep === 'documents missing'
-            ? L('Collect missing documents', 'استكمال المستندات الناقصة')
-            : L('Review service request', 'مراجعة طلب الخدمة'),
-        href: '#/services/requests/' + encodeURIComponent(r.id),
-        ref: r.ref || r.id
+        next: L('Review service request', 'مراجعة طلب الخدمة'),
+        href: '#/requests/online/' + encodeURIComponent(r.id),
+        ref: r.reference || r.id
       })),
       ...PORTAL_REQUESTS.map(r => ({
         category: 'portal',

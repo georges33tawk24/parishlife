@@ -146,6 +146,8 @@ const handler = (method, path, body) => {
           ],
           continuationToken: null
         });
+  // every event's settings in one read; only E1 has a policy (owner, 30 November 2026: it was one request per event)
+  if (route === 'parishes/P/calendar/registration-policies') return json(200, [policy(policyStatus)]);
   if (route === `${base}/registration`)
     return method === 'GET' ? json(200, policy(policyStatus)) : json(200, policy('Draft').value);
   if (method === 'GET' && route.startsWith(`parishes/P/calendar/events/${E2}/`))
@@ -260,8 +262,17 @@ const M = await import('../../src/portal/model/modules/registrations.js');
 
 /* ---- an office account (the priest) ---- */
 signedIn(session, { roles: ['priest'] });
+calls.length = 0;
 await hydrate();
 assert.equal(D.REGISTRATIONS.length, 1, 'only the event with a policy is a form');
+assert.deepEqual(
+  [
+    calls.filter(c => c === 'GET parishes/P/calendar/registration-policies').length,
+    calls.filter(c => c.startsWith('GET') && c.endsWith('/registration')).length
+  ],
+  [1, 0],
+  "every event's settings in one read, none event by event"
+);
 const f = D.REGISTRATIONS[0];
 assert.deepEqual(
   [f.id, f.eventId, f.event, f.d, f.t, f.open, f.cap, f.fee, f.currency, f.known],
@@ -537,7 +548,10 @@ assert.deepEqual([p.endsWith('/registrations/mine/cancel'), b.version, b.reason]
 signedIn(session, { roles: [], capabilities: ['registrations.checkin', 'schedule.read'] });
 calls.length = 0;
 await hydrate();
-assert.ok(!calls.some(c => c.endsWith('/registration')), 'no policy is asked for without registrations.manage');
+assert.ok(
+  !calls.some(c => c.endsWith('/registration') || c.includes('registration-policies')),
+  'no policy is asked for without registrations.manage'
+);
 assert.equal(D.REGISTRATIONS.length, 1, 'only the event this door operator is assigned to');
 assert.equal(D.REGISTRATIONS[0].known, false, 'its terms are unknown to this account');
 assert.deepEqual(

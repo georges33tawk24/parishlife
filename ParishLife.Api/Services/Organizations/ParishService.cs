@@ -215,6 +215,11 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         return association;
     }
 
+    // The name of the archdiocese a church is under, for the church's own pages; an archdiocese's name is not private (owner,
+    // 30 November 2026: Parish settings showed "—" for a church registered under one).
+    public async Task<string?> ArchdioceseNameAsync(string? id, CancellationToken ct)
+        => id is null ? null : (await repository.GetArchdioceseAsync(id, ct))?.Value.Name;
+
     public async Task<Versioned<Archdiocese>> GetArchdioceseAsync(string id, CancellationToken ct)
     {
         RequirePersonalCapacity();

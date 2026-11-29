@@ -40,6 +40,12 @@ public class EventRegistrationTests
         Assert.Equal("Draft", policy.Status);
         x.S.Use();
         var stale = (await x.Service.PolicyAsync(x.Parish, x.EventId, default)).Version;
+        // every event's settings in one read, the same as the event's own; refused without registrations.manage (owner, 30 November 2026)
+        var all = await x.Service.PoliciesAsync(x.Parish, default);
+        Assert.Equal((x.EventId, stale), (Assert.Single(all).Value.EventId, all[0].Version));
+        f.As(f.Other);
+        await Assert.ThrowsAsync<DomainException>(() => x.Service.PoliciesAsync(x.Parish, default));
+        x.S.Use();
         await OpenAsync(x);
         x.S.Use();
         Assert.Equal("write_conflict", (await Assert.ThrowsAsync<DomainException>(() => x.Service.PolicyActionAsync(x.Parish, x.EventId,

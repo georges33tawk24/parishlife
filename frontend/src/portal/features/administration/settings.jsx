@@ -50,8 +50,13 @@ const Profile = () => {
         <dd>{PARISH.town || '—'}</dd>
         <dt>{L('Contact', 'الاتصال')}</dt>
         <dd>{PARISH.contact || '—'}</dd>
-        <dt>{L('Archdiocese, as declared', 'الأبرشية كما أُعلنت')}</dt>
-        <dd>{PARISH.eparchy || '—'}</dd>
+        <dt>{L('Archdiocese', 'الأبرشية')}</dt>
+        <dd>
+          {PARISH.archdiocese ||
+            (PARISH.eparchy
+              ? PARISH.eparchy + ' · ' + L('declared, not yet placed', 'معلنة، لم تُلحق بعد')
+              : L('Not under an archdiocese yet', 'غير مُلحقة بأبرشية بعد'))}
+        </dd>
         <dt>{L('Operating status', 'الحالة التشغيلية')}</dt>
         <dd>{PARISH.status ? <Pill label={STATUS[PARISH.status] || PARISH.status} /> : '—'}</dd>
         <dt>{L('Location', 'الموقع')}</dt>
@@ -95,7 +100,7 @@ const Modules = () => {
           'Modules follow the plan this parish pays for. Change them under Administration > Access and billing.',
           'تتبع الوحدات الباقة التي تدفعها الرعية. غيّرها من الإدارة > الصلاحيات والاشتراك.'
         )}{' '}
-        <a href="#/workspace/access" className="text-link">
+        <a href={'#/workspace/access/' + (session.parishId || '')} className="text-link">
           {L('Open', 'فتح')}
         </a>
       </p>

@@ -54,6 +54,8 @@ public class OrganizationEditTests
         var archdiocese = await service.RegisterArchdioceseAsync(new RegisterArchdioceseDto { OperationId = Guid.NewGuid(), Name = "Archeparchy of Beirt", Locality = "Beirut" }, default);
         async Task<string> ArchVersion() => (await repository.GetArchdioceseAsync(archdiocese.Id, default))!.Version;
         Assert.Equal("Archeparchy of Beirut", (await service.UpdateArchdioceseAsync(archdiocese.Id, Edit(await ArchVersion(), "Archeparchy of Beirut"), default)).Name);
+        Assert.Equal("Archeparchy of Beirut", await service.ArchdioceseNameAsync(archdiocese.Id, default)); // what a church's own pages show
+        Assert.Null(await service.ArchdioceseNameAsync(null, default));
         var stale = await ArchVersion();
         await service.VerifyArchdioceseAsync(archdiocese.Id, new VerifyParishDto { OperationId = Guid.NewGuid(), Version = stale, EvidenceReference = "isolated verification" }, default);
         Assert.Equal("verified_archdiocese", (await Assert.ThrowsAsync<DomainException>(() => service.RemoveArchdioceseAsync(archdiocese.Id, Remove(stale), default))).Code);

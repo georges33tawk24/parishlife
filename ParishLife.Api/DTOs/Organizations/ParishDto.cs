@@ -1,5 +1,5 @@
 // Purpose: represents parish input/output data.
-// Main functions: From.
+// Main functions: From; JurisdictionArchdioceseName is filled by GET api/parishes/{id} only (the church's own pages show it).
 
 using ParishLife.Api.Models;
 using ParishLife.Api.Models.Enums;
@@ -29,6 +29,8 @@ public class ParishDto
     public string? RegisteredAssociationId { get; set; }
 
     public string? JurisdictionArchdioceseId { get; set; }
+
+    public string? JurisdictionArchdioceseName { get; set; } = null;
 
     public static ParishDto From(Parish value) => new ParishDto
     {

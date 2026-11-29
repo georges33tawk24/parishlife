@@ -20,7 +20,9 @@ public sealed class ParishesController(ParishService service, ParishControlServi
     public async Task<IActionResult> Get(Guid parishId, CancellationToken ct)
     {
         var row = await service.GetAsync(Guard.Id(parishId), ct);
-        return Ok(new Versioned<ParishDto> { Value = ParishDto.From(row.Value), Version = row.Version });
+        var dto = ParishDto.From(row.Value);
+        dto.JurisdictionArchdioceseName = await service.ArchdioceseNameAsync(row.Value.JurisdictionArchdioceseId, ct);
+        return Ok(new Versioned<ParishDto> { Value = dto, Version = row.Version });
     }
 
     [HttpPut("{parishId:guid}")]

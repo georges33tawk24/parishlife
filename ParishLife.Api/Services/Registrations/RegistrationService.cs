@@ -1,7 +1,7 @@
 // Purpose: Contains event registration, consent, capacity, receipts/refunds, and presence state transitions.
 // A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: Scope, Op, Authorize, Fence, Get, Invalid, PolicyKey, RowKey, Event, RequireEligibleEvent, ViewedFormAsync, Participants, CapacityAvailable,
-// ConfigureAsync, PolicyAsync, FormAsync, PolicyActionAsync, ReviseFormAsync, RegisterAsync, RegisterOwnAsync, OwnAsync,
+// ConfigureAsync, PolicyAsync, PoliciesAsync (every event's settings in one read), FormAsync, PolicyActionAsync, ReviseFormAsync, RegisterAsync, RegisterOwnAsync, OwnAsync,
 // CancelOwnAsync, GetAsync, Registration, ListAsync, ActAsync, AmendAsync, Optional, ValidateCollectors, ValidateEligibility,
 // ReceiptAsync, RequestRefundAsync, RefundActionAsync, MovementsAsync, RefundsAsync, Door, DoorListAsync, DoorRegistrationAsync,
 // CashierListAsync, CashierRegistrationAsync, ApplicantFormAsync, PresenceAsync, PresentAsync and authorized notification-outcome projections.
@@ -159,6 +159,14 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
     {
         await Authorize(parish, Permissions.RegistrationsManage, ct);
         return await Get<RegistrationPolicy>(parish, PolicyKey(eventId), ct);
+    }
+
+    // Every event's registration settings in one read for the office's registrations page (owner, 30 November 2026: it asked
+    // event by event, 146 requests in one visit, nearly all "none").
+    public async Task<IReadOnlyList<Versioned<RegistrationPolicy>>> PoliciesAsync(string parish, CancellationToken ct)
+    {
+        await Authorize(parish, Permissions.RegistrationsManage, ct);
+        return (await records.CollectAsync<RegistrationPolicy>(Scope(parish), "registrationPolicy", ct, 2000)).Where(r => r.Value.ParishId == parish).ToArray();
     }
 
     public async Task<RegistrationForm> FormAsync(string parish, string eventId, string formId, CancellationToken ct)

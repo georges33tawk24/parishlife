@@ -11,6 +11,8 @@ import * as D from '../../model/data.js';
 import { currentPlan, copyOrder, allPlans, normalizePlanOrder } from '../../model/planning.js';
 import { download } from '../../shell/actions.jsx';
 import { hydrate, persist } from '../../model/persist.js';
+import { parishAPI, newOperationId } from '../../model/api.js';
+import { toDict } from '../../model/modules/requests.js';
 import { planAction } from '../../model/modules/calendar.js';
 import { requestRequirements, RequestDocuments } from '../records/request-documents.jsx';
 import { nameOf, ok, refresh, val } from '../../shared/dialog-helpers.jsx';
@@ -744,6 +746,16 @@ export function svcRequestNew(kind = 'Mass|قدّاس') {
             ))}
           </Select>
         </div>{' '}
+        <div className="formrow">
+          <label className="label" htmlFor="sq_o">
+            {L('How it came in', 'كيف وصل')}
+          </label>
+          <Select id="sq_o">
+            <option value="InPerson">{L('In person', 'حضورياً')}</option>
+            <option value="Telephone">{L('By telephone', 'بالهاتف')}</option>
+            <option value="Paper">{L('On paper', 'ورقياً')}</option>
+          </Select>
+        </div>{' '}
         <C.Field label={L('Contact phone or email', 'رقم الهاتف أو البريد')} id="sq_c" req={true} max={160} />{' '}
         <C.Field label={L('Purpose or intention', 'الغاية أو النيّة')} id="sq_i" req={true} max={240} />{' '}
         <div className="formrow">
@@ -757,16 +769,12 @@ export function svcRequestNew(kind = 'Mass|قدّاس') {
           </Select>
         </div>{' '}
         <C.Textarea label={L('Notes for the office', 'ملاحظات للمكتب')} id="sq_n" max={1000} />{' '}
-        {['baptism', 'wedding'].includes(en.toLowerCase()) ? (
-          <p className="help">
-            {L(
-              'A service request plans the ceremony. Submit the sacramental request separately for the official register.',
-              'طلب الخدمة يخطّط للاحتفال. قدّم طلب السرّ منفصلاً للسجل الرسمي.'
-            )}
-          </p>
-        ) : (
-          ''
-        )}
+        <p className="help">
+          {L(
+            'It is recorded as a request: it shows under Requests, with its documents, checklist and history.',
+            'يُسجَّل كطلب: يظهر في الطلبات مع مستنداته وقائمة التحقق وسجلّه.'
+          )}
+        </p>
       </>
     ),
     foot: (
@@ -789,31 +797,45 @@ export function svcRequestNew(kind = 'Mass|قدّاس') {
           !need(el, '#sq_i', L('Describe the purpose', 'اشرح الغاية'))
         )
           return;
-        D.SERVICE_REQUESTS.unshift({
-          id: 'sr' + Date.now(),
-          kind: en,
-          kindAr: ar,
-          by: val(el, '#sq_p'),
-          date: val(el, '#sq_d'),
-          time: val(el, '#sq_t'),
-          venue: val(el, '#sq_v'),
-          contact: val(el, '#sq_c'),
-          purpose: val(el, '#sq_i'),
-          language: val(el, '#sq_l'),
-          notes: val(el, '#sq_n'),
-          documents: {},
-          paperDocuments: {},
-          ...(requestRequirements({ kind: en }).some(([, , required]) => required)
-            ? { prep: 'documents missing', prepAr: 'مستندات ناقصة' }
-            : { prep: 'complete' }),
-          status: 'pending',
-          stage: 'request',
-          history: []
-        });
-        if (!(await persist())) return;
-        closeOverlays();
-        refresh();
-        ok(L('Request sent', 'أُرسل الطلب'), L(`${en} · awaiting priest review`, `${ar} · بانتظار مراجعة الكاهن`));
+        /* A real request case recorded by the office (owner, 30 November 2026: service requests were kept on this page only and
+           undone on saving, so they never reached Requests and could hold no documents). */
+        const who = D.PEOPLE.find(p => p.id === val(el, '#sq_p'));
+        const venue = D.VENUES.find(v => v.id === val(el, '#sq_v'));
+        const sacrament = { baptism: 'baptism', wedding: 'marriage', funeral: 'funeral' }[en.toLowerCase()];
+        const [date, time] = [val(el, '#sq_d'), val(el, '#sq_t')];
+        const button = el.querySelector('#sq_go');
+        button.disabled = true;
+        try {
+          const created = await parishAPI('requests', 'POST', {
+            operationId: newOperationId(),
+            kind: en === 'Mass' ? 'MassIntention' : sacrament ? 'SacramentInquiry' : 'General',
+            summary: `${en} · ${val(el, '#sq_i')}`.slice(0, 300),
+            details: toDict({
+              ceremony: en,
+              ceremonyAr: ar,
+              sacrament,
+              date,
+              time,
+              venue: venue ? venue.name : '',
+              language: val(el, '#sq_l'),
+              purpose: val(el, '#sq_i'),
+              notes: val(el, '#sq_n')
+            }),
+            preferredDates: `${date} ${time}`,
+            origin: val(el, '#sq_o') || 'InPerson',
+            requesterName: who ? who.lat || who.ar : '',
+            requesterContact: val(el, '#sq_c'),
+            subjectPersonId: who?.id || null,
+            relationship: 'Self'
+          });
+          closeOverlays();
+          ok(L('Request recorded', 'سُجّل الطلب'), `${created.reference} · ${L(en, ar)}`);
+          await hydrate();
+          refresh();
+        } catch (error) {
+          button.disabled = false;
+          toast(L('Not recorded', 'لم يُسجَّل'), error.message, 'danger');
+        }
       });
     }
   });

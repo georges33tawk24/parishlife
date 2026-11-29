@@ -11,6 +11,7 @@ import { DrawerForm } from '../../ui/forms.jsx';
 import { PermissionPicker } from './permission-picker.jsx';
 import { Select } from '../../ui/components.jsx';
 import * as A from '../../model/modules/administration-api.js';
+import { session } from '../../model/api.js';
 import { useLoad } from './use-load.js';
 import {
   L,
@@ -477,8 +478,11 @@ function Billing({ parish, archdioceses, operator }) {
   );
 }
 
-export function AccessAndBilling({ data, reload }) {
-  const [id, setId] = useState(data.parishes[0]?.id || '');
+/* It opens on the church named in its address (#/workspace/access/<id>: the setup checklist, Parish settings), else the church
+   being worked in, else the first (owner, 30 November 2026: the checklist opened another church's access and billing). */
+export function AccessAndBilling({ data, reload, parishId = '' }) {
+  const known = x => (data.parishes.some(p => p.id === x) ? x : '');
+  const [id, setId] = useState(() => known(parishId) || known(session.parishId) || data.parishes[0]?.id || '');
   const parish = data.parishes.find(p => p.id === id);
   if (!data.parishes.length)
     return (

@@ -276,6 +276,13 @@ async function each(list, job, width = 6) {
 
 export async function load(parish, d) {
   denied.clear();
+  /* Rooms, blocks and reservations are read with schedule.read; equipment, renters and the issue list need facilities.manage
+     (priests hold both). Someone with neither asks for nothing (owner, 30 November 2026: a member's page load sent the API six
+     facilities requests it refused). */
+  const has = c => !!parish.roles?.includes('priest') || !!parish.capabilities?.includes(c);
+  const manage = has('facilities.manage');
+  if (!manage && !has('schedule.read')) return;
+  if (!manage) ['equipment', 'rentals'].forEach(area => denied.add(area)); // shown as not theirs, as a refusal was before
   const base = here(parish);
   /* The lists below do not depend on each other, so they are asked for together; one after another they took
      the sum of eleven round trips. Each window list keeps the API's 31-day limit. */
@@ -285,9 +292,9 @@ export async function load(parish, d) {
     tolerant('facilities', () => pages(base + 'facilities')),
     across('maintenance', 'maintenance-blocks'),
     across('reservations', 'reservations'),
-    tolerant('equipment', () => pages(base + 'equipment')),
+    manage ? tolerant('equipment', () => pages(base + 'equipment')) : [],
     tolerant('issues', () => pages(base + 'facility-issues')),
-    tolerant('rentals', () => api(`${base}renters`))
+    manage ? tolerant('rentals', () => api(`${base}renters`)) : []
   ]);
   d.VENUES = facilities.map(toVenue);
   /* dated maintenance blocks in the 62 days around today, then rooms out of service (no dates) */

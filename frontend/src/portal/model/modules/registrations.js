@@ -40,8 +40,6 @@ const WINDOW_STEP = 210; // one request: the API lists up to 366 days since 27 N
    reason and not because every activity has a form. */
 export const availableEvents = [];
 export let calendarUnreadable = false;
-let noPolicy = new Map(); // eventId → time a 404 was seen, so a reload does not ask the API again at once
-const NO_POLICY_FOR = 5 * 60 * 1000;
 
 /* ---------- reading ---------- */
 
@@ -299,22 +297,20 @@ export async function load(parish, d) {
   const rights = can(parish);
   if (!rights.manage && !rights.door && !rights.enter) return;
 
-  const events = await calendarActivities();
-  const now = Date.now();
-  for (const [id, at] of noPolicy) if (now - at > NO_POLICY_FOR) noPolicy.delete(id);
-
-  const loaded = await inBatches(events, 4, async event => {
-    if (rights.manage) {
-      if (noPolicy.has(event.id)) return { event, none: true };
-      const policy = await soft(() => parishAPI(`calendar/events/${enc(event.id)}/registration`), null);
-      if (!policy) {
-        noPolicy.set(event.id, now);
-        return { event, none: true };
-      }
-      return { event, policy };
-    }
-    return { event, policy: null };
-  });
+  /* every event's registration settings in one read (owner, 30 November 2026: it asked event by event, 146 requests in one
+     visit, nearly all "none") */
+  const [events, policyRows] = await Promise.all([
+    calendarActivities(),
+    rights.manage ? soft(() => parishAPI('calendar/registration-policies'), []) : []
+  ]);
+  const policies = new Map(policyRows.map(row => [row.value.eventId, row]));
+  const loaded = events.map(event =>
+    !rights.manage
+      ? { event, policy: null }
+      : policies.has(event.id)
+        ? { event, policy: policies.get(event.id) }
+        : { event, none: true }
+  );
 
   const bundles = [];
   for (const { event, policy, none } of loaded) {
@@ -504,7 +500,6 @@ export async function act(run) {
     document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }));
     return false;
   }
-  noPolicy = new Map();
   await hydrate().catch(error =>
     document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }))
   );

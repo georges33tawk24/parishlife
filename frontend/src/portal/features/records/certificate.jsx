@@ -788,7 +788,21 @@ export function certificate(id, lang = '') {
               </div>
             </Panel>
           )}{' '}
-          {details} {checklist} <RequestDocuments record={s} scope="sacrament-request" onChange={() => bus.refresh()} />
+          {details} {checklist}{' '}
+          {/* the documents live on the request the entry came from (owner, 30 November 2026: this said "not connected") */}
+          {s.requestId ? (
+            <RequestDocuments record={{ ...s, id: s.requestId }} scope="request" onChange={() => bus.refresh()} />
+          ) : (
+            <section className="request-documents" data-request-documents="">
+              <h3 className="t-ui">{L('Documents & requirements', 'المستندات والمتطلبات')}</h3>
+              <p className="help">
+                {L(
+                  'This entry was recorded directly, not from a request. Documents are kept on requests: record the request under Requests to collect them.',
+                  'سُجّل هذا القيد مباشرة وليس من طلب. تُحفظ المستندات على الطلبات: سجّل الطلب في الطلبات لجمعها.'
+                )}
+              </p>
+            </section>
+          )}
         </div>{' '}
         <aside className="sidecol">{activity}</aside>
       </div>
