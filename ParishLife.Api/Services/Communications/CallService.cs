@@ -3,7 +3,9 @@
 // message when a call goes unanswered.
 // Main functions: SettingsAsync (STUN servers from Calls:IceServers; with Calls:RelayEndpoint, the Azure Communication Services TURN relay
 // with credentials issued to the API's own Azure identity, cached until shortly before they expire, so two strict networks still connect
-// through Azure), PlaceAsync (rings the other person's open portal), AnswerAsync, EndAsync.
+// through Azure; or, without Azure, Calls:TurnUrls with Calls:TurnSecret for a self-hosted TURN server such as coturn, given time-limited
+// credentials signed with the shared secret), PlaceAsync (rings the other person's open portal), AnswerAsync, EndAsync.
+// Media is always encrypted end to end by WebRTC (DTLS-SRTP); a relay only forwards packets it cannot read.
 // A call is with one person: a direct chat, or staff calling the member of an office conversation; a member cannot ring "the parish office".
 
 using Azure.Communication.NetworkTraversal;
@@ -29,7 +31,31 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         var stun = (configuration.GetSection("Calls:IceServers").Get<string[]>() ?? [])
             .Where(url => url.StartsWith("stun:", StringComparison.Ordinal))
             .Select(url => new CallIceServerDto { Urls = [url] });
-        return new CallSettingsDto { IceServers = [.. stun, .. await RelayAsync(ct)] };
+        return new CallSettingsDto { IceServers = [.. stun, .. Turn(), .. await RelayAsync(ct)] };
+    }
+
+    // The TURN REST credential scheme (coturn "use-auth-secret"): username = expiry in Unix seconds, credential = HMAC-SHA1 of it with the
+    // shared secret, so the secret never leaves the API and a copied credential stops working after a day.
+    private CallIceServerDto[] Turn()
+    {
+        var urls = configuration.GetSection("Calls:TurnUrls").Get<string[]>() ?? [];
+        var secret = configuration["Calls:TurnSecret"];
+        if (urls.Length == 0 || string.IsNullOrWhiteSpace(secret))
+            return [];
+        var username = clock.GetUtcNow().AddDays(1).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var credential = Convert.ToBase64String(System.Security.Cryptography.HMACSHA1.HashData(
+            System.Text.Encoding.UTF8.GetBytes(secret), System.Text.Encoding.UTF8.GetBytes(username)));
+        return [new CallIceServerDto { Urls = urls, Username = username, Credential = credential }];
+    }
+
+    // Startup check, like the other secret groups: both TURN settings or neither, and only turn:/turns: addresses.
+    public static string? ConfigurationProblem(IConfiguration configuration)
+    {
+        var urls = configuration.GetSection("Calls:TurnUrls").Get<string[]>() ?? [];
+        if (urls.Length == 0 != string.IsNullOrWhiteSpace(configuration["Calls:TurnSecret"]))
+            return "Calls needs both Calls:TurnUrls and Calls:TurnSecret, or neither; only one is set.";
+        return urls.All(url => url.StartsWith("turn:", StringComparison.Ordinal) || url.StartsWith("turns:", StringComparison.Ordinal))
+            ? null : "Calls:TurnUrls takes turn: or turns: addresses only.";
     }
 
     private async Task<CallIceServerDto[]> RelayAsync(CancellationToken ct)

@@ -3,7 +3,10 @@
 // Main tests: A_second_message_to_the_same_person_joins_their_chat, Ticks_follow_the_other_side, Voice_notes_are_checked_and_private,
 // Calls_ring_one_person_and_leave_a_missed_call.
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.DTOs.Communications;
 using ParishLife.Api.DTOs.Ministries;
 using ParishLife.Api.DTOs.Organizations;
@@ -14,6 +17,7 @@ using ParishLife.Api.Services.Ministries;
 using ParishLife.Api.Services.Organizations;
 using ParishLife.Api.Services.People;
 using ParishLife.IntegrationTests.Support;
+using ParishLife.Tests.Support;
 using Xunit;
 
 namespace ParishLife.IntegrationTests;
@@ -119,6 +123,11 @@ public class InboxChatTests
         var voice = await x.Inbox.PostVoiceAsync(x.Parish, chat.Id, operation, Webm, 7, default);
         Assert.Equal((7, "audio/webm", InboxService.VoiceBody), (voice.VoiceSeconds, voice.VoiceType, voice.Body));
         Assert.Equal(voice.Id, (await x.Inbox.PostVoiceAsync(x.Parish, chat.Id, operation, Webm, 7, default)).Id);
+        // what storage holds is encrypted: not the audio, and not a copy of it
+        var saved = (await f.Services.GetRequiredService<IRecordTransactions>()
+            .ReadAsync<InboxMessage>(RecordScopes.Parish(x.Parish), "inboxMessage:" + voice.Id, default))!.Value.Voice!;
+        var stored = (await f.Services.GetRequiredService<IEvidenceStore>().OpenAsync(saved.StoragePath, default))!;
+        Assert.False(stored.AsSpan().IndexOf(Webm) >= 0);
 
         f.As(x.Office);
         var (content, type) = await x.Inbox.VoiceAsync(x.Parish, chat.Id, voice.Id, default);
@@ -128,6 +137,26 @@ public class InboxChatTests
 
         f.As(stranger, mfa: false);
         await Assert.ThrowsAsync<DomainException>(() => x.Inbox.VoiceAsync(x.Parish, chat.Id, voice.Id, default));
+    }
+
+    [Fact]
+    public async Task A_self_hosted_turn_server_gets_day_long_credentials_signed_with_its_secret()
+    {
+        var clock = new ScenarioClock();
+        IConfiguration Settings(params (string Key, string Value)[] pairs) =>
+            new ConfigurationBuilder().AddInMemoryCollection(pairs.ToDictionary(p => p.Key, p => (string?)p.Value)).Build();
+        var turn = Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"), ("Calls:TurnSecret", "test-shared-secret"));
+        var calls = new CallService(null!, null!, null!, clock, turn, null!, NullLogger<CallService>.Instance);
+
+        var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
+        Assert.Equal(["turns:turn.example.org:5349"], server.Urls);
+        Assert.Equal(clock.GetUtcNow().AddDays(1).ToUnixTimeSeconds().ToString(), server.Username);
+        Assert.Equal(Convert.ToBase64String(System.Security.Cryptography.HMACSHA1.HashData("test-shared-secret"u8, System.Text.Encoding.UTF8.GetBytes(server.Username!))),
+            server.Credential);
+        Assert.Null(CallService.ConfigurationProblem(turn));
+        Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"))));
+        Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnSecret", "test-shared-secret"))));
+        Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnUrls:0", "https://turn.example.org"), ("Calls:TurnSecret", "s"))));
     }
 
     [Fact]

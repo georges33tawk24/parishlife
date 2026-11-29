@@ -1,11 +1,12 @@
 // Purpose: runs inbox conversations: members with the parish office, and office staff directly with linked parishioners.
 // Main functions: StartAsync (office, or direct by account or by a person the office may read; a chat with the same people is reused, one chat
 // per person), ListAsync (also marks what this account's list showed: the delivered tick), MessagesAsync (marks read; the caller's own
-// messages carry Delivered/Read), PostAsync, PostVoiceAsync and VoiceAsync (voice notes, audio checked by content and stored privately),
+// messages carry Delivered/Read), PostAsync, PostVoiceAsync and VoiceAsync (voice notes, audio checked by content and stored privately, encrypted with the API key ring),
 // ArchiveAsync, NotificationOutcomeAsync, MessageNotificationOutcomeAsync and internal AccessibleAsync; helpers check participation or office
 // capacity, keep per-participant read/archive state, stage required recipient notices with each message and push a live event (LiveHub). There is no searchable person directory,
 // and sent messages are final; notice dispatch happens independently after the source commit.
 
+using Microsoft.AspNetCore.DataProtection;
 using ParishLife.Api.DTOs.Communications;
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Services.Common;
@@ -18,7 +19,8 @@ using ParishLife.Api.Services.Ministries;
 namespace ParishLife.Api.Services.Communications;
 
 public class InboxService(IRecordTransactions records, IParishAccess access, MinistryAccess own, NotificationService notifications,
-    ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock, NotificationOutcomeReader outcomes, IEvidenceStore store, LiveHub live)
+    ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock, NotificationOutcomeReader outcomes, IEvidenceStore store, LiveHub live,
+    IDataProtectionProvider protection)
 {
     internal const long MaximumVoiceBytes = 5 * 1024 * 1024;
     internal const string VoiceBody = "Voice message";
@@ -210,19 +212,31 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         var op = actor.CreateOperation(operationId, new { conversation = id, size = content.Length, digest, seconds }, clock, "inbox-voice:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
             return await MessageViewAsync(parish, (await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + prior.Id, ct))!.Value, ct);
-        var voice = new InboxVoice { StoragePath = parish + "/voice/" + op.Id, ContentType = type, Size = content.Length, Sha256 = digest, Seconds = seconds };
-        await store.PutAsync(voice.StoragePath, content, type, ct);
+        // ponytail: a fresh path per attempt, because encryption differs each time and stored objects never change; an attempt that
+        // crashed before its message committed leaves one unreadable orphan, swept with the parish's other evidence if ever needed.
+        var voice = new InboxVoice
+        {
+            StoragePath = parish + "/voice/" + op.Id + "-" + Guid.NewGuid().ToString("N"), ContentType = type, Size = content.Length,
+            Sha256 = digest, Seconds = seconds
+        };
+        await store.PutAsync(voice.StoragePath, VoiceKey(parish).Protect(content), "application/octet-stream", ct);
         await AccessibleAsync(parish, id, ct); // still allowed after the upload
         var message = await AppendAsync(parish, row, op, new InboxMessage { Body = VoiceBody, Voice = voice }, "inbox.voice", ct);
         return await MessageViewAsync(parish, message, ct);
     }
+
+    // Voice notes are encrypted with the API's own key ring (Key Vault-wrapped when hosted) and bound to their parish, whatever the storage.
+    private IDataProtector VoiceKey(string parish) => protection.CreateProtector("ParishLife.InboxVoice.v1", parish);
 
     public async Task<(byte[] Content, string ContentType)> VoiceAsync(string parish, string conversation, string id, CancellationToken ct)
     {
         await AccessibleAsync(parish, conversation, ct);
         var row = await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + id, ct);
         if (row?.Value is not { Voice: { } voice } message || message.Id != id || message.ConversationId != conversation) throw Missing();
-        var content = await store.OpenAsync(voice.StoragePath, ct) ?? throw Missing();
+        var stored = await store.OpenAsync(voice.StoragePath, ct) ?? throw Missing();
+        byte[] content;
+        try { content = VoiceKey(parish).Unprotect(stored); }
+        catch (System.Security.Cryptography.CryptographicException) { content = []; } // tampered, or another key ring: fails the check below
         if (content.Length != voice.Size || !string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content)), voice.Sha256, StringComparison.Ordinal))
             throw new DomainException("evidence_integrity_unavailable", "The stored voice message failed its integrity check.", FailureKind.Unavailable);
         return (content, voice.ContentType);

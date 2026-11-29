@@ -1,5 +1,5 @@
-// Purpose: a voice note attached to one inbox message: where its audio is stored privately and what it is.
-// Main members: StoragePath, ContentType (detected from the bytes), Size, Sha256 and Seconds (as recorded by the sender's browser).
+// Purpose: a voice note attached to one inbox message: where its audio is stored privately (encrypted) and what it is.
+// Main members: StoragePath, ContentType (detected from the bytes), Size, Sha256 (of the audio before encryption) and Seconds (as recorded by the sender's browser).
 
 namespace ParishLife.Api.Models;
 
