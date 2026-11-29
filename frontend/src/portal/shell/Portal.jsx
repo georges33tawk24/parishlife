@@ -25,7 +25,8 @@ import { runAction } from './actions.jsx';
 import { hydrate, persist, saveFailed, loadFailures, pendingRoutes } from '../model/persist.js';
 import { MODULES } from '../model/modules/index.js';
 /* the pages each module loads the data for (the rest, like the dashboard, gather from many) */
-const MODULE_ROUTES = new Set(MODULES.filter(m => m.keys.length).flatMap(m => m.routes));
+// every page a module feeds, with or without parish collections (My account, the inbox): it redraws only when that module arrives
+const MODULE_ROUTES = new Set(MODULES.flatMap(m => m.routes));
 // endSession: the API sign-out. Named apart from the shell's own signOut handler below, which used to shadow it
 // and call itself forever, so auth/logout was never sent.
 import { api, loadSession, session, selectParish, signOut as endSession } from '../model/api.js';
@@ -1122,9 +1123,16 @@ export function Portal() {
        pages that gather from many modules); a page whose data was already there is left alone, so nothing typed is lost */
     const arrived = e => {
       const routes = e.detail?.routes || [];
-      const ownPage = MODULE_ROUTES.has(S.route);
-      if (!routes.length || routes.includes(S.route) || !ownPage) refresh();
+      // a page with its own module redraws only when that module arrives (never at the end, which closed an open form);
+      // a page gathering from many (the dashboard) redraws as each arrives
+      if (MODULE_ROUTES.has(S.route) ? routes.includes(S.route) : routes.length > 0 && touchedOn !== here()) refresh();
     };
+    // once someone clicks or types on a page, background arrivals leave it alone (a redraw would close an open form)
+    const here = () => [S.route, ...S.params].join('/');
+    let touchedOn = '';
+    const touch = () => (touchedOn = here());
+    document.addEventListener('pointerdown', touch, true);
+    document.addEventListener('input', touch, true);
     document.addEventListener('parish-module-ready', arrived);
     const keys = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -1162,6 +1170,8 @@ export function Portal() {
       document.removeEventListener('input', onInput);
       document.removeEventListener('keydown', keys);
       document.removeEventListener('parish-module-ready', arrived);
+      document.removeEventListener('pointerdown', touch, true);
+      document.removeEventListener('input', touch, true);
       removeEventListener('pagehide', persist);
       document.removeEventListener('visibilitychange', hidden);
       removeEventListener('hashchange', route);

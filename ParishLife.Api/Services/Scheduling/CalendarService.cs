@@ -128,7 +128,9 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
     private async Task<Page<PublicCalendarEventDto>> ShownAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, bool published,
         CancellationToken ct)
     {
-        ScheduleRules.ValidatePeriod(start, end);
+        // parishioners read a season ahead in one request (up to 366 days); the public page keeps its 31-day window
+        if (published) ScheduleRules.ValidatePeriod(start, end);
+        else ScheduleRules.ValidateListWindow(start, end);
         if (size is < 1 or > 100)
             throw new DomainException("invalid_page", "Use 1–100 rows.");
         if ((await parishes.GetAsync(parish, ct))?.Value.Status != ParishStatus.Verified)

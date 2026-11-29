@@ -41,11 +41,15 @@ export function watch(page) {
     if (message.type() === 'error' && !/Failed to load resource/.test(message.text()))
       state.problems.push(label('console error: ' + message.text().slice(0, 400)));
   });
-  page.on('request', () => {
+  // the live channel (server-sent events) stays open for the whole visit, so it never counts as a request in flight
+  const live = request => new URL(request.url()).pathname === '/api/me/live';
+  page.on('request', request => {
+    if (live(request)) return;
     state.inflight++;
     state.last = Date.now();
   });
-  const done = () => {
+  const done = request => {
+    if (live(request)) return;
     state.inflight = Math.max(0, state.inflight - 1);
     state.last = Date.now();
   };

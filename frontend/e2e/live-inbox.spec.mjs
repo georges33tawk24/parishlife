@@ -60,31 +60,35 @@ test('a conversation opens as the whole thread, a reply arrives without a reload
   await page.addInitScript(() => localStorage.setItem('pl-lang', 'en'));
   await page.goto(M.baseUrl + '/index.html');
   await signIn(page, state, M.accounts.member, M.totpSecret, M.password, M.turnstile);
-  const subject = 'Live thread ' + Date.now();
+  // one chat per person (owner, 28 November 2026): no subject; a new message joins the member's chat with the office
+  const asked = 'Could the office call me back? ' + Date.now();
   await page.evaluate(() => (location.hash = '#/mymessages'));
   await settle(page, state);
   await page.locator('[data-compose]').first().click();
   const compose = page.locator('form[data-compose-form]');
-  await compose.locator('input[name="subject"]').fill(subject);
-  await compose.locator('textarea[name="body"]').fill('Could the office call me back?');
+  await expect(compose.locator('input[name="subject"]')).toHaveCount(0);
+  await compose.locator('textarea[name="body"]').fill(asked);
   await compose.locator('button.btn-primary').click();
-  await expect(page.locator('.chat .bubble-body', { hasText: 'Could the office call me back?' })).toBeVisible();
+  await expect(page.locator('.chat .bubble-body', { hasText: asked })).toBeVisible();
+  // the member's one office chat in this parish, as the office will find it
+  const conversation = await page.evaluate(
+    async p =>
+      (await (await fetch(`/api/parishes/${p}/inbox`, { credentials: 'same-origin' })).json())
+        .filter(c => c.kind === 'Office')
+        .sort((a, b) => String(b.lastMessageAt).localeCompare(String(a.lastMessageAt)))[0].id,
+    M.parishId
+  );
 
   const office = await device(browser, 133);
-  let conversation = '';
   try {
     const officeState = watch(office.page);
     // the operator opens the parish straight away (?parish=), as from its switcher
     await office.page.goto(M.baseUrl + '/index.html?parish=' + M.parishId);
     await signIn(office.page, officeState, M.accounts.operator, M.totpSecret, M.password, M.turnstile);
     await office.page.evaluate(() => (location.hash = '#/inbox'));
-    const row = office.page.locator('button.mail-row', { hasText: subject });
-    await row.click();
-    conversation = await row.getAttribute('data-open');
+    await office.page.locator(`button.mail-row[data-open="${conversation}"]`).click();
     // the member's side of the thread, and a reply box under it
-    await expect(
-      office.page.locator('.chat .bubble-body', { hasText: 'Could the office call me back?' })
-    ).toBeVisible();
+    await expect(office.page.locator('.chat .bubble-body', { hasText: asked })).toBeVisible();
     await office.page.locator('form[data-reply-form] textarea').fill('Yes, this afternoon.');
     await office.page.locator('[data-reply]').click();
     await expect(
@@ -100,8 +104,8 @@ test('a conversation opens as the whole thread, a reply arrives without a reload
 
   // The conversation's own address (the link its notice carries) opens the thread directly.
   await page.evaluate(([p, c]) => (location.hash = `#/mymessages/${p}/${c}`), [M.parishId, conversation]);
-  await expect(page.locator('.mail-head h2', { hasText: subject })).toBeVisible();
-  await expect(page.locator('.chat .bubble-body', { hasText: 'Could the office call me back?' })).toBeVisible();
+  await expect(page.locator('.mail-head h2')).toBeVisible();
+  await expect(page.locator('.chat .bubble-body', { hasText: asked })).toBeVisible();
   await expect(page.locator('.chat .bubble-body', { hasText: 'Yes, this afternoon.' })).toBeVisible();
   await settle(page, state);
   expect(state.problems, state.problems.join('\n')).toEqual([]);
@@ -113,11 +117,15 @@ test("the operator's Administration page shows the parish follow-up and the site
   await page.addInitScript(() => localStorage.setItem('pl-lang', 'en'));
   await page.goto(M.baseUrl + '/index.html');
   await signIn(page, state, M.accounts.operator, M.totpSecret, M.password, M.turnstile);
-  await page.evaluate(() => (location.hash = '#/workspace'));
-  const overview = page.locator('[data-platform-overview]');
-  await expect(overview.getByRole('heading', { name: 'Parish follow-up' })).toBeVisible();
-  await expect(overview.getByRole('heading', { name: 'Site analytics' })).toBeVisible();
-  await expect(overview.getByText('Recorded visits')).toBeVisible();
+  // each on its own Administration tab now (owner, 28 November 2026)
+  await page.getByRole('tab', { name: 'Parish follow-up' }).click();
+  await expect(
+    page.locator('[data-platform-overview]').getByRole('heading', { name: 'Parish follow-up' })
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Analytics' }).click();
+  const analytics = page.locator('[data-platform-overview]');
+  await expect(analytics.getByRole('heading', { name: 'Site analytics' })).toBeVisible();
+  await expect(analytics.getByText('Recorded visits')).toBeVisible();
   await settle(page, state);
   expect(state.problems, state.problems.join('\n')).toEqual([]);
 });

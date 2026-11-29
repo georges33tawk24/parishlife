@@ -144,7 +144,8 @@ export async function hydrate({ progressive = false, route = '' } = {}) {
     };
     const people = MODULES.filter(m => m.keys.includes('PEOPLE'));
     const peopleReady = Promise.all(people.map(m => load(m).then(() => settle(m))));
-    const opened = MODULES.filter(m => !people.includes(m) && m.routes.includes(route));
+    // with the opened page: the account's own colours (no collections, one small request), so the first paint is in them
+    const opened = MODULES.filter(m => !people.includes(m) && (m.routes.includes(route) || !m.keys.length));
     const start = m => load(m, m.needs?.includes('PEOPLE') ? { people: peopleReady } : {}).then(() => settle(m));
     await Promise.all([peopleReady, ...opened.map(start)]);
     const rest = MODULES.filter(m => !people.includes(m) && !opened.includes(m));
