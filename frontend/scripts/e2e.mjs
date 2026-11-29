@@ -3,7 +3,9 @@
    pages and fixture accounts for every role), runs Playwright, then stops the host, which deletes its
    temporary data.
    Main steps: build (skip with --no-build), start the host and wait for "E2E READY", run the tests with
-   E2E_MANIFEST set, close the host's stdin. Turnstile runs with Cloudflare's test keys unless E2E_TURNSTILE=0. Extra arguments go to Playwright (for example --grep priest).
+   E2E_MANIFEST set, close the host's stdin. A full run (no extra arguments) is split into E2E_PARTS parts (default 3) that run
+   at once, each with its own host on its own port and its own fixture data; output lines carry their part. A run given
+   arguments (a --grep, a file, a --shard) is one part. Turnstile runs with Cloudflare's test keys unless E2E_TURNSTILE=0. Extra arguments go to Playwright (for example --grep priest).
    The host's certificate (the untrusted local development certificate) is accepted by its public-key hash only (E2E_CERT_SPKI):
    Chromium then fetches the service-worker script from the test host, and nothing else is trusted; no system setting changes. */
 import { spawn, spawnSync } from 'node:child_process';
@@ -21,10 +23,61 @@ const build = !args.includes('--no-build');
 const extra = args.filter(a => a !== '--no-build');
 const port = process.env.E2E_PORT || '7311';
 const shell = process.platform === 'win32';
+const parts = Number(process.env.E2E_PART ? 1 : process.env.E2E_PARTS || (extra.length ? 1 : 3));
 
 if (build) {
   const built = spawnSync('npm', ['run', 'build'], { cwd: frontend, stdio: 'inherit', shell });
   if (built.status !== 0) process.exit(built.status ?? 1);
+}
+
+if (parts > 1) {
+  // the host is built once here: three `dotnet run` builds of one project at the same moment would fight over its files
+  const built = spawnSync('dotnet', ['build', join(repo, 'ParishLife.EndToEnd'), '-v', 'q', '-nologo'], {
+    cwd: repo,
+    stdio: 'inherit',
+    shell
+  });
+  if (built.status !== 0) process.exit(built.status ?? 1);
+  const codes = await Promise.all(
+    Array.from({ length: parts }, (_, i) => {
+      const part = i + 1;
+      const child = spawn(
+        process.execPath,
+        [
+          fileURLToPath(import.meta.url),
+          '--no-build',
+          `--shard=${part}/${parts}`,
+          '--reporter=line',
+          `--output=test-results/part-${part}`
+        ],
+        {
+          cwd: frontend,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...process.env, E2E_PART: String(part), E2E_PORT: String(Number(port) + i) }
+        }
+      );
+      const prefix = stream => {
+        let rest = '';
+        stream.on('data', chunk => {
+          const lines = (rest + chunk).split('\n');
+          rest = lines.pop();
+          for (const line of lines) if (line.trim()) console.log(`[part ${part}] ${line}`);
+        });
+      };
+      prefix(child.stdout);
+      prefix(child.stderr);
+      return new Promise(resolve => child.on('exit', code => resolve(code ?? 1)));
+    })
+  );
+  console.log(
+    codes.every(code => code === 0)
+      ? 'All parts passed.'
+      : `Parts failed: ${codes
+          .map((c, i) => (c ? i + 1 : ''))
+          .filter(Boolean)
+          .join(', ')}`
+  );
+  process.exit(codes.find(code => code !== 0) ?? 0);
 }
 
 const work = mkdtempSync(join(tmpdir(), 'parishlife-e2e-run-'));
@@ -33,6 +86,7 @@ const host = spawn(
   'dotnet',
   [
     'run',
+    ...(process.env.E2E_PART ? ['--no-build'] : []),
     '--project',
     join(repo, 'ParishLife.EndToEnd'),
     '--',
