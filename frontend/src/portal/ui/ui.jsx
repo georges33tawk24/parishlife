@@ -7,6 +7,7 @@ import { Icon } from './icons.jsx';
 import { t, isAr, usd, lbp, num, fmtDate } from '../../lib/i18n.js';
 import { RATE, PHOTOS, initials, person } from '../model/data.js';
 import { htmlAttrs } from './html.js';
+import { onPreloadError } from '../../lib/stale-build.js';
 import { Select } from './components.jsx';
 
 /* ---------- page furniture ---------- */
@@ -80,6 +81,7 @@ export function ListSkeleton({ rows = 4, label }) {
 
 /* A screen that throws while drawing, or whose file cannot be downloaded (offline, or a new version was
    deployed meanwhile), shows what happened and a way on instead of a blank page. The rail stays usable. */
+const DOWNLOAD = /dynamically imported module|Importing a module script failed|ChunkLoadError/i;
 export class ScreenBoundary extends Component {
   state = { error: null };
   static getDerivedStateFromError(error) {
@@ -87,13 +89,13 @@ export class ScreenBoundary extends Component {
   }
   componentDidCatch(error) {
     console.error('Screen failed to draw:', error); // the browser console is the only trace; nothing is sent
+    // a file a deploy removed: take the new build once (lib/stale-build.js), even where Vite raised no event
+    if (DOWNLOAD.test(String(error?.message))) onPreloadError();
   }
   render() {
     if (!this.state.error) return this.props.children;
     const offline = navigator.onLine === false;
-    const download = /dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(
-      String(this.state.error?.message)
-    );
+    const download = DOWNLOAD.test(String(this.state.error?.message));
     return (
       <div className="empty" role="alert">
         <span className="glyph">

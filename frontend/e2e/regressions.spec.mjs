@@ -2,7 +2,8 @@
    the fix.
    Main checks: signing out removes the account-linked browser storage (03, 06 handoff 2); the authenticator step takes the focus
    and starts empty (05 B4); the sign-in page honours ?lang=ar (05 B1); a failed save says so and rolls the screen back to what
-   the API stored (04 item 5, 05 C1); and it keeps the dialog and the typed text (05 C6). */
+   the API stored (04 item 5, 05 C1); and it keeps the dialog and the typed text (05 C6); a page whose script file a deploy removed
+   reloads once and opens instead of "This page could not open" (owner, 30 November 2026). */
 import { expect } from '@playwright/test';
 import { client, manifest, settle, signIn, test, totp, turnstileToken, watch } from './support.mjs';
 
@@ -123,4 +124,23 @@ test('a failed save says so and the screen shows what the API stored', async ({ 
 test('a failed save keeps the dialog open with what was typed', async ({ page }) => {
   await failedMeetingSave(page, 74);
   await expect(page.locator('#me_title')).toHaveValue('Renamed while offline', { timeout: 5000 });
+});
+
+test('a page whose script file a deploy removed reloads the tab once and opens', async ({ page }) => {
+  await client(page, 145);
+  const state = watch(page);
+  await page.goto(M.baseUrl + '/index.html');
+  await signIn(page, state, M.accounts.treasurer, M.totpSecret, M.password, M.turnstile);
+  // the tab still names a file the server no longer has: the first download fails as after a deploy
+  let asked = 0;
+  await page.route(/\/assets\/app\/finance-[^/]+\.js$/, route =>
+    asked++ ? route.fallback() : route.fulfill({ status: 404, body: '' })
+  );
+  const reloaded = page.waitForEvent('load');
+  await page.evaluate(() => (location.hash = '#/finance'));
+  await reloaded;
+  await expect(page.locator('.main h1').first()).toBeVisible();
+  await expect(page.getByText('This page could not open')).toHaveCount(0);
+  expect(asked).toBeGreaterThanOrEqual(2);
+  expect(new URL(page.url()).hash).toBe('#/finance');
 });
