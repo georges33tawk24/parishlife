@@ -1,5 +1,5 @@
 // Purpose: exposes private representative proposals and bishop decisions for factual parish jurisdiction.
-// Main functions: Propose, Pending, Get, Decide delegate authority, evidence and concurrency checks to ParishJurisdictionService.
+// Main functions: Propose, Pending, Get, Decide, Move (a super admin moves a placed church) delegate authority, evidence and concurrency checks to ParishJurisdictionService.
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +23,10 @@ public class ParishJurisdictionController(ParishJurisdictionService service) : C
     [HttpGet("{proposalId:guid}")]
     public async Task<ActionResult<Versioned<ParishJurisdictionProposalDto>>> Get(Guid parishId, Guid proposalId, CancellationToken ct)
         => Ok(await service.GetAsync(Guard.Id(parishId), Guard.Id(proposalId), ct));
+
+    [HttpPost("~/api/parishes/{parishId:guid}/jurisdiction/move")]
+    public async Task<ActionResult<ParishJurisdictionProposalDto>> Move(Guid parishId, MoveParishJurisdictionDto request, CancellationToken ct)
+        => Ok(await service.MoveAsync(Guard.Id(parishId), request, ct));
 
     [HttpPost("{proposalId:guid}/decision")]
     public async Task<ActionResult<ParishJurisdictionProposalDto>> Decide(Guid parishId, Guid proposalId, DecideParishJurisdictionDto request, CancellationToken ct)

@@ -1,7 +1,7 @@
 // Purpose: Declares the IParishRepository boundary used by backend services without exposing provider
 // implementation details.
 // Main functions: GetAsync, GetGrantAsync, RegisterAsync, VerifyAsync, GrantAsync, RevokeAsync, GetCoveragesAsync,
-// ActivateCoverageAsync, RegisterArchdioceseAsync, GetArchdioceseAsync, VerifyArchdioceseAsync, SetBillingRepresentativeAsync,
+// ActivateCoverageAsync, RegisterArchdioceseAsync, RemoveArchdioceseAsync, GetArchdioceseAsync, VerifyArchdioceseAsync, SetBillingRepresentativeAsync,
 // ProposeAssociationAsync, GetAssociationAsync, DecideAssociationAsync, EndAssociationAsync, GetPayerScheduleAsync.
 
 using ParishLife.Api.Models;
@@ -29,7 +29,7 @@ public interface IParishRepository
     Task<Parish> UpdateDetailsAsync(string parishId, string version, string name, string locality, string contact, Operation operation, CancellationToken ct) => throw new NotSupportedException();
     Task<Parish> RemoveUnverifiedAsync(string parishId, string version, string reason, Operation operation, CancellationToken ct) => throw new NotSupportedException();
     Task<Archdiocese> UpdateArchdioceseAsync(string id, string version, string name, string locality, Operation operation, CancellationToken ct) => throw new NotSupportedException();
-    Task<Archdiocese> RemoveUnverifiedArchdioceseAsync(string id, string version, string reason, Operation operation, CancellationToken ct) => throw new NotSupportedException();
+    Task<Archdiocese> RemoveArchdioceseAsync(string id, string version, string reason, Operation operation, CancellationToken ct) => throw new NotSupportedException();
 
     Task<Archdiocese> SetBillingRepresentativeAsync(string id, string version, string accountId, Operation operation, CancellationToken ct);
     Task<AssociationRequest> ProposeAssociationAsync(string parishId, string version, string archdioceseId, Operation operation, CancellationToken ct);

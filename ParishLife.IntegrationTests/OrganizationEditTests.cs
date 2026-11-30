@@ -1,6 +1,8 @@
-// Purpose: checks that a super admin corrects a church's and an archdiocese's details and deletes only registrations that were never
-// verified (owner, 29 November 2026: "CRUD for archdiocese and parishes"); anyone else is refused.
-// Main tests: A_super_admin_corrects_details_and_deletes_only_unverified_registrations.
+// Purpose: checks that a super admin corrects a church's and an archdiocese's details, deletes church registrations only before
+// verification (owner, 29 November 2026: "CRUD for archdiocese and parishes"), and deletes a duplicate archdiocese, verified or not,
+// once its church has been moved to another (owner, 30 November 2026); anyone else is refused.
+// Main tests: A_super_admin_corrects_details_and_deletes_only_unverified_registrations;
+// A_duplicate_archdiocese_is_deleted_once_its_church_is_moved_to_the_other.
 
 using Microsoft.Extensions.DependencyInjection;
 using ParishLife.Api.DTOs.Organizations;
@@ -56,9 +58,6 @@ public class OrganizationEditTests
         Assert.Equal("Archeparchy of Beirut", (await service.UpdateArchdioceseAsync(archdiocese.Id, Edit(await ArchVersion(), "Archeparchy of Beirut"), default)).Name);
         Assert.Equal("Archeparchy of Beirut", await service.ArchdioceseNameAsync(archdiocese.Id, default)); // what a church's own pages show
         Assert.Null(await service.ArchdioceseNameAsync(null, default));
-        var stale = await ArchVersion();
-        await service.VerifyArchdioceseAsync(archdiocese.Id, new VerifyParishDto { OperationId = Guid.NewGuid(), Version = stale, EvidenceReference = "isolated verification" }, default);
-        Assert.Equal("verified_archdiocese", (await Assert.ThrowsAsync<DomainException>(() => service.RemoveArchdioceseAsync(archdiocese.Id, Remove(stale), default))).Code);
         var spare = await service.RegisterArchdioceseAsync(new RegisterArchdioceseDto { OperationId = Guid.NewGuid(), Name = "Spare", Locality = "Fixture" }, default);
         await service.RemoveArchdioceseAsync(spare.Id, Remove((await repository.GetArchdioceseAsync(spare.Id, default))!.Version), default);
         Assert.Null(await repository.GetArchdioceseAsync(spare.Id, default));
@@ -72,5 +71,62 @@ public class OrganizationEditTests
         fixture.As(fixture.FirstAdmin);
         Assert.Equal("Saint Charbel", (await repository.GetAsync(church.Id, default))!.Value.Name);
         Assert.NotNull(await repository.GetAsync(other.Id, default));
+    }
+
+    [Fact]
+    public async Task A_duplicate_archdiocese_is_deleted_once_its_church_is_moved_to_the_other()
+    {
+        await using var fixture = new LocalBackendFixture();
+        await fixture.InitializeAsync();
+        fixture.As(fixture.FirstAdmin);
+        var service = fixture.Services.GetRequiredService<ParishService>();
+        var jurisdiction = fixture.Services.GetRequiredService<ParishJurisdictionService>();
+        var repository = fixture.Services.GetRequiredService<IParishRepository>();
+        async Task<Archdiocese> Verified(string name)
+        {
+            var made = await service.RegisterArchdioceseAsync(new RegisterArchdioceseDto { OperationId = Guid.NewGuid(), Name = name, Locality = "Beirut" }, default);
+            await service.VerifyArchdioceseAsync(made.Id, new VerifyParishDto
+            {
+                OperationId = Guid.NewGuid(), Version = (await repository.GetArchdioceseAsync(made.Id, default))!.Version, EvidenceReference = "isolated verification"
+            }, default);
+            return made;
+        }
+        var original = await Verified("Maronite Archdiocese of Beirut");
+        var duplicate = await Verified("Maronite Archeparchy of Beirut");
+        var church = await service.RegisterAsync(new RegisterParishDto
+        {
+            OperationId = Guid.NewGuid(), Name = "Test Parish", Locality = "Beirut", Contact = "Fixture representative", ArchdioceseId = Guid.Parse(duplicate.Id)
+        }, default);
+        RemoveOrganizationDto Remove(string version) => new() { OperationId = Guid.NewGuid(), Version = version, Reason = "Registered twice" };
+        async Task<string> DuplicateVersion() => (await repository.GetArchdioceseAsync(duplicate.Id, default))!.Version;
+
+        // a church still under it: refused, and nothing changes
+        var duplicateVersion = await DuplicateVersion();
+        Assert.Equal("archdiocese_in_use", (await Assert.ThrowsAsync<DomainException>(() => service.RemoveArchdioceseAsync(duplicate.Id, Remove(duplicateVersion), default))).Code);
+        Assert.NotNull(await repository.GetArchdioceseAsync(duplicate.Id, default));
+
+        // the church moves in one step, with the password and authenticator code; not to where it already is, and not by anyone else
+        MoveParishJurisdictionDto Move(string version, string to) => new()
+        {
+            OperationId = Guid.NewGuid(), Version = version, ArchdioceseId = Guid.Parse(to), Reason = "Same archdiocese registered twice",
+            CurrentPassword = "isolated-fixture-long-password", CurrentCode = RealIdentityWorkflowTests.FixtureCode()
+        };
+        async Task<string> ChurchVersion() => (await repository.GetAsync(church.Id, default))!.Version;
+        var churchVersion = await ChurchVersion();
+        fixture.As(fixture.Other);
+        await Assert.ThrowsAsync<DomainException>(() => jurisdiction.MoveAsync(church.Id, Move(churchVersion, original.Id), default));
+        fixture.As(fixture.FirstAdmin);
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => jurisdiction.MoveAsync(church.Id, Move(churchVersion, duplicate.Id), default))).Code);
+        var moved = await jurisdiction.MoveAsync(church.Id, Move(await ChurchVersion(), original.Id), default);
+        Assert.Equal(("Accepted", original.Id), (moved.Status, moved.ArchdioceseId));
+        var placed = (await repository.GetAsync(church.Id, default))!.Value;
+        Assert.Equal((original.Id, moved.Id, ParishStatus.Verified), (placed.JurisdictionArchdioceseId, placed.JurisdictionProposalId, placed.Status));
+
+        // now nothing depends on the duplicate: deleted, though verified; the original stays with its church
+        await service.RemoveArchdioceseAsync(duplicate.Id, Remove(await DuplicateVersion()), default);
+        Assert.Null(await repository.GetArchdioceseAsync(duplicate.Id, default));
+        Assert.NotNull(await repository.GetArchdioceseAsync(original.Id, default));
+        Assert.Equal("archdiocese_in_use", (await Assert.ThrowsAsync<DomainException>(async () =>
+            await service.RemoveArchdioceseAsync(original.Id, Remove((await repository.GetArchdioceseAsync(original.Id, default))!.Version), default))).Code);
     }
 }

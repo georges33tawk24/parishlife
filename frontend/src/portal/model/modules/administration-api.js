@@ -134,6 +134,9 @@ export const pendingAssociations = id =>
 /* how far the church's setup has come (ParishSetupDto: one yes/no per step, and complete) */
 export const parishSetup = id => api(`parishes/${e(id)}/setup`);
 export const getJurisdiction = (id, proposalId) => api(`parishes/${e(id)}/jurisdiction-proposals/${e(proposalId)}`);
+/* A super admin moves a placed church to another archdiocese in one step (MoveParishJurisdictionDto: version,
+   archdioceseId, reason, currentPassword, currentCode). */
+export const moveJurisdiction = (id, body) => api(`parishes/${e(id)}/jurisdiction/move`, 'POST', op(body));
 export const decideJurisdiction = (id, proposalId, body) =>
   api(`parishes/${e(id)}/jurisdiction-proposals/${e(proposalId)}/decision`, 'POST', op(body));
 

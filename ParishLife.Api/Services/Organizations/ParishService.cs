@@ -6,11 +6,13 @@
 // Main functions: RegisterAsync, GetAsync, VerifyAsync, GrantAsync, RevokeAsync,
 // RegisterArchdioceseAsync, VerifyArchdioceseAsync, ProposeAssociationAsync, DecideAssociationAsync,
 // GetAssociationAsync, GetArchdioceseAsync, InspectVerificationAsync, InspectArchdioceseVerificationAsync,
-// EndAssociationAsync, UpdateAsync, RemoveAsync, UpdateArchdioceseAsync, RemoveArchdioceseAsync (a super admin corrects details or
-// deletes a registration that was never verified).
+// EndAssociationAsync, UpdateAsync, RemoveAsync, UpdateArchdioceseAsync (a super admin corrects details or deletes a church registration
+// that was never verified), RemoveArchdioceseAsync (a super admin deletes an archdiocese, verified or not, once no church, bishop or staff
+// appointment depends on it).
 
 using ParishLife.Api.Authorization;
 using ParishLife.Api.DTOs.Organizations;
+using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Repositories.Organizations;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Interfaces.Services.Organizations;
@@ -20,7 +22,7 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Organizations;
 
 public sealed class ParishService(IParishRepository repository, IParishAccess access, ICurrentActor actor, IPlatformAccess platform, IAccountDirectory accounts,
-    ChurchAdministrationAuthority church, TimeProvider clock)
+    ChurchAdministrationAuthority church, TimeProvider clock, IParishDirectory directory, IRecordTransactions records)
 {
     public async Task<Parish> RegisterAsync(RegisterParishDto request, CancellationToken ct)
     {
@@ -139,10 +141,26 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
             actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
+    // A duplicate archdiocese is deleted even once verified (owner, 30 November 2026: "one cannot delete an archdiocese, there are 2
+    // identical ones"), but only when nothing depends on it: no church placed under or billed to it (move them first), no bishop and no
+    // current or pending appointment. The record of who deleted it and why is kept.
     public async Task RemoveArchdioceseAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
     {
         await platform.RequireOperatorAsync(ct);
-        await repository.RemoveUnverifiedArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+        var churches = (await directory.AllAsync(ct)).Count(p => p.JurisdictionArchdioceseId == id || p.RegisteredArchdioceseId == id);
+        if (churches > 0)
+            throw new DomainException("archdiocese_in_use", churches == 1
+                ? "A church is under or billed to this archdiocese. Move it to another archdiocese first."
+                : $"{churches} churches are under or billed to this archdiocese. Move them to another archdiocese first.", FailureKind.Conflict);
+        var scope = new RecordScope { Area = RecordArea.Archdiocese, OwnerId = id };
+        var now = clock.GetUtcNow();
+        if (await records.ReadAsync<BishopSeat>(scope, "bishopSeat", ct) is not null
+            || (await records.CollectAsync<BishopAppointment>(scope, "bishopAppointment", ct, 200))
+                .Any(a => a.Value.Status is "PendingReview" or "Invited" && a.Value.AcceptBy > now)
+            || (await records.CollectAsync<StaffAppointment>(scope, "staffAppointment", ct, 500))
+                .Any(a => a.Value.Status is "Invited" or "Accepted" or "Suspended" && (a.Value.EndsAt is null || a.Value.EndsAt > now)))
+            throw new DomainException("archdiocese_in_use", "This archdiocese still has a bishop or staff appointments. End them first.", FailureKind.Conflict);
+        await repository.RemoveArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
     public async Task<Archdiocese> RegisterArchdioceseAsync(RegisterArchdioceseDto request, CancellationToken ct)

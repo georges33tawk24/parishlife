@@ -326,13 +326,39 @@ function Organizations({ data, reload, mode = 'lists' }) {
         (kind === 'parish' ? A.updateParish : A.updateArchdiocese)(org.id, await versionOf(org, kind), v),
       done: reload
     });
-  const removeRegistration = (org, kind) =>
-    openForm({
-      title: L('Delete registration', 'حذف التسجيل') + ' · ' + org.name,
-      intro: L(
-        'It was never verified, so nothing belongs to it yet. The record of who registered and deleted it is kept.',
-        'لم يُوثَّق قط، فلا شيء تابع له بعد. يُحفظ سجل من سجّله ومن حذفه.'
-      ),
+  /* A verified archdiocese is deleted too, once no church is under or billed to it and it has no bishop or staff appointment
+     (owner, 30 November 2026: two identical archdioceses); its churches are moved first with "Move to another archdiocese". */
+  const removeRegistration = (org, kind) => {
+    const churches =
+      kind === 'archdiocese'
+        ? parishes.filter(p => p.jurisdictionArchdioceseId === org.id || p.registeredArchdioceseId === org.id).length
+        : 0;
+    if (churches)
+      return toast(
+        L('Move its churches first', 'انقل كنائسها أولاً'),
+        L(
+          `${churches === 1 ? 'A church is' : churches + ' churches are'} under or billed to ${org.name}. Use “Move to another archdiocese” on ${churches === 1 ? 'it' : 'each'}, then delete.`,
+          `${churches === 1 ? 'كنيسة تابعة' : churches + ' كنائس تابعة'} لـ${org.name} أو مفوترة عليها. استعمل «نقل إلى أبرشية أخرى» ثم احذف.`
+        ),
+        'warning'
+      );
+    return openForm({
+      title:
+        (kind === 'archdiocese' && org.verified
+          ? L('Delete archdiocese', 'حذف الأبرشية')
+          : L('Delete registration', 'حذف التسجيل')) +
+        ' · ' +
+        org.name,
+      intro:
+        kind === 'archdiocese' && org.verified
+          ? L(
+              'No church is under it any more. It is deleted for good; the record of who deleted it and why is kept.',
+              'لم تعد أي كنيسة تابعة لها. تُحذف نهائياً؛ ويُحفظ سجل من حذفها ولماذا.'
+            )
+          : L(
+              'It was never verified, so nothing belongs to it yet. The record of who registered and deleted it is kept.',
+              'لم يُوثَّق قط، فلا شيء تابع له بعد. يُحفظ سجل من سجّله ومن حذفه.'
+            ),
       fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }],
       label: L('Delete', 'حذف'),
       saved: L('Deleted', 'حُذف'),
@@ -344,6 +370,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
         reload();
       }
     });
+  };
   const changeStatus = p =>
     openForm({
       title: L('Operating status', 'الحالة التشغيلية') + ' · ' + p.name,
@@ -493,6 +520,35 @@ function Organizations({ data, reload, mode = 'lists' }) {
       done: reload
     });
   };
+  /* Move to another archdiocese: a super admin moves a placed church in one step (owner, 30 November 2026), so a duplicate
+     archdiocese can then be deleted. The bishop and staff of the new archdiocese take authority over it from then on. */
+  const move = p => {
+    const targets = verifiedArch.filter(a => a.id !== p.jurisdictionArchdioceseId);
+    if (!targets.length) return noArch();
+    openForm({
+      title: L('Move to another archdiocese', 'نقل إلى أبرشية أخرى') + ' · ' + p.name,
+      intro: L(
+        `Now under ${archName(p.jurisdictionArchdioceseId)}. From the move, the new archdiocese's bishop and staff act for it. Your password and authenticator code confirm it.`,
+        `تابعة الآن لـ${archName(p.jurisdictionArchdioceseId)}. منذ النقل يتولّى أسقف الأبرشية الجديدة وموظفوها أمرها. تؤكّد ذلك كلمة مرورك ورمز المصادقة.`
+      ),
+      fields: [
+        { ...archField, value: targets[0].id, options: targets.map(a => [a.id, a.name || a.id]) },
+        { name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' },
+        ...proofFields
+      ],
+      label: L('Move', 'نقل'),
+      saved: L('Moved', 'نُقلت'),
+      save: async v =>
+        A.moveJurisdiction(p.id, {
+          version: (await A.getParish(p.id)).version,
+          archdioceseId: v.archdioceseId,
+          reason: v.reason,
+          currentPassword: v.currentPassword,
+          currentCode: v.currentCode
+        }),
+      done: reload
+    });
+  };
   const decidePlacement = (p, waiting, accept) =>
     openForm({
       title: (accept ? L('Accept', 'قبول') : L('Decline', 'رفض')) + ' · ' + p.name,
@@ -556,7 +612,9 @@ function Organizations({ data, reload, mode = 'lists' }) {
         { label: L('Set up this church', 'إعداد هذه الكنيسة'), icon: 'forms', fn: () => openSetup(p) },
         ...(!p.jurisdictionArchdioceseId
           ? [{ label: L('Place under an archdiocese', 'إلحاق بأبرشية'), icon: 'cross', fn: () => place(p) }]
-          : []),
+          : operator
+            ? [{ label: L('Move to another archdiocese', 'نقل إلى أبرشية أخرى'), icon: 'cross', fn: () => move(p) }]
+            : []),
         ...(!p.registeredArchdioceseId
           ? [{ label: L('Bill to an archdiocese', 'فوترة على أبرشية'), icon: 'card', fn: () => billTo(p) }]
           : []),
@@ -643,11 +701,13 @@ function Organizations({ data, reload, mode = 'lists' }) {
                           ]
                         : []),
                       { label: L('Copy reference', 'نسخ المرجع'), icon: 'link', fn: () => copy(a.id) },
-                      ...(operator && !a.verified
+                      ...(operator
                         ? [
                             { sep: true },
                             {
-                              label: L('Delete registration', 'حذف التسجيل'),
+                              label: a.verified
+                                ? L('Delete archdiocese', 'حذف الأبرشية')
+                                : L('Delete registration', 'حذف التسجيل'),
                               icon: 'trash',
                               danger: true,
                               fn: () => removeRegistration(a, 'archdiocese')

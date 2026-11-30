@@ -2,7 +2,7 @@
 // conditional/idempotent writes.
 // Main functions: P, A, GetAsync, GrantId, GetGrantAsync, RegisterAsync, VerifyAsync, GrantAsync, RevokeAsync,
 // GetCoveragesAsync, ActivateCoverageAsync, GrantFreeCoverageAsync, GetArchdioceseAsync, RegisterArchdioceseAsync, VerifyArchdioceseAsync,
-// UpdateDetailsAsync, RemoveUnverifiedAsync, UpdateArchdioceseAsync, RemoveUnverifiedArchdioceseAsync,
+// UpdateDetailsAsync, RemoveUnverifiedAsync, UpdateArchdioceseAsync, RemoveArchdioceseAsync,
 // ProposeAssociationAsync, GetAssociationAsync, DecideAssociationAsync, EndAssociationAsync, GetPayerScheduleAsync, CommitOrReplay,
 // Missing.
 
@@ -211,15 +211,14 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
     }
 
     // An archdiocese never verified has no bishop, staff or churches (all need verification): it goes, its receipts and audit stay.
-    public async Task<Archdiocese> RemoveUnverifiedArchdioceseAsync(string id, string version, string reason, Operation operation, CancellationToken ct)
+    // Deletes the archdiocese row, verified or not; ParishService first checks that no church, bishop or staff appointment depends on it.
+    public async Task<Archdiocese> RemoveArchdioceseAsync(string id, string version, string reason, Operation operation, CancellationToken ct)
     {
         var key = A(id);
         if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
             return prior;
         var organization = await GetArchdioceseAsync(id, ct) ?? throw Missing();
-        if (organization.Value.Verified)
-            throw new DomainException("verified_archdiocese", "Only an archdiocese that was never verified can be deleted.", FailureKind.Conflict);
-        return await CommitOrReplay(documents.Batch(C, key).DeleteItem("organization", version).CreateItem(Receipt(key, operation, organization.Value)).CreateItem(Audit(key, operation, "archdiocese.remove_unverified", id, reason)), key, operation, organization.Value, ct);
+        return await CommitOrReplay(documents.Batch(C, key).DeleteItem("organization", version).CreateItem(Receipt(key, operation, organization.Value)).CreateItem(Audit(key, operation, organization.Value.Verified ? "archdiocese.remove" : "archdiocese.remove_unverified", id, reason)), key, operation, organization.Value, ct);
     }
 
     // Names the archdiocese's billing representative: one conditional replace with its receipt and audit row (who named whom, never secrets).
