@@ -205,7 +205,7 @@ const saving = busy =>
 /* After a save only the modules whose collections changed are read again, with the modules that name people from them; the
    rest of the parish stays as loaded (owner, 30 November 2026: every save reloaded every module, about 70 requests, so a third
    save within a minute reached the API's 200-a-minute limit and the form hung). A change no module owns reloads everything. */
-async function reload(changed) {
+export async function reload(changed) {
   const parish = session.parishes.find(p => p.id === session.parishId);
   const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));
   if (!parish || !touched.length || changed.some(k => !owned().has(k))) return hydrate();

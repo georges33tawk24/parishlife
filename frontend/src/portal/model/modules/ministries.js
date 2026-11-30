@@ -788,9 +788,13 @@ export async function ministryAction(ministryId, action, reason) {
 
 /* A step on a join application in the group's roster tab: approve (priest) or recommend (leader), decline
    (priest) or return for information (leader). */
+/* The priest's decisions on join applications. A super admin takes them too (the API's ClergyAuthority lets a platform
+   operator through), so a parish with no priest account yet is not left with applications nobody can decide. */
+export const decidesAsPriest = parish =>
+  !!parish?.roles?.includes('priest') || session.accountUser?.role === 'super_admin';
+
 export function applicationAction(ministryId, application, action, { reference = '', reason = '' } = {}) {
-  const parish = session.parishes.find(p => p.id === session.parishId),
-    priest = !!parish?.roles?.includes('priest');
+  const priest = decidesAsPriest(session.parishes.find(p => p.id === session.parishId));
   const step =
     action === 'approve'
       ? application.status === 'WithdrawalRequested'
@@ -907,7 +911,7 @@ export async function ministryRequests(names = {}) {
                   name: names[a.value.personId] || '',
                   own: false,
                   canReview: true,
-                  priest: !!open.roles?.includes('priest')
+                  priest: decidesAsPriest(open)
                 })
               );
         }

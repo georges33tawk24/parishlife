@@ -657,6 +657,16 @@ await hydrate();
   });
   [[, p1, b1]] = writes();
   assert.deepEqual([b1.action, b1.reason], ['return', 'Needs consent form']);
+  // a super admin, here only through the platform (office role), decides as the priest: the API lets an operator through
+  signedIn(session, { roles: ['parish_admin'] });
+  const account = session.accountUser;
+  session.accountUser = { ...account, role: 'super_admin' };
+  await ministries.applicationAction(M1, { id: 'ap1', status: 'AwaitingPriest', version: 'av1' }, 'approve', {
+    reference: 'Office form 30 Nov'
+  });
+  [[, p1, b1]] = writes();
+  assert.equal(b1.action, 'approve');
+  session.accountUser = account;
   signedIn(session, { roles: ['priest'] });
 }
 

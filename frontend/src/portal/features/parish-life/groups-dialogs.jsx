@@ -6,7 +6,8 @@ import { S, go, me, is } from '../../model/store.js';
 import { toast, openDrawer, openModal, closeOverlays, Who, openMenu } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
-import { persist, hydrate } from '../../model/persist.js';
+import { persist, reload } from '../../model/persist.js';
+import { keys as GROUP_KEYS, decidesAsPriest } from '../../model/modules/ministries.js';
 import { session } from '../../model/api.js';
 import {
   ministryAction,
@@ -93,7 +94,7 @@ export function memberAdd(gid = curGroup()) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await hydrate();
+        await reload(GROUP_KEYS);
         closeOverlays();
         refresh();
         ok(L('Join requests created', 'أُنشئت طلبات الانتساب'), `${selected.length}`);
@@ -559,7 +560,7 @@ export function handover() {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await hydrate();
+        await reload(GROUP_KEYS);
         closeOverlays();
         refresh();
         ok(L('Handover completed', 'اكتمل التسليم'), nameOf(next));
@@ -662,7 +663,7 @@ function reasonDialog(title, sub, call) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await hydrate();
+        await reload(GROUP_KEYS);
         closeOverlays();
         refresh();
         ok(L('Done', 'تمّ'));
@@ -700,7 +701,7 @@ export function appointDialog(gid, pid, role) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await hydrate();
+        await reload(GROUP_KEYS);
         closeOverlays();
         refresh();
         ok(L('Appointed', 'تمّ التعيين'));
@@ -764,7 +765,7 @@ export function lifecycleStep(gid, action) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await hydrate();
+        await reload(GROUP_KEYS);
         closeOverlays();
         refresh();
         ok(L('Done', 'تمّ'));
@@ -777,7 +778,7 @@ export function lifecycleStep(gid, action) {
 export function joinDecision(gid, pid, action) {
   const request = D.groupInfo(gid).requests.find(r => r.p === pid);
   if (!request) return;
-  const priest = !!session.parishes.find(p => p.id === session.parishId)?.roles?.includes('priest');
+  const priest = decidesAsPriest(session.parishes.find(p => p.id === session.parishId));
   const approve = action === 'approve';
   openDrawer({
     title: approve ? L('Approve this request', 'قبول هذا الطلب') : L('Decline this request', 'رفض هذا الطلب'),
@@ -840,7 +841,7 @@ export function joinDecision(gid, pid, action) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await hydrate();
+        await reload(GROUP_KEYS);
         closeOverlays();
         refresh();
         ok(L('Done', 'تمّ'));
