@@ -1,6 +1,6 @@
 // Purpose: hosts the backend API with validated Azure services, account security, telemetry, and health checks.
 // Main flow: register services -> configure middleware (and the built frontend when published into wwwroot) -> map health/OpenAPI/controllers
-// -> run; no seeds or provisioning.
+// -> run, logging where the cold start spent its time; no seeds or provisioning.
 // Client address (rate limits, Turnstile, audit): when hosted, App Service's front end is the one proxy in front of Kestrel and appends the
 // caller's address to X-Forwarded-For. Only that one right-most hop is trusted (ForwardLimit 1), so addresses a client writes into the
 // header itself are ignored. Development (no proxy) trusts nothing unless ForwardedHeaders:Enabled is set.
@@ -17,6 +17,7 @@ using ParishLife.Api.Identity;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Middleware;
 
+var mainAt = DateTimeOffset.UtcNow;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddParishLifeTelemetry();
 builder.WebHost.ConfigureKestrel(options =>
@@ -151,5 +152,14 @@ app.MapGet("/health/ready", async (HealthCheckService health, CancellationToken 
 if (app.Configuration.GetValue("OpenApi:Enabled", app.Environment.IsDevelopment()))
     app.MapOpenApi().RequireAuthorization();
 app.MapControllers().RequireAuthorization();
+// Where a cold start spends its time (30 November 2026: on the B1 plan the site took 57–230 s to answer after a restart, and telemetry
+// sees only the last ~14 s). Compared with the container log's "Container is running", this splits the platform, the runtime's load
+// (process start to Main) and the app's own start (Main to listening).
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var process = new DateTimeOffset(System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime());
+    app.Logger.LogInformation("Startup: process began {ProcessStart:o}; Main after {MainSeconds:0.0} s; listening after {ReadySeconds:0.0} s",
+        process, (mainAt - process).TotalSeconds, (DateTimeOffset.UtcNow - process).TotalSeconds);
+});
 app.Run();
 public partial class Program;
