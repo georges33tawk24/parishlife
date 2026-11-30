@@ -173,6 +173,24 @@ public class MinistryApplicationTests
         await Assert.ThrowsAsync<DomainException>(() => s.Applications.RosterAsync(s.Parish, group.Id, 25, null, default));
     }
 
+    // The office adds a person who asked it to an approved ministry that is closed to public applications; people applying for
+    // themselves still need open applications, and the priest still approves (owner, 30 November 2026).
+    [Fact]
+    public async Task The_office_adds_a_person_to_an_approved_ministry_closed_to_public_applications()
+    {
+        await using var f = new LocalBackendFixture(); await f.InitializeAsync();
+        var s = await MinistryScenario.CreateAsync(f); var group = await s.MinistryAsync(open: false); var member = await s.LinkedApplicantAsync();
+        f.As(member.AccountId, mfa: false);
+        await Assert.ThrowsAsync<DomainException>(() => s.Applications.ApplyAsync(s.Parish, group.Id,
+            new ApplyMinistryDto { OperationId = Guid.NewGuid(), Kind = "Join" }, default));
+        f.As(f.FirstAdmin);
+        var app = await s.Applications.ApplyAsync(s.Parish, group.Id,
+            new ApplyMinistryDto { OperationId = Guid.NewGuid(), Kind = "Join", PersonId = Guid.Parse(member.PersonId), RepresentationEvidence = "Asked at the office" }, default);
+        Assert.Equal("Approved", (await s.ApplicationActionAsync(group.Id, app.Id, "approve")).Status);
+        s.Use();
+        Assert.True(Assert.Single((await s.Applications.RosterAsync(s.Parish, group.Id, 25, null, default)).Items).Current);
+    }
+
     [Fact]
     public async Task Assisted_join_retains_provenance_and_independent_review_without_a_private_departure_backdoor()
     {

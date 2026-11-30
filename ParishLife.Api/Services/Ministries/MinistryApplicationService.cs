@@ -49,7 +49,12 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
         if (request.Kind == "Join")
         {
             await access.ModuleAsync(parish, ct);
-            if (group.Value.Status != "Active" || !group.Value.ApplicationsOpen)
+            // The office records a person's own request to join (their instruction kept as evidence) once the ministry is
+            // approved; open public intake governs only people applying for themselves (owner, 30 November 2026: the office's
+            // "Add member" was refused until public applications were opened).
+            if (group.Value.Status != "Active")
+                throw MinistryAccess.State("Approve the ministry before people join it.");
+            if (request.PersonId is null && !group.Value.ApplicationsOpen)
                 throw MinistryAccess.State("This ministry is not accepting new applications.");
         }
         else if (group.Value.Status is not ("Active" or "Archived"))

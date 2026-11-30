@@ -22,7 +22,7 @@ import {
 } from '../ui/ui.jsx';
 import { S, MOBILE_NAV, role, me, canSee, go, save, bus } from '../model/store.js';
 import { runAction } from './actions.jsx';
-import { hydrate, persist, saveFailed, loadFailures, pendingRoutes } from '../model/persist.js';
+import { hydrate, persist, savedAt, saveFailed, loadFailures, pendingRoutes } from '../model/persist.js';
 import { MODULES } from '../model/modules/index.js';
 /* the pages each module loads the data for (the rest, like the dashboard, gather from many) */
 // every page a module feeds, with or without parish collections (My account, the inbox): it redraws only when that module arrives
@@ -1110,13 +1110,19 @@ export function Portal() {
   /* ---------------- start, and what keeps it in step ---------------- */
   useEffect(() => {
     /* Every change re-renders through the bus, so that is where the parish is saved. */
+    /* Once a save has written, the page is drawn again from what the API stored: a new record then carries the API's id, not
+       the temporary one it was drawn with (owner, 30 November 2026: a new group opened as "Group not found"). */
+    const saveThen = draw => {
+      const before = savedAt();
+      persist().then(() => savedAt() !== before && draw());
+    };
     bus.refresh = () => {
       refresh();
-      persist();
+      saveThen(refresh);
     };
     bus.renderAll = () => {
       renderAll();
-      persist();
+      saveThen(renderAll);
     };
     bus.switchParish = switchParish;
     /* a module's data arrived in the background: redraw if this page shows it (its own page, or the dashboard and other
@@ -1154,6 +1160,9 @@ export function Portal() {
     document.addEventListener('visibilitychange', hidden);
     addEventListener('hashchange', route);
     document.addEventListener('parish-save-error', saveError);
+    const ended = () =>
+      loginScreen(t('Your session ended. Sign in again to carry on.', 'انتهت جلستك. سجّل الدخول مجدداً للمتابعة.'));
+    document.addEventListener('session-ended', ended);
     setLang(lang);
     (async () => {
       try {
@@ -1176,6 +1185,7 @@ export function Portal() {
       document.removeEventListener('visibilitychange', hidden);
       removeEventListener('hashchange', route);
       document.removeEventListener('parish-save-error', saveError);
+      document.removeEventListener('session-ended', ended);
     };
   }, []);
 

@@ -134,7 +134,13 @@ async function send(path, method, body, extra = {}) {
   // how long the API asks a refused request to wait (Retry-After, in seconds), at most a minute
   if (response.status === 429)
     error.retryAfter = Math.min(60, Number(response.headers.get('Retry-After')) || 0) * 1000 || undefined;
-  if (response.status === 401 && !path.startsWith('auth/login')) session.user = null;
+  if (response.status === 401 && !path.startsWith('auth/login')) {
+    const was = session.user;
+    session.user = null;
+    /* the session ended (it expired, or the account signed out elsewhere): the shell shows the sign-in page instead of a page
+       that still looks signed in but can no longer save (owner, 30 November 2026: "Create event" then did nothing) */
+    if (was && typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('session-ended'));
+  }
   throw error;
 }
 

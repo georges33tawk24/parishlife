@@ -11,6 +11,7 @@
    so the screens always show what is actually stored. */
 import * as D from './data.js';
 import { session, notConnected } from './api.js';
+import { t } from '../../lib/i18n.js';
 import { MODULES } from './modules/index.js';
 
 const KEYS = Object.keys(D).filter(k => k !== 'TODAY' && D[k] && typeof D[k] === 'object' && !(D[k] instanceof Date));
@@ -201,8 +202,56 @@ const owned = () => new Set([...MODULES.flatMap(m => m.keys), ...DERIVED]);
 const saving = busy =>
   typeof window !== 'undefined' && document.dispatchEvent(new CustomEvent('parish-saving', { detail: busy }));
 
+/* After a save only the modules whose collections changed are read again, with the modules that name people from them; the
+   rest of the parish stays as loaded (owner, 30 November 2026: every save reloaded every module, about 70 requests, so a third
+   save within a minute reached the API's 200-a-minute limit and the form hung). A change no module owns reloads everything. */
+async function reload(changed) {
+  const parish = session.parishes.find(p => p.id === session.parishId);
+  const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));
+  if (!parish || !touched.length || changed.some(k => !owned().has(k))) return hydrate();
+  const reread = new Set(touched.flatMap(m => m.keys));
+  const mods = MODULES.filter(m => touched.includes(m) || m.needs?.some(k => reread.has(k)));
+  const gen = ++generation;
+  const d = emptyParish(parish);
+  for (const k of KEYS) if (!mods.some(m => m.keys.includes(k))) d[k] = clone(D[k]); // what is not read again stays
+  const load = async (m, ready) => {
+    try {
+      await m.load(parish, d, ready);
+      for (const r of m.routes) loadFailures.delete(r);
+    } catch (error) {
+      if (error.status === 401) throw error;
+      for (const r of m.routes) loadFailures.set(r, error.message);
+    }
+  };
+  const first = mods.filter(m => m.keys.includes('PEOPLE'));
+  const people = Promise.all(first.map(m => load(m)));
+  await Promise.all([
+    people,
+    ...mods.filter(m => !first.includes(m)).map(m => load(m, m.needs?.includes('PEOPLE') ? { people } : {}))
+  ]);
+  if (gen !== generation) return true; // a newer load has taken over
+  for (const k of [...new Set([...mods.flatMap(m => m.keys), ...DERIVED])])
+    if (KEYS.includes(k)) {
+      applyKey(k, d[k]);
+      baseline[k] = clone(D[k]);
+    }
+  return true;
+}
+
 export function persist() {
-  if (!session.user) return Promise.resolve(false);
+  if (!session.user) {
+    // never a silent "not saved": the shell is showing the sign-in page by now (session-ended)
+    if (typeof document !== 'undefined')
+      document.dispatchEvent(
+        new CustomEvent('parish-save-error', {
+          detail: t(
+            "You're signed out, so this wasn't saved. Sign in again.",
+            'خرجت من حسابك، فلم يُحفظ هذا. سجّل الدخول مجدداً.'
+          )
+        })
+      );
+    return Promise.resolve(false);
+  }
   again = true;
   saving(true);
   if (running) return running;
@@ -234,7 +283,7 @@ export function persist() {
             })
           );
         }
-        await hydrate(); // the screens show what the API stored, and nothing it did not
+        await reload(changed); // the screens show what the API stored, and nothing it did not
         if (saved) lastSaved = new Date().toISOString();
       }
       saveFailed = !ok;
