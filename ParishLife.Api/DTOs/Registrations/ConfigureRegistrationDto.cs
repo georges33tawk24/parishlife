@@ -36,7 +36,8 @@ public class ConfigureRegistrationDto
 
     public bool ConsentRequired { get; set; }
 
-    [Required]
+    // Optional unless ConsentRequired (RegistrationService checks it then), as when terms are revised: a [Required] here
+    // refused the empty wording of every form without consent (owner, 30 November 2026).
     [StringLength(10000)]
     public string ConsentText { get; set; } = string.Empty;
     [Required]

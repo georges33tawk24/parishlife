@@ -8,6 +8,7 @@
    list), PlatformParishes, PlatformArchdioceses, PlatformAccounts, ClergyTitles. */
 import { useState } from 'react';
 import { Pill, openDrawer, toast, ListSkeleton } from '../../ui/ui.jsx';
+import { Icon } from '../../ui/icons.jsx';
 import { session } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
@@ -131,6 +132,14 @@ function PlatformArchdioceses({ open }) {
     </Section>
   );
 }
+
+/* A small sign before an account check: a tick or shield when done, a warning when not (owner, 30 November 2026). */
+const Mark = ({ on, icon, children }) => (
+  <span className={'acct-mark ' + (on ? 'is-on' : 'is-off')}>
+    <Icon name={on ? icon : 'warn'} size={13} />
+    {children}
+  </span>
+);
 
 /* Suspend or reinstate one account. The account is read first, for its current status and version. */
 export async function accountStatus(accountId, done) {
@@ -268,11 +277,16 @@ function PlatformAccounts() {
               }
               lines={[
                 [a.userName, a.email].filter(Boolean).join(' · '),
-                [
-                  a.emailConfirmed || a.identityVerified ? L('Verified', 'موثّق') : L('Not verified', 'غير موثّق'),
-                  a.twoFactorEnabled ? L('Authenticator on', 'المصادقة مفعّلة') : L('No authenticator', 'بلا مصادقة'),
-                  `${L('Since', 'منذ')} ${shortDay(a.createdAt)}`
-                ].join(' · '),
+                <>
+                  <Mark on={a.emailConfirmed || a.identityVerified} icon="check">
+                    {a.emailConfirmed || a.identityVerified ? L('Verified', 'موثّق') : L('Not verified', 'غير موثّق')}
+                  </Mark>
+                  {' · '}
+                  <Mark on={a.twoFactorEnabled} icon="shield">
+                    {a.twoFactorEnabled ? L('Authenticator on', 'المصادقة مفعّلة') : L('No authenticator', 'بلا مصادقة')}
+                  </Mark>
+                  {` · ${L('Since', 'منذ')} ${shortDay(a.createdAt)}`}
+                </>,
                 `${L('Reference', 'المرجع')}: ${a.accountId}`
               ]}
               actions={

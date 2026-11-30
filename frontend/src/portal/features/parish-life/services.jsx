@@ -584,8 +584,8 @@ export function services(tab = '', planId = '') {
                 <a href="#/volunteers">{L('Who serves', 'من يخدم')}</a>
               </>
             }
-            tight={true}
           >
+            {/* not tight: that is for a table edge to edge; these details touched the panel's border (owner, 30 November 2026) */}
             <dl className="dl">
               <dt>{L('Date and time', 'التاريخ والوقت')}</dt>
               <dd>

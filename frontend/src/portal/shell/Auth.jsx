@@ -327,8 +327,8 @@ export function Auth({ enter, error = '', onLanguage }) {
       setVerify({ sent: true });
       setNote(
         t(
-          'If this email is new, a code is on its way. It works for 15 minutes. Already have an account? Sign in, or reset your password.',
-          'إن كان هذا البريد جديداً فالرمز في الطريق، ويصلح ١٥ دقيقة. لديك حساب من قبل؟ ادخل، أو أعد تعيين كلمة المرور.'
+          'If an account with this email is waiting to be verified, a code is on its way. It works for 15 minutes. No email? Create the account first under “Sign up”, then send the code. Already verified? Sign in, or reset your password.',
+          'إن كان حساب بهذا البريد ينتظر التحقّق فالرمز في الطريق، ويصلح ١٥ دقيقة. لم يصلك شيء؟ أنشئ الحساب أولاً من «حساب جديد» ثم أرسل الرمز. تحقّقت من قبل؟ ادخل، أو أعد تعيين كلمة المرور.'
         )
       );
     } catch (err) {
@@ -458,6 +458,17 @@ export function Auth({ enter, error = '', onLanguage }) {
       }
       if (challenge) await completeTwoFactor(challenge, q.code);
       else {
+        // a username is letters only, as when accounts are made; an email (with @) may hold digits and signs (owner, 30 November 2026)
+        const id = String(q.username || '').trim();
+        if (!id.includes('@') && !/^\p{L}+$/u.test(id)) {
+          setAlert(
+            t(
+              'A username has letters only. To sign in with your email, enter all of it, with “@”.',
+              'اسم المستخدم أحرف فقط. للدخول ببريدك، أدخله كاملاً مع «@».'
+            )
+          );
+          return setBusy({ ...busy, submit: false });
+        }
         if (pending()) throw new Error(notChecked());
         const result = await signIn(q.username, q.password, check.current?.token);
         check.current?.reset(); // spent: "Use another account" after the code step needs a fresh check
@@ -717,6 +728,16 @@ export function Auth({ enter, error = '', onLanguage }) {
                     </>
                   )}
                   <div className="af-forgot-row" style={{ '--i': n++ }}>
+                    <button
+                      type="button"
+                      className="af-link"
+                      data-forgot
+                      aria-expanded={forgot}
+                      aria-controls="af-forgot"
+                      onClick={() => setForgot(!forgot)}
+                    >
+                      {t('Forgot your password?', 'نسيت كلمة المرور؟')}
+                    </button>
                     {features.verification && !verify && !challenge && !reset ? (
                       <button
                         type="button"
@@ -734,16 +755,6 @@ export function Auth({ enter, error = '', onLanguage }) {
                         {t('Verify my email with a code', 'التحقّق من بريدي برمز')}
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      className="af-link"
-                      data-forgot
-                      aria-expanded={forgot}
-                      aria-controls="af-forgot"
-                      onClick={() => setForgot(!forgot)}
-                    >
-                      {t('Forgot your password?', 'نسيت كلمة المرور؟')}
-                    </button>
                   </div>
                   <div className="af-forgot" id="af-forgot" hidden={!forgot}>
                     {/* no office can reset a password: the emailed code is the way, and the privacy address otherwise */}

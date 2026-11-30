@@ -144,3 +144,17 @@ test('a page whose script file a deploy removed reloads the tab once and opens',
   expect(asked).toBeGreaterThanOrEqual(2);
   expect(new URL(page.url()).hash).toBe('#/finance');
 });
+
+test('a username has letters only; an email may hold digits', async ({ page }) => {
+  await client(page, 146);
+  await page.goto(M.baseUrl + '/index.html');
+  const sent = [];
+  page.on('request', r => r.url().includes('/api/auth/login') && sent.push(r.url()));
+  await page.locator('input[name="username"]').fill('georges2');
+  await page.locator('input[name="password"]').fill('not-a-real-password');
+  await page.locator('.auth-submit').click();
+  await expect(page.locator('[data-error]')).toContainText('A username has letters only');
+  expect(sent).toEqual([]);
+  // Forgot comes first, then Verify, under the password
+  await expect(page.locator('.af-forgot-row .af-link').first()).toHaveAttribute('data-forgot');
+});

@@ -95,7 +95,9 @@
 /* a statement to tick (the age check at sign-up): the box sits on the first line of its words, 24px for a thumb */
 .af-check{display:flex;align-items:flex-start;gap:12px;font-size:calc(17px * var(--fs,1));line-height:1.5;color:var(--ink);cursor:var(--hand,pointer)}
 .af-check input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:#8A6420;cursor:inherit}
-.af-forgot-row{display:flex;justify-content:flex-end;margin-top:-6px}
+/* under the password, from its start: Forgot first, then Verify, smaller than the form (owner, 30 November 2026) */
+.af-forgot-row{display:flex;justify-content:flex-start;margin-top:-6px}
+.af-forgot-row .af-link{font-size:calc(14px * var(--fs,1));font-weight:500}
 .af-link{padding:4px 0;border:0;background:none;color:var(--lapis);font:600 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);text-decoration:underline;text-decoration-color:rgb(42 74 150 / .3);text-underline-offset:4px}
 .af-link:hover{text-decoration-color:var(--lapis)}
 .af-forgot{padding:14px 16px;border-radius:14px;background:var(--mist);font-size:calc(17px * var(--fs,1));line-height:1.55;color:var(--ink-2)}

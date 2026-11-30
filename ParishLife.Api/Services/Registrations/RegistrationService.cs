@@ -133,7 +133,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             MaximumAge = request.MaximumAge,
             ChildAgeThreshold = request.ChildAgeThreshold,
             ConsentRequired = request.ConsentRequired,
-            ConsentText = request.ConsentText,
+            ConsentText = request.ConsentText ?? string.Empty,
             DoorAccountIds = request.DoorAccountIds.Select(Guard.Id).Distinct().ToArray(),
             CreatedAt = op.At,
             CreatedBy = actor.AccountId,

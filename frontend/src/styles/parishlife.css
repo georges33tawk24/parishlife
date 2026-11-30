@@ -651,6 +651,7 @@ tr.flash > td,.listrow.flash{animation:pl-flash-bg 1.6s var(--ease)}
 .label .opt{color:var(--text-3);font-weight:400;margin-inline-start:4px}
 .input.ok{border-color:var(--success)}
 .help-ok{color:var(--success-ink)}
+.acct-mark{display:inline-flex;align-items:center;gap:4px;vertical-align:-2px}.acct-mark.is-on{color:var(--success-ink)}.acct-mark.is-off{color:var(--warning-ink)}
 .fieldwrap{position:relative}
 .fieldwrap .tail{
   position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);
