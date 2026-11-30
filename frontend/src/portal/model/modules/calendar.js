@@ -13,7 +13,7 @@
    What the API does not have stays empty or unsaved, and is listed in docs/frontend-modules/calendar.md:
    rooms on events, RSVP counts, capacity, tasks, the volunteer rota and swaps, setlists of their own,
    personal annotations on hymns, and choosing plan coordinators or item assignees. */
-import { api, actingHeaders, parishAPI, newOperationId, session } from '../api.js';
+import { api, actingHeaders, parishAPI, newOperationId, session, bareId } from '../api.js';
 import { loadNames, nameOf } from '../names.js';
 
 export const keys = [
@@ -381,9 +381,9 @@ function toPlan(row, event) {
       role: i.responsibleRole || '',
       required: !!i.required,
       audience: i.instructionAudience || 'Clergy',
-      assignedAccountId: i.assignedAccountId || null,
+      assignedAccountId: bareId(i.assignedAccountId),
       fixedStart: i.fixedStart || null,
-      musicId: i.musicVersionId || null
+      musicId: bareId(i.musicVersionId)
     }))
   };
 }

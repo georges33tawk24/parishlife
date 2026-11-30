@@ -207,6 +207,10 @@ export const parishAPI = (path, method, body) => {
 /* Creates carry a fresh operation id, which the API uses to make a retried request safe. */
 export const newOperationId = () => crypto.randomUUID();
 
+/* Records keep their ids without hyphens, but a field the API types as a GUID comes back with them
+   (23b513eb-9d54-…): bare them, or the id matches no fund, person or hymn (I-19, 30 November 2026). */
+export const bareId = id => (id ? String(id).replaceAll('-', '') : null);
+
 /* Every page of a paged list ({ items, continuationToken }), up to a limit. */
 export async function allPages(path, limit = 5000) {
   const items = [];

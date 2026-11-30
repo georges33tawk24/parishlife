@@ -339,6 +339,8 @@ assert.deepEqual(
     [null, 4500000, 'LBP', undefined, 4500000]
   ]
 );
+// a line's fund and giver come back hyphenated (GUID fields); records are named by the bare id (I-19)
+assert.deepEqual([D.BATCH.lines[0].fund, D.BATCH.lines[0].p], [F1.replaceAll('-', ''), P1.replaceAll('-', '')]);
 // expenses, pledges, gifts, campaigns, bank
 assert.deepEqual(
   D.EXPENSES.map(x => [x.id, x.status, x.amount, x.currency]),
