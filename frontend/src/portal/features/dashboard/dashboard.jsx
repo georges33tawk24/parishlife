@@ -296,7 +296,7 @@ function priest() {
       </div>{' '}
       {/* what is waiting for the priest leads; what is simply happening keeps it company */}
       <div className="dash-cols">
-        <div>
+        <div className="dash-col">
           {onlinePanel()}
           <Panel
             title={t('Awaiting your signature', 'بانتظار توقيعك')}
@@ -316,7 +316,7 @@ function priest() {
           </Panel>
           {volunteerGaps()}
         </div>
-        <div>
+        <div className="dash-col">
           {todayPanel()}
           <Panel
             title={t('Sacramental anniversaries', 'ذكريات الأسرار')}

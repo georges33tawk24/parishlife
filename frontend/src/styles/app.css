@@ -1576,7 +1576,8 @@ body:has(.drawer.open) .toasts{inset-inline-end:auto;inset-inline-start:24px}
 
 /* The priest's dashboard: what is waiting for a decision is the wider column. */
 .dash-cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
-.dash-cols > div{display:grid;gap:20px;min-width:0}
+/* the columns are classed so the generic stacking margin (div:not([class]) > .panel + .panel) does not add to their gap */
+.dash-cols > .dash-col{display:grid;gap:20px;min-width:0}
 @media(max-width:1100px){.dash-cols{grid-template-columns:minmax(0,1fr)}}
 
 /* Rail sections (rail-nav.jsx): a header button per section, items shown when open; all items in the icon-only rail. */

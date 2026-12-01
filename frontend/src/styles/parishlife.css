@@ -227,6 +227,10 @@ button.chip svg{flex:none}
   border:1px solid transparent;font:400 14px/22px var(--sans)
 }
 .alert + .alert{margin-top:10px}
+/* An alert keeps its distance from what is above and below it wherever it is placed (owner, 1 December 2026: a plan's
+   "Needs attention before approval" sat flush under its details; the spacing had been patched page by page). Flex and grid
+   containers that space their children with gap are listed where they need it (the e2e screen walk checks both). */
+* + .alert,.alert + *{margin-top:12px}
 .alert svg{flex:none;margin-top:2px}
 .alert b{display:block;font-weight:600}
 .alert-warning{background:var(--warning-subtle);border-color:var(--warning-border);color:var(--warning-ink)}
