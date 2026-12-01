@@ -266,6 +266,7 @@ export function forgetAccountStorage() {
     for (const key of Object.keys(localStorage))
       if (key.startsWith('pl-anniversaries-') || key.startsWith('pl-finance-session:')) localStorage.removeItem(key);
     sessionStorage.removeItem('pl-admin-opened');
+    sessionStorage.removeItem(PARISH_KEY);
   } catch {}
 }
 /* ageConfirmed: the person ticked "I am 13 or older" (accounts are for 13 and over); the API refuses sign-up without it. */
@@ -393,14 +394,35 @@ export async function loadSession() {
     role: ['super_admin', 'diocesan_admin', 'bishop'].find(r => across.has(r)) || 'member',
     person_id: null
   };
-  // A ParishLife administrator starts in Administration (no parish) and picks a parish in the switcher; others start in their first parish.
-  if (!session.parishes.some(p => p.id === session.parishId))
-    session.parishId = session.accountUser.role === 'super_admin' ? null : session.parishes[0]?.id || null;
+  // After a reload, the parish this tab was working in (I-14); otherwise a ParishLife administrator starts in Administration
+  // (no parish) and picks a parish in the switcher, and others start in their first parish.
+  if (!session.parishes.some(p => p.id === session.parishId)) {
+    const kept = keptParish();
+    session.parishId = session.parishes.some(p => p.id === kept)
+      ? kept
+      : session.accountUser.role === 'super_admin'
+        ? null
+        : session.parishes[0]?.id || null;
+  }
   selectParish(session.parishId);
   return session;
 }
+/* The parish this tab works in, kept for a reload (I-14: a reload sent a super admin back to Administration, and the parish
+   page the address named then waited for a parish that was not loaded, I-28). This tab only; forgotten at sign-out. */
+const PARISH_KEY = 'pl-parish';
+function keptParish() {
+  try {
+    return sessionStorage.getItem(PARISH_KEY);
+  } catch {
+    return null; // no storage (private mode): start as before
+  }
+}
 export function selectParish(id) {
   session.parishId = id;
+  try {
+    if (id) sessionStorage.setItem(PARISH_KEY, id);
+    else sessionStorage.removeItem(PARISH_KEY);
+  } catch {}
   const base = session.accountUser || session.user,
     p = session.parishes.find(p => p.id === id);
   if (base)

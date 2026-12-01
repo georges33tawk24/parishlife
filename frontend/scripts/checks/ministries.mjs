@@ -480,6 +480,37 @@ assert.deepEqual(
   signedIn(session, { roles: ['priest'] });
 }
 
+// an action on one group reads that group again and takes the others as they were loaded (I-30: every group action read
+// nine lists for every group, about 55 requests with six groups, and a few actions in a row reached the rate limit)
+{
+  const fill = () => ({ GROUPS: [], GROUP_DETAIL: {}, VOLUNTEERS: [], SIGNUP_SHEETS: [], ATTENDANCE_SERIES: [] });
+  const shown = x => JSON.stringify([x.GROUPS, x.GROUP_DETAIL, x.VOLUNTEERS, x.SIGNUP_SHEETS, x.ATTENDANCE_SERIES]);
+  const full = fill();
+  await ministries.load(session.parishes[0], full);
+  let before = requested.length;
+  const other = fill();
+  await ministries.load(session.parishes[0], other, {}, { ministryId: 'another-group' });
+  const read = requested.slice(before);
+  assert.ok(read.includes('parishes/P/ministries'), 'the list of groups is read again');
+  assert.deepEqual(
+    read.filter(r => r.startsWith(`parishes/P/ministries/${M1}`) || r.includes('person-account-links')),
+    [],
+    'an action on another group reads none of this group’s lists, sheets, hours or leader links'
+  );
+  assert.equal(shown(other), shown(full), 'the groups not read again show what the full load showed');
+  assert.ok(full.ATTENDANCE_SERIES.length && full.GROUP_DETAIL[M1].meetings.length, 'the comparison covers meetings');
+  before = requested.length;
+  const same = fill();
+  await ministries.load(session.parishes[0], same, {}, { ministryId: M1 });
+  assert.ok(
+    [`${M1}/roster`, `${M1}/leadership`, `${M1}/volunteering/opportunities`].every(r =>
+      requested.slice(before).includes(`parishes/P/ministries/${r}`)
+    ),
+    'the group acted on is read again'
+  );
+  assert.equal(shown(same), shown(full));
+}
+
 // saving
 const writes = () => sent.splice(0);
 {

@@ -109,7 +109,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   await page.locator(`[data-candidate="${elie.id}"]`).click();
   await expect(page.locator('#cf_members [data-chosen]')).toHaveCount(2);
   await expect(page.locator('#cf_save')).toBeDisabled();
-  await choose(page, 'cf_town', 'Hadath');
+  await page.locator('#cf_town').fill('Achrafieh'); // typed: not one of six fixed towns (I-07)
   await choose(page, 'cf_head', `Rana ${name}`);
   await expect(page.locator('#cf_save')).toBeEnabled();
   await page.locator('#cf_save').click();
@@ -119,6 +119,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   const list = await call(page, `parishes/${M.parishId}/households?size=100`);
   const made = list.items.map(row => row.value).find(h => h.name === name);
   expect(made.contactPersonId).toBe(rana.id);
+  expect(made.town).toBe('Achrafieh');
   expect(made.members.map(m => m.personId).sort()).toEqual([rana.id, elie.id].sort());
 
   await open(page, state, `#/household/${made.id}`);

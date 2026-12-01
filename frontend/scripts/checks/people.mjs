@@ -803,6 +803,9 @@ assert.deepEqual(
   [sent.at(-1)[1], sent.at(-1)[2].action, sent.at(-1)[2].personId, sent.at(-1)[2].role],
   [`parishes/P/households/${H1}/members`, 'set-role', B, 'Spouse']
 );
+const writesBefore = sent.length;
+await W.setHouseholdRole(H1, B, 'spouse');
+assert.equal(sent.length, writesBefore, 'the role a member already has sends nothing, so nothing is refused (I-33)');
 await hydrate();
 assert.equal(D.HOUSEHOLDS.find(h => h.id === H1).roles[B], 'spouse');
 assert.equal(D.PEOPLE.find(p => p.id === B).rel, 'spouse', 'the relationship shown is the membership role');

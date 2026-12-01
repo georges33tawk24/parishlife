@@ -16,7 +16,7 @@ import { Icon, PageHead, Pill, Empty, Table, openDrawer, closeOverlays, toast } 
 import * as C from '../../ui/components.jsx';
 import { need } from '../../shared/dialogs.jsx';
 import { printWeekDialog, priestScheduleDialog } from './schedules.jsx';
-import { EVENTS, EVENT_DETAIL, EVENT_TEMPLATES, FEASTS, PARISH } from '../../model/data.js';
+import { EVENTS, EVENT_DETAIL, EVENT_TEMPLATES, FEASTS, PARISH, SERVICE_PLANS } from '../../model/data.js';
 import { hydrate, persist } from '../../model/persist.js';
 import { confirmAndPublish, defaultZone, wantRange } from '../../model/modules/calendar.js';
 import { act, draftRegistration, WINDOW_AFTER } from '../../model/modules/registrations.js';
@@ -370,6 +370,7 @@ function eventForm(pre) {
           </label>{' '}
           <Select defaultValue={kind} id="ev_cat">
             <option value="ParishActivity">{L('Parish activity', 'نشاط رعوي')}</option>
+            {pre?.id ? null : <option value="Mass">{L('Mass or liturgy', 'قداس أو ليتورجيا')}</option>}
             <option value="Appointment">{L('Appointment (private)', 'موعد (خاص)')}</option>
           </Select>
         </div>{' '}
@@ -461,6 +462,32 @@ function eventForm(pre) {
 
 /* After a new event is saved: the events the save created (known: the ids before it; a series makes several)
    are shown to parishioners and on the public site when asked, then get a registration form when asked. */
+/* A new Mass: one draft Liturgy plan for each of its dates, which is what makes an event a Mass for the API (I-21); the plan
+   then takes the celebrant and the order of service in Services. */
+async function planLiturgies(title, known) {
+  const created = EVENTS.filter(x => !known.has(x.id) && x.title === title);
+  for (const e of created)
+    SERVICE_PLANS.push({
+      id: 'new-' + e.id,
+      eventId: e.id,
+      title: e.title,
+      titleAr: e.titleAr || null,
+      date: e.d,
+      time: e.t,
+      planType: 'Liturgy',
+      templateId: null,
+      celebrantAccountId: null,
+      status: 'draft',
+      order: []
+    });
+  if (created.length && !(await persist()))
+    toast(
+      L('The Mass plans were not created', 'لم تُنشأ خطط القداس'),
+      L('In Services, create a Liturgy plan for each date.', 'في الخدمات، أنشئ خطة ليتورجيا لكل موعد.'),
+      'warning'
+    );
+}
+
 async function afterCreate(title, known, { show, publish, register }) {
   const created = EVENTS.filter(x => !known.has(x.id) && x.title === title).sort((a, b) =>
     (a.d + a.t).localeCompare(b.d + b.t)
@@ -598,11 +625,12 @@ function eventDrawer(id, isNew = false, pre = null) {
           if (!need(el, '#ev_t', L('Give the event a title', 'أعطِ الحدث عنواناً'))) return;
           if (!need(el, '#ev_to', L('Ends before it starts', 'ينتهي قبل أن يبدأ'), to => to > v('#ev_from'))) return;
           if (!need(el, '#ev_tz', L('Enter a time zone', 'أدخل المنطقة الزمنية'))) return;
+          const mass = v('#ev_cat') === 'Mass'; // a parish activity with a Liturgy plan (I-21)
           const fields = {
             title: v('#ev_t').trim(),
             titleAr: v('#ev_t_ar').trim() || null,
-            apiKind: v('#ev_cat'),
-            kind: 'event',
+            apiKind: mass ? 'ParishActivity' : v('#ev_cat'),
+            kind: mass ? 'mass' : 'event',
             d: v('#ev_d'),
             endsOn: v('#ev_d'),
             t: v('#ev_from'),
@@ -658,6 +686,7 @@ function eventDrawer(id, isNew = false, pre = null) {
               `${fields.title} · ${fmtDate(fields.d)} ${fields.t}`,
               'success'
             );
+            if (mass) await planLiturgies(fields.title, known);
             if (!pre?.id && (show || register)) afterCreate(fields.title, known, { show, publish, register });
           } else button.disabled = false;
         });

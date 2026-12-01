@@ -7,8 +7,8 @@
    The screens still change plain objects in place and then call persist(). The .NET API has no
    whole-parish save, so persist() compares the view model with what was last loaded and gives each
    connected module (model/modules/) the changes to its own collections to send. Everything else is
-   undone on screen and reported, so nothing looks saved that was not. hydrate() then reloads from the API,
-   so the screens always show what is actually stored. */
+   undone on screen and reported, so nothing looks saved that was not. The changed parts are then read again from the
+   API (after a refusal without holding the form: I-31), so the screens always show what is actually stored. */
 import * as D from './data.js';
 import { session, notConnected } from './api.js';
 import { t } from '../../lib/i18n.js';
@@ -205,7 +205,7 @@ const saving = busy =>
 /* After a save only the modules whose collections changed are read again, with the modules that need a changed one; the
    rest of the parish stays as loaded (owner, 30 November 2026: every save reloaded every module, about 70 requests, so a third
    save within a minute reached the API's 200-a-minute limit and the form hung). A change no module owns reloads everything. */
-export async function reload(changed) {
+export async function reload(changed, scope) {
   const parish = session.parishes.find(p => p.id === session.parishId);
   const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));
   if (!parish || !touched.length || changed.some(k => !owned().has(k))) return hydrate();
@@ -215,7 +215,7 @@ export async function reload(changed) {
   for (const k of KEYS) if (!mods.some(m => m.keys.includes(k))) d[k] = clone(D[k]); // what is not read again stays
   const load = async (m, ready) => {
     try {
-      await m.load(parish, d, ready);
+      await m.load(parish, d, ready, scope); // scope: what a module may read again alone (ministries: one group)
       for (const r of m.routes) loadFailures.delete(r);
     } catch (error) {
       if (error.status === 401) throw error;
@@ -255,12 +255,13 @@ export function persist() {
   saving(true);
   if (running) return running;
   running = Promise.resolve().then(async () => {
-    let ok = true;
+    let ok = true,
+      changed = [];
     try {
       while (again) {
         again = false;
-        const now = snapshot(),
-          changed = KEYS.filter(k => JSON.stringify(now[k]) !== JSON.stringify(baseline[k]));
+        const now = snapshot();
+        changed = KEYS.filter(k => JSON.stringify(now[k]) !== JSON.stringify(baseline[k]));
         if (!changed.length) continue;
         const parish = session.parishes.find(p => p.id === session.parishId);
         let unsupported = changed.some(k => !owned().has(k)),
@@ -290,9 +291,16 @@ export function persist() {
     } catch (error) {
       again = false;
       saveFailed = true;
-      // say so at once; reloading what the API holds can take seconds on a slow line
+      // say so at once, and free the form at once: the screens go back to what was last loaded, and what the API did
+      // store comes back with a reload of the changed parts, not awaited here (I-31: after "Too many attempts" a
+      // whole-parish reload here was refused too and retried for minutes, and the form's button stayed disabled)
       document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }));
-      await hydrate().catch(() => applyData(baseline));
+      applyData(clone(baseline));
+      if (changed.length)
+        reload(changed).then(
+          () => ready(MODULES.filter(m => m.keys.some(k => changed.includes(k))).flatMap(m => m.routes)),
+          () => {}
+        );
       return false;
     } finally {
       running = null;

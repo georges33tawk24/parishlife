@@ -38,7 +38,8 @@ import {
   createPlace,
   coordinates
 } from '../../model/modules/ministries.js';
-import { hydrate } from '../../model/persist.js';
+import { reload as readAgain } from '../../model/persist.js';
+import { keys as GROUP_KEYS } from '../../model/modules/ministries.js';
 import { memberAttendancePct } from './parish-life-shared.jsx';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
@@ -435,7 +436,8 @@ export function volunteers(tab = '') {
                             step(
                               e.currentTarget,
                               () => sheetAction(s, 'open'),
-                              L('Opened for volunteers', 'فُتح للمتطوّعين')
+                              L('Opened for volunteers', 'فُتح للمتطوّعين'),
+                              s.ministryId
                             )
                           }
                         >
@@ -500,14 +502,17 @@ const SERVING = {
   Completed: ['Served', 'خدم', 'success']
 };
 
-/* After a change the API accepted: read everything again, so the page shows what is stored. */
-async function reload(done) {
-  await hydrate().catch(e => toast(L('The page could not reload', 'تعذّر تحديث الصفحة'), e.message, 'warning'));
+/* After a change the API accepted: read the place's group again (not the whole parish, about 130 requests: I-30), so the
+   page shows what is stored. */
+async function reload(done, ministryId) {
+  await readAgain(GROUP_KEYS, { ministryId }).catch(e =>
+    toast(L('The page could not reload', 'تعذّر تحديث الصفحة'), e.message, 'warning')
+  );
   bus.refresh();
   toast(done, '', 'success');
 }
 /* One call from a button on the page; the button waits, and a refusal is shown with the API's words. */
-async function step(button, call, done) {
+async function step(button, call, done, ministryId) {
   button.disabled = true;
   try {
     await call();
@@ -515,7 +520,7 @@ async function step(button, call, done) {
     button.disabled = false;
     return toast(L('Not done', 'لم يتم'), e.message, 'danger');
   }
-  await reload(done);
+  await reload(done, ministryId);
 }
 
 function Serving({ s, a }) {
@@ -527,7 +532,9 @@ function Serving({ s, a }) {
       {a.status === 'AwaitingConfirmation' ? (
         <button
           className="btn btn-secondary btn-dense"
-          onClick={e => step(e.currentTarget, () => volunteerAction(s, a, 'confirm'), L('Confirmed', 'أُكّد'))}
+          onClick={e =>
+            step(e.currentTarget, () => volunteerAction(s, a, 'confirm'), L('Confirmed', 'أُكّد'), s.ministryId)
+          }
         >
           {L('Confirm', 'تأكيد')}
         </button>
@@ -535,7 +542,9 @@ function Serving({ s, a }) {
       {a.status === 'CancellationRequested' ? (
         <button
           className="btn btn-secondary btn-dense"
-          onClick={e => step(e.currentTarget, () => volunteerAction(s, a, 'approve-cancel'), L('Released', 'أُعفي'))}
+          onClick={e =>
+            step(e.currentTarget, () => volunteerAction(s, a, 'approve-cancel'), L('Released', 'أُعفي'), s.ministryId)
+          }
         >
           {L('Release', 'إعفاء')}
         </button>
@@ -648,9 +657,10 @@ function placeForm() {
         if (!(capacity >= 1 && capacity <= 500)) return say(L('Between 1 and 500 people.', 'بين ١ و٥٠٠ شخص.'));
         say('');
         go.disabled = true;
+        const ministryId = value('vp_ministry');
         try {
           await createPlace(
-            value('vp_ministry'),
+            ministryId,
             {
               title: value('vp_title'),
               titleAr: value('vp_titleAr'),
@@ -670,7 +680,7 @@ function placeForm() {
           return say(e.message);
         }
         closeOverlays();
-        await reload(L('Place added', 'أُضيف المركز'));
+        await reload(L('Place added', 'أُضيف المركز'), ministryId);
       });
     }
   });
@@ -757,14 +767,14 @@ function assignForm(placeId = '') {
           go.disabled = false;
           say((invited ? L(`${invited} invited. Then: `, `دُعي ${invited}. ثم: `) : '') + e.message);
           if (invited)
-            hydrate().then(
+            readAgain(GROUP_KEYS, { ministryId: s.ministryId }).then(
               () => bus.refresh(),
               () => {}
             );
           return;
         }
         closeOverlays();
-        await reload(L(`${invited} invited`, `دُعي ${invited}`));
+        await reload(L(`${invited} invited`, `دُعي ${invited}`), s.ministryId);
       });
     }
   });
@@ -810,7 +820,7 @@ function removeForm(s, a) {
           return;
         }
         closeOverlays();
-        await reload(L('Removed from the place', 'أُزيل من المركز'));
+        await reload(L('Removed from the place', 'أُزيل من المركز'), s.ministryId);
       });
     }
   });

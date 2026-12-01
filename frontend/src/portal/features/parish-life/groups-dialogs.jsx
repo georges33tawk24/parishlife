@@ -94,7 +94,7 @@ export function memberAdd(gid = curGroup()) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await reload(GROUP_KEYS);
+        await reload(GROUP_KEYS, { ministryId: gid }); // this group only (I-30)
         closeOverlays();
         refresh();
         ok(L('Join requests created', 'أُنشئت طلبات الانتساب'), `${selected.length}`);
@@ -560,7 +560,7 @@ export function handover() {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await reload(GROUP_KEYS);
+        await reload(GROUP_KEYS, { ministryId: group.id });
         closeOverlays();
         refresh();
         ok(L('Handover completed', 'اكتمل التسليم'), nameOf(next));
@@ -596,7 +596,7 @@ export function memberMenu(btn, pid) {
       fn: () => {
         if (!is('priest'))
           return toast(L('Only a priest ends a membership', 'الكاهن وحده ينهي العضوية'), '', 'warning');
-        reasonDialog(L('Remove from group', 'إزالة من المجموعة'), nameOf(D.person(pid)), reason =>
+        reasonDialog(curGroup(), L('Remove from group', 'إزالة من المجموعة'), nameOf(D.person(pid)), reason =>
           endMembership(curGroup(), r, reason)
         );
       }
@@ -632,7 +632,7 @@ function dutyChoices(prefix, checked = []) {
 const chosenDuties = (el, prefix) => [...el.querySelectorAll(`[name="${prefix}_duty"]:checked`)].map(b => b.value);
 
 /* A short drawer asking for a reason, then running the call and reloading from the API. */
-function reasonDialog(title, sub, call) {
+function reasonDialog(gid, title, sub, call) {
   openDrawer({
     title,
     sub,
@@ -663,7 +663,7 @@ function reasonDialog(title, sub, call) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await reload(GROUP_KEYS);
+        await reload(GROUP_KEYS, { ministryId: gid });
         closeOverlays();
         refresh();
         ok(L('Done', 'تمّ'));
@@ -701,7 +701,7 @@ export function appointDialog(gid, pid, role) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await reload(GROUP_KEYS);
+        await reload(GROUP_KEYS, { ministryId: gid });
         closeOverlays();
         refresh();
         ok(L('Appointed', 'تمّ التعيين'));
@@ -714,7 +714,9 @@ export function appointDialog(gid, pid, role) {
 export function leaderEnd(gid, accountId) {
   const leader = (D.groupInfo(gid).leaders || []).find(l => l.accountId === accountId);
   if (leader)
-    reasonDialog(L('End appointment', 'إنهاء التعيين'), leader.name || '', reason => endLeader(gid, leader, reason));
+    reasonDialog(gid, L('End appointment', 'إنهاء التعيين'), leader.name || '', reason =>
+      endLeader(gid, leader, reason)
+    );
 }
 
 /* A ministry's lifecycle: a priest approves a draft, then it can be published and open to applications. */
@@ -765,7 +767,7 @@ export function lifecycleStep(gid, action) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await reload(GROUP_KEYS);
+        await reload(GROUP_KEYS, { ministryId: gid });
         closeOverlays();
         refresh();
         ok(L('Done', 'تمّ'));
@@ -841,7 +843,7 @@ export function joinDecision(gid, pid, action) {
         } catch (error) {
           return toast(L('Not done', 'لم يتم'), error.message, 'danger');
         }
-        await reload(GROUP_KEYS);
+        await reload(GROUP_KEYS, { ministryId: gid });
         closeOverlays();
         refresh();
         ok(L('Done', 'تمّ'));

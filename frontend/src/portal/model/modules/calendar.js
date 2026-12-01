@@ -637,6 +637,14 @@ export async function load(parish, d) {
   d.EVENT_DETAIL = Object.fromEntries(events.map(e => [e.id, eventDetail(e)]));
   d.EVENT_TEMPLATES = (eventTemplates || []).map(toEventTemplate);
   const { plans, templates } = await loadPlans(parish, events);
+  /* A Mass is an event with a Liturgy plan: the API keeps official liturgy with its plan, not as an event kind of its own
+     (manual drafts are parish activities, appointments or resource blocks), so Notices and the bulletin find Masses here
+     (I-21: a Sunday Mass entered in the calendar never showed under "Upcoming Masses"). Plans are read for the events
+     of the week before and the next 60 days. */
+  const liturgies = new Set(
+    plans.filter(p => p.planType === 'Liturgy' && p.apiStatus !== 'Cancelled').map(p => p.eventId)
+  );
+  for (const e of events) if (liturgies.has(e.id)) e.kind = 'mass';
   // people on plans are accounts: their names come from the shared lookup
   await loadNames(
     parish.id,

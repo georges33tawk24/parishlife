@@ -226,9 +226,13 @@ const eventWindows = []; // [start, end] of every calendar list asked for
 let eventVersion = 0, // the version a single-event read answers, bumped by each action
   refuseAction = ''; // an action the stand-in refuses, as the API does for a missing permission
 const NAMES = { 'acct-1': 'Test Account', 'acct-2': 'Fr. Test Priest' };
+let refused = false; // the API refuses a new event ("Too many attempts") and every read after it waits
 const { sent } = mockApi((method, path, body) => {
   const [route, query = ''] = path.split('?');
   const q = new URLSearchParams(query);
+  if (refused && method === 'GET') return new Promise(() => {});
+  if (refused && route === 'parishes/P/calendar/events' && method === 'POST')
+    return json(429, { title: 'Too many attempts' });
   if (route === 'parishes/P/people') return json(200, { items: [], continuationToken: null }); // the People module loads too
   if (route === 'parishes/P/calendar/events' && method === 'GET') {
     const start = Date.parse(q.get('start')),
@@ -327,6 +331,15 @@ session.accountUser = { id: 'acct-1', name: 'Test Account' };
 
 // ---- load
 await hydrate();
+// a Mass is an event with a Liturgy plan: Notices and the bulletin list it under the Masses (I-21)
+assert.deepEqual(
+  D.EVENTS.map(e => [e.id, e.kind]),
+  [
+    ['e1', 'mass'],
+    ['e2', 'event'],
+    ['e3', 'event']
+  ]
+);
 assert.deepEqual(
   D.EVENTS.map(e => [e.id, e.title, e.d, e.t, e.to, e.visibility, e.status, e.published]),
   [
@@ -515,6 +528,34 @@ await M.eventAction(
 [method, path, body] = sent.at(-1);
 assert.equal(`${method} ${path}`, 'POST parishes/P/calendar/events/e1/actions');
 assert.deepEqual([body.action, body.version, body.reason], ['unpublish', 'v-e1', 'Wrong time']);
+
+// ---- a refused save answers at once, without waiting for the reads after it (I-31: after "Too many attempts" the
+// whole parish was read again first, those reads were refused and retried for minutes, and the New event form's
+// Create button stayed disabled); what was not saved is off the screen, so a second Create sends one event
+{
+  refused = true;
+  const count = D.EVENTS.length;
+  D.EVENTS.push({
+    id: 'draft3',
+    title: 'Advent talk',
+    apiKind: 'ParishActivity',
+    kind: 'event',
+    d: when,
+    t: '19:00',
+    to: '20:00',
+    tz: zone,
+    visibility: 'parish'
+  });
+  let timer;
+  const answer = await Promise.race([
+    persist(),
+    new Promise(r => (timer = setTimeout(() => r('still waiting'), 2000)))
+  ]);
+  clearTimeout(timer);
+  assert.equal(answer, false, 'the form is free again at once');
+  assert.equal(D.EVENTS.length, count, 'what was not saved is off the screen');
+  refused = false;
+}
 
 // ---- what has no route is undone and reported, never saved
 const writes = sent.length;
