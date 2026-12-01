@@ -493,9 +493,9 @@ assert.equal(await persist(), true);
 // a save reads again only what it changed (owner, 30 November 2026: every save reloaded every module and hit the rate limit)
 assert.ok(
   reads.length > before &&
-    !reads.slice(before).some(path => /\/(finance|facilities|music|calendar|sacraments)\b/.test(path)),
-  'a person save does not reload finance, facilities, music, the calendar or sacraments'
-);
+    !reads.slice(before).some(path => /\/(finance|facilities|music|calendar|sacraments|ministries)\b/.test(path)),
+  'a person save does not reload finance, facilities, music, the calendar, sacraments or groups'
+); // groups need only the People list (loan borrowers): facts and households leave it as it was (I-29: ~55 group reads per role)
 let [method, path, body] = lastWrite();
 assert.equal(`${method} ${path}`, `PUT parishes/P/people/${A}/facts`);
 assert.equal(body.version, 'f1');

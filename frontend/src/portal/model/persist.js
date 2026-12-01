@@ -202,15 +202,14 @@ const owned = () => new Set([...MODULES.flatMap(m => m.keys), ...DERIVED]);
 const saving = busy =>
   typeof window !== 'undefined' && document.dispatchEvent(new CustomEvent('parish-saving', { detail: busy }));
 
-/* After a save only the modules whose collections changed are read again, with the modules that name people from them; the
+/* After a save only the modules whose collections changed are read again, with the modules that need a changed one; the
    rest of the parish stays as loaded (owner, 30 November 2026: every save reloaded every module, about 70 requests, so a third
    save within a minute reached the API's 200-a-minute limit and the form hung). A change no module owns reloads everything. */
 export async function reload(changed) {
   const parish = session.parishes.find(p => p.id === session.parishId);
   const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));
   if (!parish || !touched.length || changed.some(k => !owned().has(k))) return hydrate();
-  const reread = new Set(touched.flatMap(m => m.keys));
-  const mods = MODULES.filter(m => touched.includes(m) || m.needs?.some(k => reread.has(k)));
+  const mods = MODULES.filter(m => touched.includes(m) || m.needs?.some(k => changed.includes(k))); // a household role leaves PEOPLE as it was
   const gen = ++generation;
   const d = emptyParish(parish);
   for (const k of KEYS) if (!mods.some(m => m.keys.includes(k))) d[k] = clone(D[k]); // what is not read again stays

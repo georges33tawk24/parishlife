@@ -7,7 +7,6 @@ import { t } from '../../../lib/i18n.js';
 import { S, bus, is } from '../../model/store.js';
 import { Select } from '../../ui/components.jsx';
 import { reload } from '../../model/persist.js';
-import { keys as PEOPLE_KEYS } from '../../model/modules/people.js';
 import { setHouseholdRole } from '../../model/modules/people-workflows.js';
 import { RELS } from './people-dialogs.jsx';
 import { Icon, PageHead, Panel, Who, Table, Empty, SearchField, toast, Avatar, Paged } from '../../ui/ui.jsx';
@@ -384,7 +383,7 @@ householdView.mount = host => {
       try {
         await setHouseholdRole(h.id, select.dataset.hhRole, select.value);
         before = select.value;
-        await reload(PEOPLE_KEYS); // the people lists only: a whole-parish reload per role hit the rate limit (I-29)
+        await reload(['HOUSEHOLDS']); // the people lists only, not the groups: a reload per role of everything hit the rate limit (I-29)
         bus.refresh();
         toast(
           t('Role saved', 'حُفظ الدور'),
