@@ -795,6 +795,9 @@ assert.equal(await persist(), true);
 assert.deepEqual([sent.at(-1)[2].action, sent.at(-1)[2].personId], ['set-contact', B]);
 
 // a member's role is kept on the membership (never on the person) and shown as their relationship
+// a version the page has not seen (another role saved while a list reload was under way): the role reads it first (I-29)
+await hydrate(); // the list fills the page's version cache
+households[H1].version = 'h-newer';
 await W.setHouseholdRole(H1, B, 'spouse');
 assert.deepEqual(
   [sent.at(-1)[1], sent.at(-1)[2].action, sent.at(-1)[2].personId, sent.at(-1)[2].role],

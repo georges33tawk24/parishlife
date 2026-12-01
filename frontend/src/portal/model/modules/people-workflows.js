@@ -194,8 +194,10 @@ export const ROLE_OUT = {
   grandchild: 'Grandchild',
   relative: 'OtherRelative'
 };
+/* The household is read just before the change: a list reload still under way from the previous role can put an
+   older version in the cache, and the next role was refused as changed meanwhile (I-29, 1 December 2026). */
 export async function setHouseholdRole(householdId, personId, role) {
-  const known = state.households.get(householdId) || (await parishAPI(`households/${enc(householdId)}`));
+  const known = await parishAPI(`households/${enc(householdId)}`);
   const result = await parishAPI(`households/${enc(householdId)}/members`, 'POST', {
     operationId: newOperationId(),
     version: known.version,

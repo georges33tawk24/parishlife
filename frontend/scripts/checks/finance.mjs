@@ -359,7 +359,10 @@ assert.deepEqual(
     .reverse()
 );
 // the dollar series and mix come from posted dollar gifts only
-assert.equal(D.GIVING_SERIES.at(-1), 100);
+// the series is the 12 months ending this month: the fixture's November 2026 gifts move one bucket back each month
+// (it read the last bucket and failed from 1 December 2026)
+const sinceNovember = (new Date().getUTCFullYear() - 2026) * 12 + new Date().getUTCMonth() - 10;
+if (sinceNovember < 12) assert.equal(D.GIVING_SERIES.at(-1 - sinceNovember), 100);
 assert.ok(D.PAYMENT_MIX.every(m => m.v > 0));
 // the office opening comes from the recorded openings, with its provenance
 assert.deepEqual(

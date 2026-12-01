@@ -214,9 +214,11 @@ export function registerParticipant() {
 /* Open or close registration (opening needs a confirmed future event). */
 export async function toggleOpen(form) {
   if (!form?.known) return;
-  if (await act(() => setRegistrationOpen(form, !form.open))) {
+  // decided before the action: the refresh after it already shows the new state on this same form (it said "closed" on opening)
+  const opening = !form.open;
+  if (await act(() => setRegistrationOpen(form, opening))) {
     refresh();
-    ok(form.open ? L('Registration closed', 'أُغلق التسجيل') : L('Registration is open', 'فُتح التسجيل'));
+    ok(opening ? L('Registration is open', 'فُتح التسجيل') : L('Registration closed', 'أُغلق التسجيل'));
   }
 }
 
