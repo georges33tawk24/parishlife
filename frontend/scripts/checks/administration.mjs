@@ -3,7 +3,9 @@
    empty), that edits to collections with no API are undone and reported, paging with size and cursor,
    and the exact routes and bodies the workspace, bishop, reporting, workflow and homepage calls send;
    the general audit trail (with audit.read) replacing the partial one, with actor names from the
-   account-names lookup; and the platform lists, account suspension and clergy-title calls. */
+   account-names lookup; the platform lists, account suspension and clergy-title calls; and the owner's 2 December 2026
+   requests: the payer direction the API accepts, appointment search by name, the bishop list, the evidence link, no
+   accept-by date or typed reference, and plans with no decimal places sent. */
 import assert from 'node:assert/strict';
 import { mockApi, json, signedIn } from '../mock-api.mjs';
 
@@ -138,6 +140,16 @@ const { sent } = mockApi((method, path, body) => {
       { kind: 'Bishop', archdioceseId: A, scopeName: 'Beirut', capabilities: [] },
       { kind: 'PlatformOperator', scopeName: 'Platform', capabilities: [] }
     ]);
+  if (path.startsWith(`archdioceses/${A}/appointment-candidates?`))
+    return json(200, {
+      items: [{ accountId: U, userName: 'writer', displayName: 'Office Writer', maskedEmail: 'w***@x.y' }],
+      continuationToken: null
+    });
+  if (path.startsWith(`archdioceses/${A}/bishop-appointments?`))
+    return json(200, {
+      items: [{ value: { id: 'b1', accountName: 'Nominee', status: 'PendingReview' }, version: 'b1v' }],
+      continuationToken: null
+    });
   if (path.startsWith(`archdioceses/${A}/overview?`))
     return json(200, { archdioceseId: A, parishes: [], totals: {}, measures: [], excluded: [], from: '', to: '' });
   if (method === 'POST' || method === 'PUT') return json(200, { id: 'new', version: 'n1', value: {} });
@@ -225,8 +237,44 @@ await X.createReportSchedule({
   email: false
 });
 assert.equal(last()[1], 'report-schedules');
-await X.proposeTransferToArchdiocese(P, A, { direction: 'ParishToArchdiocese' });
-assert.equal(last()[1], `parishes/${P}/payer-transfers/archdioceses/${A}`);
+// The payer direction is ToArchdiocese or ToParish, away from whoever pays now ("Take over this parish's billing" once sent
+// ArchdioceseToParish and the API refused it, owner 2 December 2026); either side may propose it.
+assert.equal(X.payerDirection(P, P), 'ToArchdiocese');
+assert.equal(X.payerDirection(null, P), 'ToArchdiocese');
+assert.equal(X.payerDirection(A, P), 'ToParish');
+await X.proposeTransferToArchdiocese(P, A, { direction: X.payerDirection(P, P) });
+assert.deepEqual(
+  [last()[1], last()[2].direction],
+  [`parishes/${P}/payer-transfers/archdioceses/${A}`, 'ToArchdiocese']
+);
+await X.proposeTransferToParish(A, P, { direction: X.payerDirection(P, P) });
+assert.deepEqual(
+  [last()[1], last()[2].direction],
+  [`archdioceses/${A}/payer-transfers/parishes/${P}`, 'ToArchdiocese']
+);
+assert.ok(
+  sent.filter(s => s[1].includes('payer-transfers')).every(s => /^(ToArchdiocese|ToParish)$/.test(s[2].direction)),
+  'every payer change sends a direction the API accepts'
+);
+
+// appointments by name, not by reference: search (trimmed, sized), the bishop list, and the private evidence link
+const found = await X.searchCandidates(A, '  wri ');
+assert.equal(found.items[0].displayName, 'Office Writer');
+assert.ok(gets.includes(`archdioceses/${A}/appointment-candidates?q=wri&size=8`));
+assert.deepEqual(
+  (await X.listBishopAppointments(A)).map(r => [r.value.accountName, r.version]),
+  [['Nominee', 'b1v']]
+);
+assert.equal(X.appointmentEvidenceURL(A, 'f1'), `/api/archdioceses/${A}/appointment-evidence/f1`);
+await X.inviteAppointment(A, P, { role: 'Priest', allows: ['people.read'], denies: [], evidenceKind: 'Verbal' });
+assert.ok(!('acceptBy' in last()[2]) && !('evidenceReference' in last()[2]), 'no accept-by date or typed reference');
+// plans: no decimal places sent; the currency decides them
+await X.publishPlan({ name: 'Annual', amount: 1500000, currency: 'LBP', termMonths: 12, modules: ['core', 'office'] });
+assert.deepEqual([last()[1], 'minorUnits' in last()[2], last()[2].modules], ['plans', false, ['core', 'office']]);
+assert.deepEqual(
+  X.PLAN_CURRENCIES.map(([c]) => c),
+  ['USD', 'LBP', 'EUR']
+);
 
 // the bishop's scope comes from capacities, and the overview carries the period
 const scopes = await X.myScopes();

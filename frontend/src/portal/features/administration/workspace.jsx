@@ -1,7 +1,7 @@
 /* Administration workspace for platform operators, bishops and archdiocese administrators, on
    ParishLife.Api. Tabs: Organizations (archdioceses and parishes: register, verify, operating status,
-   location, association, jurisdiction, handing control to the priest, homepage), Appointments (workspace-appointments.jsx),
-   Access and billing (workspace-billing.jsx), and for platform operators an overview on the main tab (the parish CRM
+   location, association, jurisdiction, handing control to the priest, homepage), Appointments (workspace-appointments.jsx, with office access),
+   Billing (workspace-billing.jsx), and for platform operators an overview on the main tab (the parish CRM
    worklist and site analytics, workspace-overview.jsx) and Platform (workspace-platform.jsx:
    every parish, archdiocese and account, account status, clergy titles).
    Organizations shows what the account reaches through its capacities (GET /api/me/capacities), plus any
@@ -125,7 +125,7 @@ function setupDrawer(parish, actions, state) {
             'امنح الكنيسة وحداتها: تغطية مجانية أو باقة وفاتورة. من دونها تبقى قائمتها فارغة.'
           ),
           <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access/' + parish.id)}>
-            {L('Open Access and billing', 'فتح الصلاحيات والفوترة')}
+            {L('Open Billing', 'فتح الفوترة')}
           </button>,
           has('modules')
         )}
@@ -152,7 +152,7 @@ function setupDrawer(parish, actions, state) {
             'Each person signs up first. Then give them office access by username or email, ticking what they may do.',
             'يسجّل كل شخص أولاً. ثم امنحه صلاحية المكتب باسم المستخدم أو البريد، مع اختيار ما يمكنه فعله.'
           ),
-          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access/' + parish.id)}>
+          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/appointments/' + parish.id)}>
             {L('Grant office access', 'منح صلاحية مكتب')}
           </button>
         )}
@@ -1017,7 +1017,7 @@ function Registration({ data, registerArchdiocese, registerParish }) {
         )}
         data-reg="access"
       >
-        <a className="btn btn-secondary" href="#/workspace/access">
+        <a className="btn btn-secondary" href="#/workspace/appointments">
           {L('Give office access', 'منح صلاحية مكتب')}
         </a>
       </Card>
@@ -1091,7 +1091,7 @@ const TABS = operator => [
       ]
     : []),
   ['appointments', 'Appointments', 'التعيينات'],
-  ['access', 'Access and billing', 'الصلاحيات والاشتراك'],
+  ['access', 'Billing', 'الفوترة'],
   ...(operator ? [['platform', 'Platform', 'المنصة']] : [])
 ];
 
@@ -1116,8 +1116,8 @@ export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
       <PageHead
         title={L(page[1], page[2])}
         sub={L(
-          'Administration: parishes, archdioceses, appointments, access and billing, within the authority you hold.',
-          'الإدارة: الرعايا والأبرشيات والتعيينات والصلاحيات والاشتراك ضمن الصلاحيات التي تملكها.'
+          'Administration: parishes, archdioceses, appointments, office access and billing, within the authority you hold.',
+          'الإدارة: الرعايا والأبرشيات والتعيينات وصلاحيات المكتب والفوترة ضمن الصلاحيات التي تملكها.'
         )}
       />
       <div data-workspace="" aria-live="polite">
@@ -1125,7 +1125,7 @@ export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
         {!orgs.data && !orgs.error ? <p role="status">{L('Loading administration…', 'جارٍ تحميل الإدارة…')}</p> : null}
         {orgs.data ? (
           tab === 'appointments' ? (
-            <Appointments data={orgs.data} reload={orgs.reload} />
+            <Appointments key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
           ) : tab === 'access' ? (
             <AccessAndBilling key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
           ) : tab === 'platform' ? (

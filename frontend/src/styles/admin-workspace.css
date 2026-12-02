@@ -58,3 +58,8 @@
 .reg-wide{max-width:720px}
 .perm-roles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
 .perm-roles button[aria-pressed=true]{border-color:var(--primary);background:var(--primary-subtle)}
+/* appointments and billing (owner, 2 December 2026): account matches, the church list to monitor billing */
+.plain-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+.plain-list .btn{justify-content:flex-start;text-align:start;inline-size:100%}
+[data-billing-churches] tr[aria-current=true]{background:var(--primary-subtle)}
+.perm-roles[hidden]{display:none}

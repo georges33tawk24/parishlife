@@ -1,0 +1,169 @@
+/* Purpose: form parts of the appointment drawers (owner, 2 December 2026: no account or evidence references). AccountSearch
+   finds the person by typing part of a name, username or email (at least 2 characters; only the archdiocese's bishop or a
+   super admin may search) and keeps the picked account in a hidden field. EvidenceField asks how the appointment was made
+   (verbally, by a document, or both) and takes the document file; evidenceBody uploads it and returns what the API wants.
+   PROOF is the password and authenticator code the bishop's acts need (a local version: the shared password-and-code box
+   was not on this branch yet).
+   Main members: AccountSearch, EvidenceField, evidenceBody, PROOF. */
+import { useEffect, useState } from 'react';
+import * as A from '../../model/modules/administration-api.js';
+import { L } from './workspace-forms.jsx';
+
+export const PROOF = [
+  { name: 'currentPassword', label: L('Your password', 'كلمة مرورك'), type: 'password' },
+  { name: 'currentCode', label: L('Authenticator code', 'رمز المصادقة') }
+];
+
+const MAX_BYTES = 10 * 1024 * 1024;
+
+/* The account picked in the search, read from the hidden field: the save refuses a form with nobody picked. */
+export const pickedAccount = v => {
+  if (!v.accountId) throw new Error(L('Choose the person from the matches first.', 'اختر الشخص من النتائج أولاً.'));
+  return v.accountId;
+};
+
+export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Person', 'الشخص') }) {
+  const [q, setQ] = useState(''),
+    [matches, setMatches] = useState([]),
+    [picked, setPicked] = useState(null),
+    [status, setStatus] = useState('');
+  useEffect(() => {
+    const text = q.trim();
+    if (picked || text.length < 2) {
+      setMatches([]);
+      setStatus('');
+      return undefined;
+    }
+    let live = true;
+    setStatus(L('Searching…', 'جارٍ البحث…'));
+    const timer = setTimeout(() => {
+      A.searchCandidates(archdioceseId, text).then(
+        page => {
+          if (!live) return;
+          const items = page?.items || [];
+          setMatches(items);
+          setStatus(items.length ? '' : L('No matching account.', 'لا حساب مطابق.'));
+        },
+        error => live && setStatus(error.message)
+      );
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, picked, archdioceseId]);
+  const nameOf = c => c.displayName || c.userName;
+  return (
+    <div className="formrow" data-account-search="">
+      <span className="label">{label}</span>
+      <input type="hidden" name={name} value={picked?.accountId || ''} />
+      {picked ? (
+        <div className="toolbar">
+          <span data-account-picked="">
+            <b>{nameOf(picked)}</b>{' '}
+            <small className="dim">
+              @{picked.userName}
+              {picked.maskedEmail ? ' · ' + picked.maskedEmail : ''}
+            </small>
+          </span>
+          <button type="button" className="btn btn-secondary btn-dense" onClick={() => setPicked(null)}>
+            {L('Change', 'تغيير')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <input
+            className="input"
+            type="search"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder={L('Type a name, username or email', 'اكتب اسماً أو اسم مستخدم أو بريداً')}
+            aria-label={label}
+            autoComplete="off"
+          />
+          <span className="help">
+            {L(
+              'At least 2 letters. Only active, verified accounts are shown.',
+              'حرفان على الأقل. تظهر الحسابات الفعّالة والموثّقة فقط.'
+            )}
+          </span>
+          {status ? (
+            <span className="help" role="status">
+              {status}
+            </span>
+          ) : null}
+          {matches.length ? (
+            <ul className="plain-list" data-account-matches="">
+              {matches.map(c => (
+                <li key={c.accountId}>
+                  <button type="button" className="btn btn-ghost btn-dense" onClick={() => setPicked(c)}>
+                    <b>{nameOf(c)}</b>{' '}
+                    <small className="dim">
+                      @{c.userName}
+                      {c.maskedEmail ? ' · ' + c.maskedEmail : ''}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function EvidenceField() {
+  const [kind, setKind] = useState('Verbal');
+  const options = [
+    ['Verbal', L('Verbally', 'شفهياً')],
+    ['Document', L('By a document', 'بوثيقة')],
+    ['Both', L('Both', 'الاثنان')]
+  ];
+  return (
+    <fieldset className="formrow" data-evidence-field="">
+      <legend className="label">{L('How was this appointment made?', 'كيف تمّ هذا التعيين؟')}</legend>
+      <div className="toolbar">
+        {options.map(([value, label]) => (
+          <label key={value} className="check">
+            <input
+              type="radio"
+              name="evidenceKind"
+              value={value}
+              checked={kind === value}
+              onChange={() => setKind(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      {kind !== 'Verbal' ? (
+        <label className="formrow">
+          <span className="label">{L('The document', 'الوثيقة')}</span>
+          <input
+            className="input"
+            type="file"
+            name="evidenceFile"
+            accept="application/pdf,image/jpeg,image/png"
+            required
+          />
+          <span className="help">
+            {L('PDF, JPEG or PNG, up to 10 MB. It stays private.', 'PDF أو JPEG أو PNG، حتى 10 ميغابايت. تبقى خاصة.')}
+          </span>
+        </label>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/* What the API takes for the evidence: the choice, and the uploaded document's id for Document or Both. */
+export async function evidenceBody(archdioceseId, v) {
+  const kind = ['Verbal', 'Document', 'Both'].includes(v.evidenceKind) ? v.evidenceKind : 'Verbal';
+  if (kind === 'Verbal') return { evidenceKind: kind, evidenceFileId: null };
+  const file = v.evidenceFile;
+  if (!file || typeof file === 'string' || !file.size)
+    throw new Error(L('Attach the appointment document.', 'أرفق وثيقة التعيين.'));
+  if (file.size > MAX_BYTES) throw new Error(L('The document is larger than 10 MB.', 'الوثيقة أكبر من 10 ميغابايت.'));
+  const uploaded = await A.uploadAppointmentEvidence(archdioceseId, file);
+  return { evidenceKind: kind, evidenceFileId: uploaded.id };
+}

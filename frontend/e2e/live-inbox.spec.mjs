@@ -169,10 +169,10 @@ test("the operator's Administration page shows the parish follow-up and the site
   const analytics = page.locator('[data-platform-overview]');
   await expect(analytics.getByRole('heading', { name: 'Site analytics' })).toBeVisible();
   await expect(analytics.getByText('Recorded visits')).toBeVisible();
-  // Access and billing opens on the church its address names (owner, 30 November 2026: the setup checklist opened another church's)
+  // Billing opens on the church its address names (owner, 30 November 2026: the setup checklist opened another church's)
   for (const id of [M.independentParishId, M.parishId]) {
     await page.evaluate(i => (location.hash = '#/workspace/access/' + i), id);
-    await expect(page.locator('select[data-workspace-parish]')).toHaveValue(id);
+    await expect(page.locator(`[data-billing-for="${id}"]`)).toBeVisible();
   }
   await settle(page, state);
   expect(state.problems, state.problems.join('\n')).toEqual([]);

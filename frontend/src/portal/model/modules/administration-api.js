@@ -11,6 +11,7 @@
    Only platform operators get the lists of every parish, archdiocese and account; everyone else sees
    what the account reaches through its capacities (GET /api/me/capacities), or opens by reference. */
 import { api, newOperationId, notConnected } from '../api.js';
+import { multipart } from './requests.js';
 
 const e = encodeURIComponent;
 const op = body => ({ operationId: newOperationId(), ...body });
@@ -157,7 +158,15 @@ export const respondAppointment = (a, p, id, body) => api(`${staffBase(a, p)}/${
 export const actAppointment = (a, p, id, body) => api(`${staffBase(a, p)}/${e(id)}/actions`, 'POST', op(body));
 export const designateHead = (a, p, id, body) => api(`${staffBase(a, p)}/${e(id)}/head-designation`, 'PUT', op(body));
 export const endHead = (a, p, id, body) => api(`${staffBase(a, p)}/${e(id)}/head-designation/end`, 'POST', op(body));
-/* Bishop appointments: only a single one can be read, so one is opened by its reference. */
+/* Who to appoint is found by typing part of a name, username or email (at least 2 characters): only the archdiocese's
+   bishop or a super admin may search; the email comes back masked (owner, 2 December 2026: no account references). */
+export const searchCandidates = (a, q, size = 8) =>
+  api(withQuery(`archdioceses/${e(a)}/appointment-candidates`, { q: String(q || '').trim(), size }));
+/* The appointment document (PDF, JPEG or PNG, up to 10 MB), uploaded before the appointment that names it; private. */
+export const uploadAppointmentEvidence = (a, file) => multipart(`/api/archdioceses/${e(a)}/appointment-evidence`, file);
+export const appointmentEvidenceURL = (a, id) => `/api/archdioceses/${e(a)}/appointment-evidence/${e(id)}`;
+/* Bishop appointments: super admins list them; the nominee and super admins read one. */
+export const listBishopAppointments = a => listAll(`archdioceses/${e(a)}/bishop-appointments`);
 export const proposeBishop = (a, body) => api(`archdioceses/${e(a)}/bishop-appointments`, 'POST', op(body));
 export const getBishopAppointment = (a, id) => api(`archdioceses/${e(a)}/bishop-appointments/${e(id)}`);
 export const reviewBishop = (a, id, body) =>
@@ -185,7 +194,17 @@ export const operatorInvoice = (parishId, id) => api(`administration/parishes/${
 export const payerSchedule = parishId => api(`parishes/${e(parishId)}/payer-schedule`);
 export const listPayerTransfers = parishId => listAll(`parishes/${e(parishId)}/payer-transfers`);
 export const getPayerTransfer = (parishId, id) => api(`parishes/${e(parishId)}/payer-transfers/${e(id)}`);
-/* The parish offers to hand its billing to an archdiocese, or the archdiocese offers to take it. */
+/* The direction the API takes (ToArchdiocese or ToParish): away from whoever pays now. "Take over this parish's
+   billing" moves it to the archdiocese; the screen once sent ArchdioceseToParish, which the API refused (2 December 2026). */
+export const payerDirection = (currentAccountId, parishId) =>
+  !currentAccountId || currentAccountId === parishId ? 'ToArchdiocese' : 'ToParish';
+/* A plan's decimal places follow its currency (the API derives them); the price field shows an example. */
+export const PLAN_CURRENCIES = [
+  ['USD', '120.00'],
+  ['LBP', '1500000'],
+  ['EUR', '110.00']
+];
+/* Who proposes: the parish's side (first function) or the archdiocese's side (second); the body names the direction. */
 export const proposeTransferToArchdiocese = (parishId, archdioceseId, body) =>
   api(`parishes/${e(parishId)}/payer-transfers/archdioceses/${e(archdioceseId)}`, 'POST', op(body));
 export const proposeTransferToParish = (archdioceseId, parishId, body) =>
