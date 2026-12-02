@@ -1,5 +1,6 @@
 // Purpose: manages the parish music library: versioned works with metadata, materials and per-use rights, search and withdrawal.
-// Main functions: PublishAsync, WithdrawAsync, GetAsync and SearchAsync; versions are immutable so plans that pin one never change.
+// Main functions: PublishAsync, WithdrawAsync, GetAsync and SearchAsync (also by folder or album, MusicFolderService); versions are
+// immutable so plans that pin one never change. Each version shows the folders its work is in.
 
 using ParishLife.Api.DTOs.Scheduling;
 using ParishLife.Api.Interfaces.Repositories.Common;
@@ -85,18 +86,23 @@ public class MusicLibraryService(IRecordTransactions records, IParishAccess acce
     {
         await AuthorizeAsync(parish, Permissions.ScheduleRead, ct);
         var row = await ReadAsync(parish, id, ct);
-        return new Versioned<MusicVersionDto> { Version = row.Version, Value = Project(row.Value) };
+        var value = Project(row.Value);
+        value.FolderIds = (await MusicFolderService.FoldersByWorkAsync(records, parish, ct)).GetValueOrDefault(row.Value.WorkId, []);
+        return new Versioned<MusicVersionDto> { Version = row.Version, Value = value };
     }
 
     // ponytail: in-memory filtering over at most 2000 versions per parish; move to indexed/full-text search if libraries outgrow it.
     public async Task<Page<MusicVersionDto>> SearchAsync(string parish, string? text, string? language, string? season, string? rite,
-        bool includeInactive, int size, int offset, CancellationToken ct)
+        bool includeInactive, int size, int offset, CancellationToken ct, string? folder = null)
     {
         await AuthorizeAsync(parish, Permissions.ScheduleRead, ct);
         if (size is < 1 or > 100 || offset is < 0 or > 2000)
             throw new DomainException("invalid_page", "Use 1–100 rows and an offset of 0–2000.");
         var rows = await records.CollectAsync<MusicVersion>(RecordScopes.Parish(parish), "music", ct, 2000);
+        var folders = await MusicFolderService.FoldersByWorkAsync(records, parish, ct);
+        string[] FoldersOf(MusicVersion x) => folders.GetValueOrDefault(x.WorkId, []);
         var matches = rows.Select(r => r.Value)
+            .Where(x => folder is null || FoldersOf(x).Contains(folder, StringComparer.Ordinal))
             .Where(x => includeInactive || x.Status == "Active")
             .Where(x => string.IsNullOrWhiteSpace(text) || x.Title.Contains(text, StringComparison.OrdinalIgnoreCase)
                 || (x.TitleAr?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false)
@@ -109,7 +115,12 @@ public class MusicLibraryService(IRecordTransactions records, IParishAccess acce
             .OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id, StringComparer.Ordinal).ToList();
         return new Page<MusicVersionDto>
         {
-            Items = matches.Skip(offset).Take(size).Select(Project).ToArray(),
+            Items = matches.Skip(offset).Take(size).Select(x =>
+            {
+                var value = Project(x);
+                value.FolderIds = FoldersOf(x);
+                return value;
+            }).ToArray(),
             ContinuationToken = offset + size < matches.Count ? (offset + size).ToString(System.Globalization.CultureInfo.InvariantCulture) : null
         };
     }

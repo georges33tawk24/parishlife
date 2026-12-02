@@ -213,6 +213,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EvidenceService>();
         services.AddScoped<ServicePlanService>();
         services.AddScoped<MusicLibraryService>();
+        services.AddScoped<MusicFolderService>();
         services.AddScoped<FacilityService>();
         services.AddScoped<EquipmentService>();
         services.AddScoped<FacilityIssueService>();

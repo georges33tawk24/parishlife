@@ -81,6 +81,8 @@ export const FUNDS = [];
 export const EXPENSES = [];
 export const PLEDGES = [];
 export const MUSIC = [];
+/* the music library's folders and albums: { id, name, kind: Folder or Album, count, version } */
+export const MUSIC_FOLDERS = [];
 export const MESSAGES = [];
 export const TEMPLATES = [];
 export const WORKFLOWS = [];

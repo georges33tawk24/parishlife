@@ -4,7 +4,7 @@
    Main members: keys (the view-model collections this module owns), routes (the portal pages it feeds),
    load (fills those collections), save (sends what changed), and the direct calls the screens make for
    workflows a snapshot diff cannot express: eventAction, confirmAndPublish, planAction, planCelebrants, withdrawMusic,
-   restoreMusicVersion, loadSchedule, downloadSchedule, wantRange, zonedInstant, localParts.
+   restoreMusicVersion, the music folders and albums (saveMusicFolder, removeMusicFolder, setHymnFolders), loadSchedule, downloadSchedule, wantRange, zonedInstant, localParts.
 
    Arabic twins (titleAr, descriptionAr, nameAr, ar, noteAr, occasionAr) are stored as typed and are null
    when absent, so t() falls back to the other language for display. People on plans are accounts; their
@@ -27,6 +27,7 @@ export const keys = [
   'ROTA',
   'MUSIC',
   'MUSIC_DETAIL',
+  'MUSIC_FOLDERS',
   'SETLISTS'
 ];
 export const routes = ['calendar', 'services', 'music'];
@@ -471,7 +472,9 @@ function toHymn(m) {
     youtubeUrl: linkOf(links, YOUTUBE),
     anghamiUrl: linkOf(links, ANGHAMI),
     otherUrl: other,
-    rights: m.rightsBasis
+    rights: m.rightsBasis,
+    // the folders and albums its work is in (MUSIC_FOLDERS)
+    folders: m.folderIds || []
   };
   const detail = {
     composer: m.composer || '',
@@ -509,6 +512,7 @@ function toHymn(m) {
 
 /* Every version the API keeps (active, superseded and withdrawn), by id, for the history and for restoring. */
 const musicVersions = new Map();
+let musicFolders = [];
 
 /* One version in a hymn's history: [title, Arabic title, date, account id, version id, status]. */
 const historyRow = m => [
@@ -533,6 +537,8 @@ async function loadMusic(parish) {
   }
   musicVersions.clear();
   for (const m of found) musicVersions.set(m.id, m);
+  // the library's folders and albums; without them the library is simply unsorted
+  musicFolders = (await api(`parishes/${enc(parish.id)}/music-folders`).catch(() => [])) || [];
   await loadNames(parish.id, [...new Set(found.map(m => m.createdBy))]);
   const byWork = new Map();
   for (const m of found) byWork.set(m.workId, [...(byWork.get(m.workId) || []), m]);
@@ -669,6 +675,13 @@ export async function load(parish, d) {
   if (music) {
     d.MUSIC = music.map(x => x.hymn);
     d.MUSIC_DETAIL = Object.fromEntries(music.map(x => [x.hymn.id, x.detail]));
+    d.MUSIC_FOLDERS = musicFolders.map(f => ({
+      id: f.id,
+      name: f.name,
+      kind: f.kind,
+      count: f.songCount,
+      version: f.version
+    }));
   }
 }
 
@@ -1007,6 +1020,27 @@ export async function withdrawMusic(id, reason) {
   });
 }
 
+/* Folders and albums organise the library (owner, 2 December 2026); each change is its own call, then the screen hydrates.
+   A folder is created with its kind (Folder or Album) and renamed at its current version. */
+export const saveMusicFolder = (folder, name, kind = 'Folder') =>
+  folder
+    ? parishAPI(`music-folders/${enc(folder.id)}`, 'PUT', {
+        operationId: newOperationId(),
+        version: folder.version,
+        name,
+        kind: folder.kind
+      })
+    : parishAPI('music-folders', 'POST', { operationId: newOperationId(), name, kind });
+/* The songs stay in the library; only the folder goes. */
+export const removeMusicFolder = folder =>
+  parishAPI(`music-folders/${enc(folder.id)}/remove`, 'POST', {
+    operationId: newOperationId(),
+    version: folder.version
+  });
+/* Puts a song (every version of its work) in exactly these folders and albums. */
+export const setHymnFolders = (hymnId, folderIds) =>
+  parishAPI(`music/${enc(hymnId)}/folders`, 'PUT', { operationId: newOperationId(), folderIds });
+
 /* ---------- the two together ---------- */
 
 export async function save(before, now, parish) {
@@ -1018,7 +1052,7 @@ export async function save(before, now, parish) {
   if (changed('MUSIC') || changed('MUSIC_DETAIL')) parts.push(await saveMusic(before, now, parish));
   // these have no API route (see docs/frontend-modules/calendar.md)
   const unsupported =
-    ['ROTA', 'SETLISTS', 'FEASTS'].some(changed) ||
+    ['ROTA', 'SETLISTS', 'FEASTS', 'MUSIC_FOLDERS'].some(changed) ||
     (changed('EVENT_DETAIL') && !changed('EVENTS') && detailChangedBeyondDescription(before, now)) ||
     parts.some(p => p.unsupported);
   return { unsupported, saved: parts.some(p => p.saved) };

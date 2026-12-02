@@ -1,5 +1,5 @@
-/* The music library: hymns by title, occasion, Mass part and language, each with its key
-   (transposable), lyrics, sheets, recordings and rights. */
+/* The music library: hymns by title, occasion, Mass part, language and folder or album (music-folders.jsx),
+   each with its key (transposable), lyrics, sheets, recordings and rights. */
 import { joinNodes, nodesOr } from '../../ui/html.js';
 import { Select } from '../../ui/components.jsx';
 import { t, fmtDate } from '../../../lib/i18n.js';
@@ -11,6 +11,7 @@ import { printSheet } from '../../shared/print.js';
 import { MUSIC, SETLISTS, musicInfo } from '../../model/data.js';
 import { nameOf } from '../../model/names.js';
 import { session } from '../../model/api.js';
+import { FolderBar, HymnFolders } from './music-folders.jsx';
 
 const L = (en, ar) => t(en, ar);
 
@@ -35,7 +36,11 @@ export function music(id, tab = '') {
   if (id) return hymn(id, tab);
   const f = S.ui.music || {};
   const shown = MUSIC.filter(
-    m => (!f.occ || m.occasion === f.occ) && (!f.part || m.part === f.part) && (!f.lang || m.lang === f.lang)
+    m =>
+      (!f.occ || m.occasion === f.occ) &&
+      (!f.part || m.part === f.part) &&
+      (!f.lang || m.lang === f.lang) &&
+      (!f.folder || (m.folders || []).includes(f.folder))
   );
   const choice = (key, all, allAr, values) => (
     <Select defaultValue={f[key]} style={{ width: 'auto' }} data-mfilter={key} aria-label={L(all, allAr)}>
@@ -103,6 +108,7 @@ export function music(id, tab = '') {
           </>
         }
       />{' '}
+      <FolderBar />
       <div className="toolbar" style={{ marginBottom: '16px' }}>
         <div className="grow" style={{ maxWidth: '320px' }}>
           <C.SearchClear
@@ -129,7 +135,7 @@ export function music(id, tab = '') {
           'كل اللغات',
           uniq(m => [m.lang, m.lang, LANG_AR[m.lang] || m.lang])
         )}{' '}
-        {f.occ || f.part || f.lang ? (
+        {f.occ || f.part || f.lang || f.folder ? (
           <button className="btn btn-ghost btn-dense" data-act="music-clear">
             {L('Clear filters', 'مسح المرشّحات')}
           </button>
@@ -272,6 +278,7 @@ function hymn(id, tab) {
             <div className="meta" style={{ fontFamily: 'var(--arabic)' }}>
               {[m.ar, L(m.occasion, m.occasionAr), L(m.part, PART_AR[m.part] || m.part)].filter(Boolean).join(' · ')}
             </div>
+            <HymnFolders key={m.id + (m.folders || []).join()} hymn={m} />
           </div>{' '}
           <div className="acts">
             {musicLinks.length ? (
