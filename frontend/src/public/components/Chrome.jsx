@@ -54,7 +54,7 @@ function LanguageButton({ L, lang, onToggle, ...props }) {
   );
 }
 
-export function Header({ L, lang, onToggleLang }) {
+export function Header({ L, lang, onToggleLang, reading = true }) {
   const T = key => L(...COPY[key]);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -90,8 +90,13 @@ export function Header({ L, lang, onToggleLang }) {
           ))}
         </nav>
         <div className="header-actions">
-          <EasyReading lang={lang} />
-          <span className="tool-sep" aria-hidden="true"></span>
+          {/* not on the home page (owner, 2 December 2026); the other pages and sign-in keep the text size */}
+          {reading ? (
+            <>
+              <EasyReading lang={lang} />
+              <span className="tool-sep" aria-hidden="true"></span>
+            </>
+          ) : null}
           <LanguageButton id="lang" className="tool" L={L} lang={lang} onToggle={onToggleLang} />
           <a className="btn btn-red sign-in" href="index.html">
             <A3Icon name="person" />

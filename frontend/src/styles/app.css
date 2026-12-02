@@ -694,6 +694,7 @@ html[lang="ar"] .formrow:has(> .input[data-suggested])::after{content:"تهجئ�
     border:1px solid var(--border);transform:translateY(100%)}
   [dir=rtl] .drawer{transform:translateY(100%)}
   .drawer.open{transform:none}
+  .drawer.drawer-full{top:0;max-height:none;border-radius:0;border:0}
   .drawer-head,.drawer-body,.drawer-foot,.modal-head,.modal-body,.modal-foot{padding-inline:18px}
 
   /* bottom nav */

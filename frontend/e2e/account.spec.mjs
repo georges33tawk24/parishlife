@@ -43,17 +43,19 @@ test('a person signs up, verifies the email, resets the password, downloads the 
   await client(page, 61);
   const state = watch(page);
 
-  // Sign up, then verify the address with the code from the inbox.
+  // Sign up, then verify the address with the code from the inbox. The code step stays on the sign-up tab and the first code
+  // is sent without a press (owner, 2 December 2026); the note comes first, and "Send a new code" sits beside the email.
   await fillSignUp(page, email, first);
   await page.locator('[data-age]').check();
   if (M.turnstile) await turnstileToken(page);
-  await page.locator('button.auth-submit').click();
-  await expect(page.locator('[data-send-code]')).toBeVisible();
-  await page.locator('input[name="email"]').fill(email);
-  if (M.turnstile) await turnstileToken(page);
   const before = outboxSize();
-  await page.locator('[data-send-code]').click();
+  await page.locator('button.auth-submit').click();
+  await expect(page.locator('[data-send-code]')).toHaveText('Send a new code');
+  await expect(page.locator('[data-tab="signup"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-verify-note]')).toContainText('a code is on its way');
+  await expect(page.locator('input[name="email"]')).toHaveValue(email);
   await page.locator('input[name="code"]').fill(await outbox(email, 'ConfirmEmail', before));
+  if (M.turnstile) await turnstileToken(page);
   await page.locator('button.auth-submit').click();
 
   // Accepting the code signs the person straight in with the password chosen at sign-up (owner, 26 November 2026).

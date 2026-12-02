@@ -8,6 +8,7 @@ import { openDrawer, openModal, toast } from '../../ui/ui.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { bus } from '../../model/store.js';
 import { DrawerForm } from '../../ui/forms.jsx';
+import * as D from '../../model/data.js';
 import { t } from '../../../lib/i18n.js';
 import { api, loadSession, session, newOperationId } from '../../model/api.js';
 import { PermissionPicker } from '../administration/permission-picker.jsx';
@@ -191,10 +192,11 @@ export function unlinkAccount(p) {
             { operationId: newOperationId(), reason: v.reason }
           )
         }
-        // The record is no longer linked (the menu offers an invitation again); the account's own name returns at the
+        // The record is no longer linked: the menu offers an invitation again, and the account's own name returns at the
         // top right without signing out.
         done={async () => {
           p.accountLinked = false;
+          delete D.ACCOUNTS[p.id];
           await loadSession().catch(() => {});
           bus.refresh();
         }}

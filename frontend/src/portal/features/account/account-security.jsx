@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { changePassword, beginEmailChange, confirmEmailChange } from '../../model/account.js';
 import { t } from '../../../lib/i18n.js';
 import { openDrawer } from '../../ui/ui.jsx';
+import { ProofBox } from '../../ui/proof-box.jsx';
 
 /* After a change that signed every session out: say why on the sign-in page. */
 export function endSession(message) {
@@ -24,7 +25,7 @@ export function endSession(message) {
 export function ProofFields({ mfa, prefix = '' }) {
   const needsCode = mfa === null || mfa?.enabled;
   return (
-    <>
+    <ProofBox>
       <label className="formrow">
         <span className="label">{t('Current password', 'كلمة المرور الحالية')}</span>
         <input className="input" name={prefix + 'password'} type="password" required autoComplete="current-password" />
@@ -47,7 +48,7 @@ export function ProofFields({ mfa, prefix = '' }) {
           />
         </label>
       ) : null}
-    </>
+    </ProofBox>
   );
 }
 export const proofOf = (form, prefix = '') => {
@@ -93,8 +94,8 @@ function PasswordForm({ mfa }) {
     <form data-account-password="" onSubmit={submit}>
       <p className="help">
         {t(
-          'Use 16–200 characters. Every session is signed out when the password changes, this one included, so you sign in again with the new password.',
-          'استخدم كلمة مرور من ١٦ إلى ٢٠٠ حرف. تنتهي كل الجلسات عند تغيير كلمة المرور، ومنها هذه، فتدخل من جديد بكلمة المرور الجديدة.'
+          'Use 8–200 characters. Every session is signed out when the password changes, this one included, so you sign in again with the new password.',
+          'استخدم كلمة مرور من ٨ إلى ٢٠٠ حرف. تنتهي كل الجلسات عند تغيير كلمة المرور، ومنها هذه، فتدخل من جديد بكلمة المرور الجديدة.'
         )}
       </p>
       <ProofFields mfa={mfa} />
@@ -105,7 +106,7 @@ function PasswordForm({ mfa }) {
           name="newPassword"
           type="password"
           required
-          minLength="16"
+          minLength="8"
           maxLength="200"
           autoComplete="new-password"
         />
@@ -117,7 +118,7 @@ function PasswordForm({ mfa }) {
           name="confirmPassword"
           type="password"
           required
-          minLength="16"
+          minLength="8"
           maxLength="200"
           autoComplete="new-password"
         />

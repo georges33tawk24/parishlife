@@ -319,7 +319,7 @@ public static class ServiceCollectionExtensions
         {
             options.User.RequireUniqueEmail = false; // Username-only bootstrap accounts have no fabricated email.
             options.User.AllowedUserNameCharacters = string.Empty;
-            options.Password.RequiredLength = 16;
+            options.Password.RequiredLength = PasswordRules.MinimumLength;
             options.Password.RequireDigit = false;
             options.Password.RequireLowercase = false;
             options.Password.RequireUppercase = false;
