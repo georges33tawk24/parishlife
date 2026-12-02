@@ -66,6 +66,28 @@ public class CalendarReservationTests
     }
 
     [Fact]
+    public async Task Parishioners_see_confirmed_parish_events_without_publishing_and_strangers_do_not()
+    {
+        await using var fixture = new LocalBackendFixture();
+        await fixture.InitializeAsync();
+        var s = await SchedulingScenario.CreateAsync(fixture);
+        var parishOnly = await s.EventAsync(visibility: "Parish", title: "Parish supper");
+        var draft = await s.EventAsync(visibility: "Public", title: "Still a draft", start: parishOnly.StartsAt.AddMinutes(30));
+        await s.EventActionAsync(parishOnly.Id, "confirm");
+        var from = parishOnly.StartsAt.AddHours(-1);
+        var to = parishOnly.EndsAt.AddHours(2);
+
+        var follower = await fixture.CreateVerifiedMemberAsync();
+        fixture.As(follower, mfa: false);
+        await Assert.ThrowsAsync<DomainException>(() => s.Calendar.MembersAsync(s.Parish, from, to, 25, null, default));
+        await fixture.Services.GetRequiredService<ParishLife.Api.Services.People.MembershipService>().FollowAsync(s.Parish, default);
+        var shown = Assert.Single((await s.Calendar.MembersAsync(s.Parish, from, to, 25, null, default)).Items);
+        Assert.Equal("Parish supper", shown.Title);
+        Assert.DoesNotContain((await s.Calendar.MembersAsync(s.Parish, from, to, 25, null, default)).Items, e => e.Id == draft.Id);
+        Assert.Empty((await s.Calendar.PublicAsync(s.Parish, from, to, 25, null, default)).Items); // the public page still needs publishing
+    }
+
+    [Fact]
     public async Task Calendar_publication_is_explicit_and_linked_reservations_gate_confirmation_and_cancellation()
     {
         await using var fixture = new LocalBackendFixture();

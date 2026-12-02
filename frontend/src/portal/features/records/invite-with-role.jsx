@@ -129,6 +129,7 @@ export function unlinkAccount(p) {
         }
         // The record is no longer linked; the account's own name returns at the top right without signing out.
         done={async () => {
+          p.accountLinked = false; // the menu offers an invitation again
           await loadSession().catch(() => {});
           bus.refresh();
         }}

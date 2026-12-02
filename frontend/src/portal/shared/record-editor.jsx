@@ -42,17 +42,6 @@ const yesNo = () => [
   ['no', 'No', 'لا']
 ];
 
-const TOWNS = [
-  ['Hadath', 'الحدث'],
-  ['Baabda', 'بعبدا'],
-  ['Hazmieh', 'الحازمية'],
-  ['Louaizeh', 'اللويزة'],
-  ['Furn el Chebbak', 'فرن الشباك'],
-  ['Ain el Remmaneh', 'عين الرمانة']
-];
-
-const towns = () => TOWNS.map(([en, ar]) => [en, en, ar]);
-
 const bool = {
   get: k => x => (x[k] ? 'yes' : 'no'),
   set: k => (x, v) => {
@@ -143,21 +132,8 @@ export const ENT = {
         'Household name (Arabic)',
         'اسم العائلة (عربي)'
       ),
-      {
-        k: 'town',
-        label: L('Town', 'البلدة'),
-        type: 'select',
-        req: true,
-        options: () => [
-          ['', 'Select town', 'اختر البلدة'],
-          ...(x.town && !TOWNS.some(([v]) => v === x.town) ? [[x.town, x.town, x.townAr || x.town]] : []),
-          ...towns()
-        ],
-        set: (record, v) => {
-          record.town = v;
-          record.townAr = TOWNS.find(([name]) => name === v)?.[1] || record.townAr || v;
-        }
-      },
+      // typed, as the address is: a fixed list of six Baabda-area towns left a Beirut church no town to choose (I-07)
+      ...pair('town', 'townAr', 'Town (English)', 'البلدة (إنكليزي)', 'Town (Arabic)', 'البلدة (عربي)'),
       ...pair(
         'address',
         'addressAr',

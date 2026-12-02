@@ -39,7 +39,10 @@ public class PersonDto
 
     public bool Archived { get; set; }
 
-    public static PersonDto From(Person value) => new PersonDto
+    // An active sign-in account is linked to this person in this parish (the office may unlink it).
+    public bool AccountLinked { get; set; }
+
+    public static PersonDto From(Person value, bool accountLinked = false) => new PersonDto
     {
         Id = value.Id,
         ParishId = value.ParishId,
@@ -56,6 +59,7 @@ public class PersonDto
         CreatedAt = value.CreatedAt,
         UpdatedBy = value.UpdatedBy,
         UpdatedAt = value.UpdatedAt,
-        Archived = value.Archived
+        Archived = value.Archived,
+        AccountLinked = accountLinked
     };
 }

@@ -1,6 +1,6 @@
 // Purpose: hosts the backend API with validated Azure services, account security, telemetry, and health checks.
 // Main flow: register services -> configure middleware (and the built frontend when published into wwwroot) -> map health/OpenAPI/controllers
-// -> run; no seeds or provisioning.
+// -> run, logging where the cold start spent its time; no seeds or provisioning.
 // Client address (rate limits, Turnstile, audit): when hosted, App Service's front end is the one proxy in front of Kestrel and appends the
 // caller's address to X-Forwarded-For. Only that one right-most hop is trusted (ForwardLimit 1), so addresses a client writes into the
 // header itself are ignored. Development (no proxy) trusts nothing unless ForwardedHeaders:Enabled is set.
@@ -17,6 +17,7 @@ using ParishLife.Api.Identity;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Middleware;
 
+var mainAt = DateTimeOffset.UtcNow;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddParishLifeTelemetry();
 builder.WebHost.ConfigureKestrel(options =>
@@ -96,6 +97,9 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = (context, _) =>
     {
+        // the portal waits this long and asks again for a read (model/api.js), instead of showing an error
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+            context.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         SecurityEvents.Log(context.HttpContext, "security.rate_limited");
         return ValueTask.CompletedTask;
     };
@@ -122,8 +126,9 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "same-origin";
     context.Response.Headers.XFrameOptions = "DENY";
     context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
-    // Geolocation stays for the public "near me" search; passkeys use the same-origin default.
-    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)";
+    // Geolocation stays for the public "near me" search; the microphone and camera for inbox voice notes and calls, on this origin only;
+    // passkeys use the same-origin default.
+    context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(self), payment=(), usb=(), geolocation=(self)";
     if (context.Request.Path.StartsWithSegments("/api"))
         context.Response.Headers.CacheControl = "no-store";
     // Not for search results: the API, and a guest's request-tracking link (its token is private).
@@ -147,5 +152,14 @@ app.MapGet("/health/ready", async (HealthCheckService health, CancellationToken 
 if (app.Configuration.GetValue("OpenApi:Enabled", app.Environment.IsDevelopment()))
     app.MapOpenApi().RequireAuthorization();
 app.MapControllers().RequireAuthorization();
+// Where a cold start spends its time (30 November 2026: on the B1 plan the site took 57–230 s to answer after a restart, and telemetry
+// sees only the last ~14 s). Compared with the container log's "Container is running", this splits the platform, the runtime's load
+// (process start to Main) and the app's own start (Main to listening).
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var process = new DateTimeOffset(System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime());
+    app.Logger.LogInformation("Startup: process began {ProcessStart:o}; Main after {MainSeconds:0.0} s; listening after {ReadySeconds:0.0} s",
+        process, (mainAt - process).TotalSeconds, (DateTimeOffset.UtcNow - process).TotalSeconds);
+});
 app.Run();
 public partial class Program;

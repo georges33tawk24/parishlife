@@ -77,4 +77,6 @@ else {
 $files = (Get-ChildItem -Path $output -Recurse -File).Count
 Write-Host "Package: $zip ($files files, commit $commit, frontend: $IncludeFrontend)"
 Write-Host 'Deploy only with the owner''s go-ahead:'
-Write-Host "  az webapp deploy -g rg-parishlife -n app-parishlife --src-path `"$zip`" --type zip --clean true"
+# The app runs from the package (WEBSITE_RUN_FROM_PACKAGE=1, owner 30 November 2026): the deploy stores the zip and restarts; nothing to
+# clean. Without --track-status false the CLI waits on a status check that never ends for a run-from-package deploy.
+Write-Host "  az webapp deploy -g rg-parishlife -n app-parishlife --src-path `"$zip`" --type zip --track-status false"

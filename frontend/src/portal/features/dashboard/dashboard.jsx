@@ -20,10 +20,10 @@ import {
   PORTAL_REQUESTS,
   GROUPS,
   GROUP_DETAIL,
-  ROTA,
   AUDIT,
   anniversaryItems,
   person,
+  SIGNUP_SHEETS,
   venue,
   resStatus,
   resClash
@@ -181,43 +181,33 @@ function activityPanel(limit = 5) {
   );
 }
 
-function rotaGaps() {
-  const gaps = ROTA.teams.flatMap((tm, ti) =>
-    tm.filled.map((f, si) => ({ tm, f, at: `${ti}|${si}` })).filter(x => x.f.s === 'open' || x.f.s === 'declined')
-  );
-  if (!gaps.length)
-    return (
-      <Panel title={t('This Sunday’s rota', 'مناوبة هذا الأحد')}>
-        <Empty
-          glyph="check"
-          title={t('Every place is filled', 'كل المراكز مملوءة')}
-          body={t('No substitutes needed.', 'لا حاجة إلى بدلاء.')}
-        />
-      </Panel>
-    );
-  const rows = gaps.map(({ tm, f, at }, i) => (
-    <div key={i} className="listrow">
-      <span className="grow">
-        <b>{t(tm.team, tm.teamAr)}</b>{' '}
-        <small>
-          {f.s === 'declined'
-            ? t(`${person(f.p).lat} declined`, `${person(f.p).ar} اعتذر`)
-            : t('No one assigned', 'لا أحد مُسند')}
-        </small>
-      </span>{' '}
-      <Status k={f.s === 'declined' ? 'declined' : 'unfilled'} />{' '}
-      <button className="btn btn-secondary btn-dense" data-act={`rota-fill:${at}`}>
-        {t('Find substitute', 'ابحث عن بديل')}
-      </button>
-    </div>
-  ));
+/* Volunteer places still short of confirmed people in the next two weeks (the Volunteers screen's data). */
+function volunteerGaps() {
+  const soon = Date.now() + 14 * 86400000;
+  const gaps = SIGNUP_SHEETS.filter(
+    s => s.startsAt && Date.parse(s.startsAt) >= Date.now() && Date.parse(s.startsAt) <= soon
+  )
+    .map(s => ({ s, short: s.slots - (s.team || []).filter(a => a.status === 'Confirmed').length }))
+    .filter(x => x.short > 0)
+    .sort((a, b) => a.s.startsAt.localeCompare(b.s.startsAt));
   return (
     <Panel
-      title={t('This Sunday’s rota needs people', 'مناوبة هذا الأحد تحتاج أشخاصاً')}
-      more={<a href="#/volunteers">{t('Open rota', 'فتح المناوبات')}</a>}
+      title={t('Volunteers still needed', 'متطوّعون ما زالوا مطلوبين')}
+      none={t(
+        'Every volunteer place in the next two weeks is covered.',
+        'كل مراكز التطوّع في الأسبوعين المقبلين مغطّاة.'
+      )}
+      more={<a href="#/volunteers">{t('Who serves', 'من يخدم')}</a>}
       tight={true}
     >
-      {rows}
+      {gaps.map(({ s, short }) => (
+        <div key={s.id} className="listrow">
+          <span className="grow">
+            <b>{t(s.what, s.whatAr || s.what)}</b> <small>{`${fmtDate(s.startsAt)} · ${s.position}`}</small>
+          </span>{' '}
+          <Pill label={t(`${short} needed`, `${short} مطلوب`)} tone="warning" />
+        </div>
+      ))}
     </Panel>
   );
 }
@@ -292,19 +282,21 @@ function priest() {
           d={awaitingSig().length ? kinds(awaitingSig()) : t('nothing to sign', 'لا شيء للتوقيع')}
         />{' '}
         <Stat k={t('Reservations to decide', 'حجوزات بانتظار القرار')} v={pendingRes().length} d={clashNote()} />{' '}
-        <Stat
-          k={t('Sunday collection', 'تقدمة الأحد')}
-          v={usd(BATCH.lines.reduce((a, l) => a + (l.usd || 0), 0))}
-          d={
-            BATCH.status === 'closed'
-              ? t('session closed', 'الجلسة مقفلة')
-              : t('session still open', 'الجلسة ما زالت مفتوحة')
-          }
-        />
+        {session.user?.canViewFinance ? (
+          <Stat
+            k={t('Sunday collection', 'تقدمة الأحد')}
+            v={usd(BATCH.lines.reduce((a, l) => a + (l.usd || 0), 0))}
+            d={
+              BATCH.status === 'closed'
+                ? t('session closed', 'الجلسة مقفلة')
+                : t('session still open', 'الجلسة ما زالت مفتوحة')
+            }
+          />
+        ) : null}
       </div>{' '}
       {/* what is waiting for the priest leads; what is simply happening keeps it company */}
       <div className="dash-cols">
-        <div>
+        <div className="dash-col">
           {onlinePanel()}
           <Panel
             title={t('Awaiting your signature', 'بانتظار توقيعك')}
@@ -322,9 +314,9 @@ function priest() {
           >
             {resRows}
           </Panel>
-          {rotaGaps()}
+          {volunteerGaps()}
         </div>
-        <div>
+        <div className="dash-col">
           {todayPanel()}
           <Panel
             title={t('Sacramental anniversaries', 'ذكريات الأسرار')}
@@ -511,7 +503,7 @@ function treasurer() {
       <div className="stats">
         <Stat k={t('Counted so far', 'المعدود حتى الآن')} v={usd(total)} d={`L.L ${num(total * RATE.value)}`} />{' '}
         <Stat
-          k={t('Lira envelopes', 'مظاريف بالليرة')}
+          k={t('Gifts in lira', 'عطايا بالليرة')}
           v={`L.L ${num(liraOnly)}`}
           d={t('kept as lira, not converted', 'تبقى ليرة، بلا تحويل')}
         />{' '}
@@ -527,14 +519,14 @@ function treasurer() {
         />
       </div>{' '}
       <div className="grid g2">
-        <Panel title={t('Counting session 214', 'جلسة العدّ ٢١٤')}>
+        <Panel title={`${t('Counting session', 'جلسة العدّ')}${BATCH.ref ? ' · ' + BATCH.ref : ''}`}>
           <div className="row" style={{ gap: '24px', flexWrap: 'wrap' }}>
             <div>
               <Amount dollars={total} showRate={true} cls="amount-lg" />
             </div>{' '}
             <div style={{ marginInlineStart: 'auto', display: 'flex', gap: '8px' }}>
               <button className="btn btn-secondary" data-go="giving">
-                {t('Add envelope', 'إضافة مظروف')}
+                {t('Add a gift', 'إضافة عطاء')}
               </button>{' '}
               <button className="btn btn-primary" data-go="giving">
                 {t('Close session', 'إقفال الجلسة')}

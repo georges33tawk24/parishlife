@@ -180,6 +180,12 @@ function toSacrament(row) {
     externalReference: facts.externalReference || '',
     partner: facts.partner || '',
     partnerParish: facts.partnerParish || '',
+    // a marriage: each spouse's church or religion; an "other" record: what it is (owner, 28 November 2026)
+    spouseReligion: facts.spouseReligion || '',
+    spouseChurch: facts.spouseChurch || '',
+    partnerReligion: facts.partnerReligion || '',
+    partnerChurch: facts.partnerChurch || '',
+    otherKind: facts.otherKind || '',
     celebratedAt: x.celebratedAt || '',
     scheduledAt: x.scheduledAt || '',
     registeredAt: x.registeredAt || '',
@@ -412,7 +418,8 @@ const done = async result => {
   return result;
 };
 
-/* A new sacrament case (the family's request). Facts are the case's own details, by short keys. */
+/* A new sacrament case (the family's request). Facts are the case's own details, by short keys. A marriage
+   is one case for the couple: the second spouse goes in facts.partner (and partnerPersonId when in People). */
 export async function createSacrament({ kind, person, requestedDate, facts = {} }) {
   return done(
     await parishAPI('sacraments', 'POST', {
@@ -425,11 +432,10 @@ export async function createSacrament({ kind, person, requestedDate, facts = {} 
   );
 }
 
-/* First communion or confirmation for several people at once (baptism stays one person per request): one
-   case each with the shared details. operationId is the caller's, kept while the form is open, so pressing
+/* Any sacrament but marriage for several people at once: one case each with the shared details. operationId is the caller's, kept while the form is open, so pressing
    again after a lost answer returns the stored results instead of opening cases twice. Returns the API's
    per-person results ({ createdCount, failedCount, items: [{ subjectPersonId, created, errorCode, message }] }). */
-export const GROUP_KINDS = ['communion', 'confirmation'];
+export const GROUP_KINDS = ['baptism', 'communion', 'confirmation', 'funeral', 'anointing', 'other'];
 export async function createSacramentBatch({ operationId, kind, people, requestedDate, facts = {} }) {
   return done(
     await parishAPI('sacraments/batch', 'POST', {
@@ -440,6 +446,19 @@ export async function createSacramentBatch({ operationId, kind, people, requeste
       tentativeDate: requestedDate || null
     })
   );
+}
+
+/* Someone who is not in People yet (a child or an adult), added before their sacrament request. The caller keeps
+   operationId while the person's line is unchanged, so pressing again returns the same person. */
+export async function createPersonForSacrament({ operationId, name, born }) {
+  const words = String(name).trim().split(/\s+/);
+  return parishAPI('people', 'POST', {
+    operationId,
+    givenName: words[0],
+    familyName: words.slice(1).join(' '),
+    birthDate: isoDay(born) || null,
+    contact: null
+  });
 }
 
 /* A new person who is not in People yet (a baptism of a child), then the case for them. */

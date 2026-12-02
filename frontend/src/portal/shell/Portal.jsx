@@ -22,16 +22,20 @@ import {
 } from '../ui/ui.jsx';
 import { S, MOBILE_NAV, role, me, canSee, go, save, bus } from '../model/store.js';
 import { runAction } from './actions.jsx';
-import { hydrate, persist, saveFailed, loadFailures } from '../model/persist.js';
+import { hydrate, persist, savedAt, saveFailed, loadFailures, pendingRoutes } from '../model/persist.js';
+import { MODULES } from '../model/modules/index.js';
+/* the pages each module loads the data for (the rest, like the dashboard, gather from many) */
+// every page a module feeds, with or without parish collections (My account, the inbox): it redraws only when that module arrives
+const MODULE_ROUTES = new Set(MODULES.flatMap(m => m.routes));
 // endSession: the API sign-out. Named apart from the shell's own signOut handler below, which used to shadow it
 // and call itself forever, so auth/logout was never sent.
 import { api, loadSession, session, selectParish, signOut as endSession } from '../model/api.js';
-import { MODULES } from '../model/modules/index.js';
 import { M, loadMember } from '../model/member-data.js';
 import { applyTheme } from '../../lib/theme.js';
 import { confirmPlanNavigation, planDirty } from '../model/planning.js';
 import { refresh, useVersion } from './version.js';
 import { startLive, stopLive, live, subscribe as liveSubscribe, snapshot as liveSnapshot } from '../model/live.js';
+import { CallLayer } from '../features/communicate/calls.jsx';
 import { Auth, externalMessage } from './Auth.jsx';
 import { takeExternalStatus } from '../model/account.js';
 import { ROUTES, allowed, MEMBER_ROUTES } from './routes.jsx';
@@ -65,10 +69,11 @@ function applyFind(input) {
   });
   scope.querySelector('.find-empty')?.toggleAttribute('hidden', shown > 0 || !q);
 }
+/* A display choice (e.g. music downloads): kept in this browser, as there is no server setting for it. */
 const savePref = (key, v, what) => {
   PREFS[key] = v;
-  persist();
-  toast(t('Setting saved', 'حُفظ الإعداد'), String(what).trim().replace(/\s+/g, ' '), 'success');
+  save('pl-pref:' + key, v ? '1' : '0');
+  toast(t('Saved on this device', 'حُفظ على هذا الجهاز'), String(what).trim().replace(/\s+/g, ' '), 'success');
 };
 function onClick(e) {
   const goer = e.target.closest('[data-go]');
@@ -304,7 +309,7 @@ function Palette({ open, onClose }) {
       : (q ? PEOPLE.filter(p => matches(`${p.lat} ${p.ar} ${p.phone}`, q)) : PEOPLE.slice(0, 3)).slice(0, 5);
   const households =
     q && canSee('households')
-      ? D.HOUSEHOLDS.filter(h => matches(`${h.name} ${h.ar} ${h.town || ''} ${h.envelope || ''}`, q)).slice(0, 5)
+      ? D.HOUSEHOLDS.filter(h => matches(`${h.name} ${h.ar} ${h.town || ''}`, q)).slice(0, 5)
       : [];
   const records =
     q && canSee('sacraments')
@@ -562,6 +567,111 @@ function Notifications() {
 }
 
 /* ---------------- the shell ---------------- */
+
+/* The switcher's churches; with more than eight (a super admin sees every verified church) a search box narrows them. */
+/* Where the account is working now, in the switcher: a green dot and the words, on a highlighted row. */
+const Here = () => (
+  <span className="here">
+    <span className="here-dot" aria-hidden="true"></span>
+    {t('You are here', 'أنت هنا')}
+  </span>
+);
+
+/* While the rest of a parish loads in the background: a thin bar along the top, gone when everything has arrived. */
+function LoadingBar() {
+  const [step, setStep] = useState({ done: 0, total: 0 });
+  useEffect(() => {
+    const on = e => setStep(e.detail);
+    document.addEventListener('parish-loading', on);
+    return () => document.removeEventListener('parish-loading', on);
+  }, []);
+  if (!step.total || step.done >= step.total) return null;
+  return (
+    <div
+      className="loading-bar"
+      role="progressbar"
+      aria-label={t('Loading the rest of the parish', 'جارٍ تحميل بقية الرعية')}
+      aria-valuemin={0}
+      aria-valuemax={step.total}
+      aria-valuenow={step.done}
+    >
+      <span style={{ width: `${(100 * step.done) / step.total}%` }}></span>
+    </div>
+  );
+}
+
+/* While a parish (or the administration) opens: how much has loaded and about how long is left. */
+function Switching({ to }) {
+  const [step, setStep] = useState({ done: 0, total: 0 });
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const on = e => setStep(e.detail);
+    document.addEventListener('parish-loading', on);
+    const timer = setInterval(() => tick(n => n + 1), 500);
+    return () => {
+      document.removeEventListener('parish-loading', on);
+      clearInterval(timer);
+    };
+  }, []);
+  const share = step.total ? step.done / step.total : 0;
+  const elapsed = (Date.now() - to.started) / 1000;
+  const left = step.done ? Math.max(1, Math.round((elapsed / step.done) * (step.total - step.done))) : null;
+  return (
+    <div className="switching" role="status" aria-live="polite" data-switching="">
+      <div className="switching-card">
+        <p className="switching-to">{t(`Opening ${to.name}`, `جارٍ فتح ${to.name}`)}</p>
+        <div className="switching-bar" aria-hidden="true">
+          <span style={{ width: `${Math.max(6, share * 100)}%` }}></span>
+        </div>
+        <p className="help">
+          {step.total
+            ? t(`${step.done} of ${step.total} parts loaded`, `حُمّل ${step.done} من ${step.total} أجزاء`) +
+              (left && step.done < step.total ? t(` · about ${left} s left`, ` · حوالى ${left} ث متبقية`) : '')
+            : t('Starting…', 'جارٍ البدء…')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ParishChoices({ onPick }) {
+  const [q, setQ] = useState('');
+  const all = session.parishes;
+  const shown = q ? all.filter(x => matches([x.name, x.nameAr, x.town].filter(Boolean).join(' '), q)) : all;
+  return (
+    <>
+      {all.length > 8 ? (
+        <input
+          className="input"
+          type="search"
+          data-parish-search=""
+          aria-label={t('Search churches', 'ابحث عن كنيسة')}
+          placeholder={t('Search churches', 'ابحث عن كنيسة')}
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          style={{ marginBlockEnd: 'var(--s-3, 12px)' }}
+        />
+      ) : null}
+      {shown.slice(0, 200).map(x => (
+        <button
+          key={x.id}
+          className="ac-opt"
+          data-parish={x.id}
+          aria-current={x.id === session.parishId ? 'true' : undefined}
+          onClick={() => onPick(x.id)}
+        >
+          <span className="avatar">{t(x.name, x.nameAr || x.name).slice(0, 1)}</span>
+          <span>
+            <b>{t(x.name, x.nameAr || x.name)}</b>
+            {x.town ? <small>{x.town}</small> : null}
+          </span>
+          {x.id === session.parishId ? <Here /> : null}
+        </button>
+      ))}
+      {q && !shown.length ? <p className="help">{t('No church matches.', 'لا كنيسة مطابقة.')}</p> : null}
+    </>
+  );
+}
 export function Portal() {
   const version = useVersion();
   const [screen, setScreen] = useState({ kind: 'starting' });
@@ -569,6 +679,7 @@ export function Portal() {
   const [railOpen, setRailOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(S.collapsed);
   const [palette, setPalette] = useState(false);
+  const [switching, setSwitching] = useState(null);
   useTooltips();
 
   const loginScreen = (error = '') => setScreen({ kind: 'auth', error, at: Date.now() });
@@ -699,7 +810,8 @@ export function Portal() {
     pickParish();
     if (parishId && session.parishes.some(p => p.id === parishId)) selectParish(parishId);
     S.role = session.user.role;
-    await hydrate();
+    // the page being opened loads first; the rest follows in the background (model/persist.js progressive)
+    await hydrate({ progressive: true, route: location.hash.replace(/^#\/?/, '').split('/')[0] || 'dashboard' });
     startLive(); // new notices and messages show without a reload (model/live.js)
     S.route =
       S.role === 'member' && !session.user.person_id
@@ -776,15 +888,21 @@ export function Portal() {
       return false;
     }
     const previous = session.parishId;
+    closeOverlays();
+    setSwitching({ name: t(x.name, x.nameAr || x.name), started: Date.now() });
     selectParish(x.id);
     S.role = session.user.role;
     try {
-      await hydrate();
+      // from the ParishLife administration (no parish), the parish opens on its own start page
+      const landing = !previous && ['workspace', 'insights'].includes(S.route) ? 'dashboard' : S.route;
+      await hydrate({ progressive: true, route: landing }).finally(() => setSwitching(null));
       closeOverlays();
+      if (landing !== S.route) location.hash = '#/' + landing;
       renderAll();
+      const here = role();
       toast(
-        t(`Now working in ${x.name}`, `تعمل الآن في ${x.ar}`),
-        t(`Your role here: ${x.role}`, `دورك هنا: ${x.roleAr}`),
+        t(`Now working in ${x.name}`, `تعمل الآن في ${x.nameAr || x.name}`),
+        t(`Your role here: ${here.en}`, `دورك هنا: ${here.ar}`),
         'success'
       );
       return true;
@@ -801,9 +919,13 @@ export function Portal() {
   /* Back from a parish to the ParishLife administration (super admins only). */
   const switchToPlatform = async () => {
     if (!session.parishId || !confirmPlanNavigation() || !(await persist())) return;
+    closeOverlays();
+    setSwitching({ name: t('ParishLife administration', 'إدارة ParishLife'), started: Date.now() });
     selectParish(null);
     S.role = session.user.role;
-    await hydrate().catch(() => {});
+    await hydrate()
+      .catch(() => {})
+      .finally(() => setSwitching(null));
     closeOverlays();
     location.hash = '#/workspace';
     renderAll();
@@ -825,30 +947,21 @@ export function Portal() {
             {t(PARISH.eparchy, PARISH.eparchyAr)}
           </div>
           {session.accountUser?.role === 'super_admin' ? (
-            <button className="ac-opt" data-parish="" onClick={switchToPlatform}>
+            <button
+              className="ac-opt"
+              data-parish=""
+              aria-current={!session.parishId ? 'true' : undefined}
+              onClick={switchToPlatform}
+            >
               <span className="avatar">P</span>
               <span>
                 <b>{t('ParishLife administration', 'إدارة ParishLife')}</b>
                 <small>{t('Every church and archdiocese', 'كل الكنائس والأبرشيات')}</small>
               </span>
+              {!session.parishId ? <Here /> : null}
             </button>
           ) : null}
-          {session.parishes.map(x => (
-            <button key={x.id} className="ac-opt" data-parish={x.id} onClick={() => switchParish(x.id)}>
-              <span className="avatar">{t(x.name, x.ar).slice(0, 1)}</span>
-              <span>
-                <b>{t(x.name, x.ar)}</b>
-                <small>
-                  {t(x.town, x.townAr)} · {t(x.role, x.roleAr)}
-                </small>
-              </span>
-              {x.name === PARISH.name ? (
-                <span style={{ marginInlineStart: 'auto', color: 'var(--primary)' }}>
-                  <Icon name="check" size={16} />
-                </span>
-              ) : null}
-            </button>
-          ))}
+          <ParishChoices onPick={switchParish} />
           <div className="divider"></div>
           {S.role === 'bishop' ? (
             <a className="listrow" href="#/bishopeparchy" style={{ paddingInline: 0 }}>
@@ -997,15 +1110,36 @@ export function Portal() {
   /* ---------------- start, and what keeps it in step ---------------- */
   useEffect(() => {
     /* Every change re-renders through the bus, so that is where the parish is saved. */
+    /* Once a save has written, the page is drawn again from what the API stored: a new record then carries the API's id, not
+       the temporary one it was drawn with (owner, 30 November 2026: a new group opened as "Group not found"). */
+    const saveThen = draw => {
+      const before = savedAt();
+      persist().then(() => savedAt() !== before && draw());
+    };
     bus.refresh = () => {
       refresh();
-      persist();
+      saveThen(refresh);
     };
     bus.renderAll = () => {
       renderAll();
-      persist();
+      saveThen(renderAll);
     };
     bus.switchParish = switchParish;
+    /* a module's data arrived in the background: redraw if this page shows it (its own page, or the dashboard and other
+       pages that gather from many modules); a page whose data was already there is left alone, so nothing typed is lost */
+    const arrived = e => {
+      const routes = e.detail?.routes || [];
+      // a page with its own module redraws only when that module arrives (never at the end, which closed an open form);
+      // a page gathering from many (the dashboard) redraws as each arrives
+      if (MODULE_ROUTES.has(S.route) ? routes.includes(S.route) : routes.length > 0 && touchedOn !== here()) refresh();
+    };
+    // once someone clicks or types on a page, background arrivals leave it alone (a redraw would close an open form)
+    const here = () => [S.route, ...S.params].join('/');
+    let touchedOn = '';
+    const touch = () => (touchedOn = here());
+    document.addEventListener('pointerdown', touch, true);
+    document.addEventListener('input', touch, true);
+    document.addEventListener('parish-module-ready', arrived);
     const keys = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -1026,6 +1160,9 @@ export function Portal() {
     document.addEventListener('visibilitychange', hidden);
     addEventListener('hashchange', route);
     document.addEventListener('parish-save-error', saveError);
+    const ended = () =>
+      loginScreen(t('Your session ended. Sign in again to carry on.', 'انتهت جلستك. سجّل الدخول مجدداً للمتابعة.'));
+    document.addEventListener('session-ended', ended);
     setLang(lang);
     (async () => {
       try {
@@ -1041,10 +1178,14 @@ export function Portal() {
       document.removeEventListener('change', onChange);
       document.removeEventListener('input', onInput);
       document.removeEventListener('keydown', keys);
+      document.removeEventListener('parish-module-ready', arrived);
+      document.removeEventListener('pointerdown', touch, true);
+      document.removeEventListener('input', touch, true);
       removeEventListener('pagehide', persist);
       document.removeEventListener('visibilitychange', hidden);
       removeEventListener('hashchange', route);
       document.removeEventListener('parish-save-error', saveError);
+      document.removeEventListener('session-ended', ended);
     };
   }, []);
 
@@ -1213,6 +1354,9 @@ export function Portal() {
         </nav>
       </div>
       <Palette open={palette} onClose={() => setPalette(false)} />
+      <CallLayer />
+      <LoadingBar />
+      {switching ? <Switching to={switching} /> : null}
       <OverlayHost />
     </>
   );
@@ -1344,6 +1488,8 @@ function View() {
     <div className="wellpad" id="view" ref={host}>
       {waiting ? (
         <PageSkeleton label={t('Loading your parish life…', 'جارٍ تحميل حياتك الرعوية…')} />
+      ) : pendingRoutes.has(S.route) ? (
+        <PageSkeleton label={t(`Loading ${t(rt.en, rt.ar)}…`, `جارٍ تحميل ${t(rt.en, rt.ar)}…`)} />
       ) : (
         <>
           {loadFailures.has(S.route) ? (

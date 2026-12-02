@@ -13,7 +13,7 @@
    the priest or a grant with finance.read; each action also needs its own capability (finance.enter,
    finance.post, finance.approve), which the API checks. A 403 leaves a collection empty. Actor ids are
    shown as names through model/names.js. */
-import { api, newOperationId } from '../api.js';
+import { api, newOperationId, bareId } from '../api.js';
 import { loadNames } from '../names.js';
 
 export const keys = [
@@ -38,8 +38,8 @@ export const routes = ['giving', 'finance', 'officeexpenses'];
 
 const base = parish => `parishes/${encodeURIComponent(parish.id)}`;
 const fin = (parish, path) => `${base(parish)}/finance/${path}`;
-const canRead = parish =>
-  !!parish && (parish.roles?.includes('priest') || parish.capabilities?.includes('finance.read'));
+// money is not a priest's duty: a priest reads it only through a grant
+const canRead = parish => !!parish?.capabilities?.includes('finance.read');
 const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const encode = encodeURIComponent;
 
@@ -99,10 +99,10 @@ export const EXPENSE_STATUS = {
 export const toLine = l => ({
   key: l.key,
   env: l.envelopeId || null,
-  p: l.personId || null,
+  p: bareId(l.personId),
   hh: l.householdId || null,
-  fund: l.fundId,
-  campaign: l.campaignId || null,
+  fund: bareId(l.fundId),
+  campaign: bareId(l.campaignId),
   amount: l.amount,
   currency: l.currency,
   method: l.method,

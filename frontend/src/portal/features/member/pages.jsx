@@ -153,8 +153,10 @@ export function home() {
               {unread} {L('unread notifications', 'إشعارات غير مقروءة')} · {commitments}{' '}
               {L('active commitments', 'التزامات حالية')}
             </p>
-            {link('membernotifications', L('Notifications', 'الإشعارات'))}{' '}
-            {link('mycommitments', L('Commitments', 'الالتزامات'))}
+            <div className="btn-row">
+              {link('membernotifications', L('Notifications', 'الإشعارات'))}
+              {link('mycommitments', L('Commitments', 'الالتزامات'))}
+            </div>
           </>
         )}{' '}
         {card(

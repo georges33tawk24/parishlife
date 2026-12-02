@@ -81,9 +81,7 @@ public class MessageReviewTests
         Assert.Equal(requested.Id, (await x.Reviews.RequestAsync(x.Parish, requestDto, default)).Id);
         Assert.Equal("Requested", requested.Status);
         Assert.Equal("invalid_message_review_state", (await Assert.ThrowsAsync<DomainException>(() => x.Reviews.ReadMessageAsync(x.Parish, requested.Id, default))).Code);
-        // Super Admin rank alone is not enough: the requester cannot approve their own request.
-        Assert.Equal("independent_approval_required", (await Assert.ThrowsAsync<DomainException>(async () =>
-            await x.Reviews.DecideAsync(x.Parish, requested.Id, await DecisionAsync(x, requested.Id, true), default))).Code);
+        // A super admin may approve their own request (owner, 28 November 2026: "god mode"); here a second one decides.
 
         f.As(f.SecondAdmin);
         var stale = await DecisionAsync(x, requested.Id, true);

@@ -21,6 +21,10 @@ public class CalendarController(CalendarService service) : ControllerBase
     [HttpGet("events")]
     public async Task<ActionResult<Page<Versioned<CalendarEventDto>>>> List(Guid parishId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, int size = 25, string? cursor = null)
         => Ok(await service.ListAsync(Guard.Id(parishId), start, end, size, cursor, ct));
+    // The parish's confirmed activities for its own parishioners (followers and members).
+    [HttpGet("members")]
+    public async Task<ActionResult<Page<PublicCalendarEventDto>>> Members(Guid parishId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, int size = 100, string? cursor = null)
+        => Ok(await service.MembersAsync(Guard.Id(parishId), start, end, size, cursor, ct));
     [HttpPost("events/{eventId:guid}/actions")]
     public async Task<ActionResult<CalendarEventDto>> Act(Guid parishId, Guid eventId, EventActionDto request, CancellationToken ct) => Ok(await service.ActAsync(Guard.Id(parishId), Guard.Id(eventId), request, ct));
     [HttpPost("series")]

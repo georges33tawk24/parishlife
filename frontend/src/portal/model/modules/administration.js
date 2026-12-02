@@ -110,14 +110,25 @@ const kindOf = action =>
 
 export async function load(parish, d) {
   const id = parish.id;
+  /* Asked only with the permission, so nothing is refused for nothing (owner, 30 November 2026: a member's page load sent ten
+     requests the API refused). Workflow definitions and runs are workflows.manage; the worklist (steps this account may act on)
+     needs a permission to act with; someone with no permission in the church (a member) asks for none of it. */
+  const holds = c => !!parish.capabilities?.includes(c);
+  const priest = !!parish.roles?.includes('priest');
+  const staff = priest || !!parish.capabilities?.length;
+  const manager = priest || holds('workflows.manage'); // a priest is asked as before: the API answers what his appointment allows
   const [detail, defs, runs, statusChanges, trail] = await Promise.all([
-    getParish(id).catch(() => null),
-    orEmpty(listWorkflows(id)),
-    orEmpty(listRuns(id).catch(error => (error.status === 403 ? runWorklist(id) : Promise.reject(error)))),
-    /* operating-status history is the bishop's; a parish with no archdiocese has none (409) */
-    orEmpty(parishStatusHistory(id).catch(error => (error.status === 409 ? [] : Promise.reject(error)))),
+    holds('billing.read') ? getParish(id).catch(() => null) : null,
+    manager ? orEmpty(listWorkflows(id)) : [],
+    manager
+      ? orEmpty(listRuns(id).catch(error => (error.status === 403 ? runWorklist(id) : Promise.reject(error))))
+      : staff
+        ? orEmpty(runWorklist(id))
+        : [],
+    /* a church with no archdiocese has none (409) */
+    staff ? orEmpty(parishStatusHistory(id).catch(error => (error.status === 409 ? [] : Promise.reject(error)))) : [],
     /* the general trail needs audit.read; a refusal (403, or 404 for no grant) leaves it null */
-    parishAudit(id).catch(() => null)
+    holds('audit.read') ? parishAudit(id).catch(() => null) : null
   ]);
   /* the parish profile: only what the API holds (name, locality, contact, the archdiocese it declared) */
   if (detail?.value) {
@@ -127,6 +138,7 @@ export async function load(parish, d) {
       town: p.locality || '',
       contact: p.contact || '',
       eparchy: p.declaredArchdiocese || '',
+      archdiocese: p.jurisdictionArchdioceseName || '',
       status: p.status
     });
   }
