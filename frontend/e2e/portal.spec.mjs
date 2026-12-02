@@ -11,6 +11,39 @@ import { NOT_CONNECTED, manifest, settle, signIn, test, turnstileToken, watch } 
 
 const M = manifest();
 
+/* Boxes stacked with no space between them (owner, 1 December 2026: "fix all those spacing issues in the whole project"): an
+   alert, card or panel flush against the visible box above or below it, or spaced twice (its container's gap plus its own
+   margin). Returns one line per finding. */
+const spacing = page =>
+  page.evaluate(() => {
+    const shown = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const near = (el, step) => {
+      for (let x = el[step]; x; x = x[step]) if (shown(x)) return x;
+      return null;
+    };
+    const name = el => (el.innerText || el.className || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 50);
+    const out = [];
+    for (const box of document.querySelectorAll('.alert, .card, .panel')) {
+      if (!shown(box) || !box.parentElement) continue;
+      const r = box.getBoundingClientRect(),
+        parent = getComputedStyle(box.parentElement),
+        gap = /flex|grid/.test(parent.display) ? parseFloat(parent.rowGap) || 0 : 0;
+      for (const [other, above] of [
+        [near(box, 'previousElementSibling'), true],
+        [near(box, 'nextElementSibling'), false]
+      ]) {
+        if (!other) continue;
+        const o = other.getBoundingClientRect();
+        if (o.right <= r.left || o.left >= r.right || o.height === 0) continue; // side by side, or empty
+        const space = Math.round(above ? r.top - o.bottom : o.top - r.bottom);
+        if (space < 0) continue; // overlapping layouts (grids, sticky bars) are not this check's business
+        if (space < 6) out.push(`"${name(box)}" is ${space}px from "${name(other)}" ${above ? 'above' : 'below'} it`);
+        else if (gap && space >= gap + 10) out.push(`"${name(box)}" has its container's gap and a margin (${space}px)`);
+      }
+    }
+    return [...new Set(out)];
+  });
+
 /* Screens each role's menu must offer (a subset; the test opens everything the menu shows). */
 const EXPECTED = {
   operator: ['#/workspace', '#/account'],
@@ -90,6 +123,7 @@ for (const role of Object.keys(EXPECTED)) {
         state.where = `${role} ${lang} ${href}`;
         await page.evaluate(h => (location.hash = h), href);
         await settle(page, state);
+        for (const finding of await spacing(page)) state.problems.push(`[${state.where}] spacing: ${finding}`);
         const text = await page.locator('body').innerText();
         const at = text.indexOf(NOT_CONNECTED);
         if (at >= 0)

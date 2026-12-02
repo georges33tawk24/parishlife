@@ -7,6 +7,23 @@
         "resolved": "22.1.0",
         "contentHash": "mTdHWGsNCWpKyQxqyNcSS+q4BtBTSOUfhdG+Lwo6eAOznCLSwrZQ5VKtDG2G8VrUp1ul4DwWHefoBS1umjO/VQ=="
       },
+      "Azure.Communication.Common": {
+        "type": "Transitive",
+        "resolved": "1.0.1",
+        "contentHash": "3qd3HNdozM4kCZOy05rqvsi2/3K0eDeKITKSeJlCJoulSz1NqUnwCNuhinUd7QL5FoGqexEnOYGXv6+jExITvg==",
+        "dependencies": {
+          "Azure.Core": "1.14.0"
+        }
+      },
+      "Azure.Communication.NetworkTraversal": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "GkCBav0/R5yQzYkRaSH6QbEc5f8CMj1ID2iE7vtsABxLgbzJtAPgaL5XLauIFPm7KblLySEyv6+Jgtn8r+WVzg==",
+        "dependencies": {
+          "Azure.Communication.Common": "1.0.1",
+          "Azure.Core": "1.22.0"
+        }
+      },
       "Azure.Core": {
         "type": "Transitive",
         "resolved": "1.63.0",
@@ -353,6 +370,7 @@
       "parishlife.api": {
         "type": "Project",
         "dependencies": {
+          "Azure.Communication.NetworkTraversal": "[1.0.0, )",
           "Azure.Extensions.AspNetCore.DataProtection.Blobs": "[1.5.5, )",
           "Azure.Extensions.AspNetCore.DataProtection.Keys": "[1.6.5, )",
           "Azure.Identity": "[1.21.0, )",

@@ -109,7 +109,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   await page.locator(`[data-candidate="${elie.id}"]`).click();
   await expect(page.locator('#cf_members [data-chosen]')).toHaveCount(2);
   await expect(page.locator('#cf_save')).toBeDisabled();
-  await choose(page, 'cf_town', 'Hadath');
+  await page.locator('#cf_town').fill('Achrafieh'); // typed: not one of six fixed towns (I-07)
   await choose(page, 'cf_head', `Rana ${name}`);
   await expect(page.locator('#cf_save')).toBeEnabled();
   await page.locator('#cf_save').click();
@@ -119,6 +119,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   const list = await call(page, `parishes/${M.parishId}/households?size=100`);
   const made = list.items.map(row => row.value).find(h => h.name === name);
   expect(made.contactPersonId).toBe(rana.id);
+  expect(made.town).toBe('Achrafieh');
   expect(made.members.map(m => m.personId).sort()).toEqual([rana.id, elie.id].sort());
 
   await open(page, state, `#/household/${made.id}`);
@@ -144,7 +145,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   expect(state.problems, state.problems.join('\n')).toEqual([]);
 });
 
-test('sacraments: several confirmation candidates in one request with per-person results; baptism stays single', async ({
+test('sacraments: several confirmation candidates in one request with per-person results; a marriage names two spouses', async ({
   page
 }) => {
   const state = await start(page, 131);
@@ -162,10 +163,11 @@ test('sacraments: several confirmation candidates in one request with per-person
   await open(page, state, '#/requests');
 
   await page.locator('#newsacreq').first().click();
-  await expect(page.locator('#srq-existing')).toBeVisible();
+  // every sacrament but marriage may be for several people (owner, 28 November 2026)
+  await expect(page.locator('#srq-group')).toBeVisible();
   await choose(page, 'srq_kind', 'Confirmation (Chrismation)');
   await expect(page.locator('#srq-group')).toBeVisible();
-  await expect(page.locator('#srq-existing')).toBeHidden();
+  await expect(page.locator('#srq-couple')).toBeHidden();
   await page.locator('#srq_people-q').fill(name);
   await expect(page.locator('[data-candidate]')).toHaveCount(3);
   for (const p of people) await page.locator(`[data-candidate="${p.id}"]`).click();
@@ -194,9 +196,11 @@ test('sacraments: several confirmation candidates in one request with per-person
   await page.locator('#newsacreq').first().click();
   await choose(page, 'srq_kind', 'المناولة الأولى');
   await expect(page.locator('#srq-group')).toBeVisible();
-  await expect(page.locator('#srq-group')).toContainText('المرشّحون');
+  await expect(page.locator('#srq-group')).toContainText('من المسجّلين');
   await choose(page, 'srq_kind', 'معمودية');
+  await expect(page.locator('#srq-group')).toBeVisible();
+  await choose(page, 'srq_kind', 'إكليل');
   await expect(page.locator('#srq-group')).toBeHidden();
-  await expect(page.locator('#srq-existing')).toBeVisible();
+  await expect(page.locator('#srq-couple')).toBeVisible();
   expect(state.problems, state.problems.join('\n')).toEqual([]);
 });

@@ -1,7 +1,8 @@
 /* Purpose: grouped permission checkboxes for office access. Ticking an area (People, Finance, …) ticks all
-   its permissions; opening the area lets single permissions be unticked. Only permissions the parish
-   controller may hand on are listed (grant administration and clergy authority are not delegable).
-   Main members: PERMISSION_GROUPS and PermissionPicker (checkboxes named `allow`, read with FormData.getAll). */
+   its permissions; opening the area lets single permissions be unticked. A role (administrator, secretary,
+   treasurer…) ticks its usual set in one press, which can then be adjusted. The priest's approval of requests
+   (clergy.approve) can be handed to office staff (owner, 28 November 2026); grant administration is not offered.
+   Main members: PERMISSION_GROUPS, ROLES and PermissionPicker (checkboxes named `allow`, read with FormData.getAll). */
 import { useState } from 'react';
 import { L } from './workspace-forms.jsx';
 
@@ -17,6 +18,7 @@ export const PERMISSION_GROUPS = [
     L('Requests and sacraments', 'الطلبات والأسرار'),
     [
       ['requests.manage', L('Handle requests', 'معالجة الطلبات')],
+      ['clergy.approve', L('Approve for the priest', 'الموافقة عن الكاهن')],
       ['sacraments.record', L('Record sacraments', 'تسجيل الأسرار')],
       ['documents.release', L('Release documents', 'تسليم الوثائق')]
     ]
@@ -70,6 +72,34 @@ export const PERMISSION_GROUPS = [
   ]
 ];
 
+const all = PERMISSION_GROUPS.flatMap(([, items]) => items.map(([k]) => k));
+/* The usual set for each office role; the boxes stay editable after choosing one. */
+export const ROLES = [
+  [L('Parish administrator', 'مشرف الرعية'), all.filter(k => k !== 'clergy.approve')],
+  [
+    L('Secretary', 'أمين السرّ'),
+    [
+      'people.read',
+      'people.write',
+      'requests.manage',
+      'sacraments.record',
+      'documents.release',
+      'schedule.read',
+      'schedule.manage',
+      'facilities.manage',
+      'registrations.manage',
+      'registrations.checkin',
+      'communications.manage'
+    ]
+  ],
+  [
+    L('Treasurer', 'أمين الصندوق'),
+    ['people.read', 'finance.read', 'finance.enter', 'finance.approve', 'finance.post', 'reports.read']
+  ],
+  [L('Communications', 'التواصل'), ['people.read', 'communications.manage', 'publishing.manage', 'schedule.read']],
+  [L('Reception / check-in', 'الاستقبال / الحضور'), ['people.read', 'registrations.checkin', 'schedule.read']]
+];
+
 export function PermissionPicker() {
   const [chosen, setChosen] = useState(() => new Set());
   const toggle = (keys, on) =>
@@ -81,6 +111,20 @@ export function PermissionPicker() {
   return (
     <fieldset className="perm-picker">
       <legend className="label">{L('What this person may do', 'ما يمكن لهذا الشخص فعله')}</legend>
+      <div className="perm-roles" role="group" aria-label={L('Start from a role', 'ابدأ من دور')}>
+        {ROLES.map(([label, keys]) => (
+          <button
+            key={label}
+            type="button"
+            className="btn btn-secondary btn-dense"
+            aria-pressed={keys.length === chosen.size && keys.every(k => chosen.has(k))}
+            onClick={() => setChosen(new Set(keys))}
+            data-role-preset=""
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {PERMISSION_GROUPS.map(([title, items]) => {
         const keys = items.map(([k]) => k);
         const count = keys.filter(k => chosen.has(k)).length;

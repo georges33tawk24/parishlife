@@ -373,6 +373,29 @@ public class RequestTests
             OperationId = Guid.NewGuid(), Version = await VersionAsync(x, id), Approve = approve, EvidenceReference = evidence, Reason = approve ? null : "Identity not confirmed"
         }, default);
 
+    [Fact]
+    public async Task Staff_the_priest_hands_clergy_approval_to_approve_a_sacramental_request_and_others_cannot()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var member = await LinkedMemberAsync(x);
+        var deputy = await f.CreateVerifiedStaffAsync();
+        f.As(f.FirstAdmin);
+        await f.Services.GetRequiredService<ParishService>().GrantAsync(x.Parish, new GrantAccessDto
+        {
+            OperationId = Guid.NewGuid(), Version = (await x.Staff.Parishes.GetAsync(x.Parish, default))!.Version,
+            AccountId = Guid.Parse(deputy), Allows = [Permissions.RequestsManage, Permissions.ClergyApprove], StartsAt = f.Clock.Now
+        }, default);
+        f.As(member.Account, mfa: false);
+        var created = await x.Service.SubmitAsync(x.Parish, Submit("SacramentInquiry"), default);
+        f.As(x.Clerk);
+        await ActAsync(x, created.Id, "accept");
+        await Assert.ThrowsAsync<DomainException>(() => ActAsync(x, created.Id, "clergy-approve"));
+        f.As(deputy);
+        Assert.Contains("approved by priest", (await ActAsync(x, created.Id, "clergy-approve")).StatusMeaning);
+    }
+
     private static async Task<Setup> CreateAsync(LocalBackendFixture f)
     {
         var staff = await StaffAppointmentScenario.CreateAsync(f);

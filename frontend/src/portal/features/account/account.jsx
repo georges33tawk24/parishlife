@@ -40,6 +40,7 @@ import { PageHead, Panel, toast, openDrawer, closeOverlays, Icon, Paged } from '
 import { Select } from '../../ui/components.jsx';
 import { applyTheme } from '../../../lib/theme.js';
 import { Appearance } from './account-appearance.jsx';
+import { suggestInto } from '../../../lib/name-spelling.js';
 
 const RELATIONSHIP = () => ({ Following: t('Following', 'متابَعة'), Member: t('Member', 'عضو') });
 /* The optional personal details shown on the profile form: [field, English label, Arabic label, maximum, direction] */
@@ -53,6 +54,14 @@ const DETAIL_FIELDS = [
   ['address', 'Address', 'العنوان', 300],
   ['occupation', 'Occupation', 'المهنة', 200]
 ];
+
+// a name and its spelling in the other language: leaving one suggests the other while it is empty (lib/name-spelling.js)
+const NAME_PAIR = {
+  givenName: 'givenNameAr',
+  givenNameAr: 'givenName',
+  familyName: 'familyNameAr',
+  familyNameAr: 'familyName'
+};
 
 /* The profile as stored changes what the rest of the portal shows: the name, the colours. */
 function applyProfile(profile) {
@@ -240,7 +249,20 @@ export function AccountPage() {
                 {DETAIL_FIELDS.map(([k, en, ar, max, dir]) => (
                   <label className="formrow" key={k}>
                     <span className="label">{t(en, ar)}</span>
-                    <input className="input" name={k} maxLength={max} dir={dir} defaultValue={profile.details[k]} />
+                    <input
+                      className="input"
+                      name={k}
+                      maxLength={max}
+                      dir={dir}
+                      defaultValue={profile.details[k]}
+                      data-pair={NAME_PAIR[k]}
+                      onBlur={NAME_PAIR[k] ? e => suggestInto(e.currentTarget) : undefined}
+                      onInput={
+                        NAME_PAIR[k]
+                          ? e => e.nativeEvent.isTrusted && delete e.currentTarget.dataset.suggested
+                          : undefined
+                      }
+                    />
                   </label>
                 ))}
               </div>

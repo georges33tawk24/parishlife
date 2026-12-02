@@ -5,7 +5,8 @@
    ATTENDANCE_SERIES), save (sends changes to groups, meeting times, meetings, attendance and belongings),
    and the workflows a diff cannot express: ministryAction, applicationAction, ministryRequests,
    requestDecision, requestMembership, addMembers, endMembership, appointLeader, endLeader, saveFormation,
-   approveFormation, recordCompletion, reviewCompletion, reopenCompletion, lendItem and loanAction.
+   approveFormation, recordCompletion, reviewCompletion, reopenCompletion, lendItem, loanAction, and the
+   volunteering calls inviteVolunteer, volunteerAction and sheetAction.
    Details, routes and gaps: docs/frontend-modules/ministries.md.
 
    The API pages with ?size=&cursor= (not ?continuation=), answers 404 (not 403) when an account lacks the
@@ -112,14 +113,67 @@ async function reach(parish) {
   return { office, led };
 }
 
+/* The ministries whose volunteers this account coordinates, as the last load found them (the Volunteers screen's "New place"). */
+let lastAccess = null;
+export const coordinates = ministryId => !!lastAccess && has(lastAccess, ministryId, 'volunteers.coordinate');
 const has = (access, ministryId, ...duties) =>
   access.office || duties.some(duty => access.led.get(ministryId)?.includes(duty));
 const leads = (access, ministryId) => access.office || access.led.has(ministryId);
 
 const personName = (d, id) => d.PEOPLE?.find(p => p.id === id);
 
-export async function load(parish, d, ready = {}) {
+/* What each group's reads returned, kept between loads (as promises, by path): an action on one group reads that group
+   again and takes the other groups as they were (I-30: every group action read nine lists for every group, about 55
+   requests with six groups, and a few actions in a row reached the API's 200-a-minute limit). A load without a group
+   reads everything again. A failed read is forgotten, so the next load asks again. */
+const kept = new Map();
+function remember(key, again, read) {
+  if (again || !kept.has(key)) {
+    const promise = read();
+    kept.set(key, promise);
+    promise.catch(() => kept.get(key) === promise && kept.delete(key));
+  }
+  return kept.get(key);
+}
+
+/* One group's lists, its volunteer places with their assignments, and its meetings with their attendance sheets. */
+async function readGroup(root, id, access) {
+  const seat = `${root}/ministries/${enc(id)}`;
+  const meetingsLoad = loadMeetings(root, id); // alongside the lists below, not after them
+  meetingsLoad.catch(() => {});
+  const [leaders, roster, applications, programs, enrollments, stock, loans, opportunities] = await Promise.all([
+    quiet(pages(`${seat}/leadership`), []),
+    quiet(pages(`${seat}/roster`), []),
+    leads(access, id) ? quiet(pages(`${seat}/applications?kind=Join`), []) : [],
+    has(access, id, 'formation.record', 'formation.review') ? quiet(pages(`${seat}/formation/programs`), []) : [],
+    has(access, id, 'formation.record', 'formation.review') ? quiet(pages(`${seat}/formation/enrollments`), []) : [],
+    has(access, id, 'resources.custody') ? quiet(pages(`${seat}/stock`), []) : [],
+    has(access, id, 'resources.custody') ? quiet(pages(`${seat}/loans`), []) : [],
+    has(access, id, 'volunteers.coordinate') ? quiet(pages(`${seat}/volunteering/opportunities`), []) : []
+  ]);
+  const meetings = await meetingsLoad;
+  const attending = has(access, id, 'attendance.record', 'attendance.review');
+  const team = await pool(
+    opportunities.filter(o => o.value.status !== 'Cancelled'),
+    async o => ({
+      opportunity: o,
+      assignments: await quiet(pages(`${seat}/volunteering/opportunities/${enc(o.value.id)}/assignments`), [])
+    }),
+    3
+  );
+  await pool(
+    meetings.filter(m => m.status === 'Confirmed' && attending),
+    m => loadSheet(root, id, m),
+    3
+  );
+  return { leaders, roster, applications, programs, enrollments, stock, loans, team, meetings };
+}
+
+/* scope.ministryId: the group an action changed; only it is read again (with the list of groups). */
+export async function load(parish, d, ready = {}, scope = {}) {
+  if (!scope.ministryId) kept.clear(); // a full load (a sign-in, another parish) keeps nothing from before
   const access = await reach(parish);
+  lastAccess = access;
   if (!access.office && !access.led.size) return;
   const root = base(parish.id);
 
@@ -128,43 +182,22 @@ export async function load(parish, d, ready = {}) {
     : (await pool([...access.led.keys()], id => quiet(api(`${root}/ministries/${enc(id)}`), null))).filter(Boolean);
   const ministries = rows.filter(r => r?.value && r.value.status !== 'Archived');
 
-  const accountPerson = new Map(); // leaders are accounts; the portal shows people
+  const again = id => !scope.ministryId || id === scope.ministryId;
+  const accountPerson = new Map(), // leaders are accounts; the portal shows people
+    relink = new Set(); // the leaders of the groups read again
   const detail = await pool(
     ministries,
     async ({ value: m, version }) => {
-      const id = m.id,
-        seat = `${root}/ministries/${enc(id)}`;
-      const meetingsLoad = loadMeetings(root, id); // alongside the lists below, not after them
-      meetingsLoad.catch(() => {});
-      const [leaders, roster, applications, programs, enrollments, stock, loans, opportunities] = await Promise.all([
-        quiet(pages(`${seat}/leadership`), []),
-        quiet(pages(`${seat}/roster`), []),
-        leads(access, id) ? quiet(pages(`${seat}/applications?kind=Join`), []) : [],
-        has(access, id, 'formation.record', 'formation.review') ? quiet(pages(`${seat}/formation/programs`), []) : [],
-        has(access, id, 'formation.record', 'formation.review')
-          ? quiet(pages(`${seat}/formation/enrollments`), [])
-          : [],
-        has(access, id, 'resources.custody') ? quiet(pages(`${seat}/stock`), []) : [],
-        has(access, id, 'resources.custody') ? quiet(pages(`${seat}/loans`), []) : [],
-        has(access, id, 'volunteers.coordinate') ? quiet(pages(`${seat}/volunteering/opportunities`), []) : []
-      ]);
-      const meetings = await meetingsLoad;
-      const attending = has(access, id, 'attendance.record', 'attendance.review');
-      const team = await pool(
-        opportunities.filter(o => o.value.status !== 'Cancelled'),
-        async o => ({
-          opportunity: o,
-          assignments: await quiet(pages(`${seat}/volunteering/opportunities/${enc(o.value.id)}/assignments`), [])
-        }),
-        3
+      // a copy: the lines below take the meetings' sheets and times out of what they show
+      const lists = structuredClone(
+        await remember(`${root}/ministries/${m.id}`, again(m.id), () => readGroup(root, m.id, access))
       );
-      await pool(
-        meetings.filter(m => m.status === 'Confirmed' && attending),
-        m => loadSheet(root, id, m),
-        3
-      );
-      for (const l of leaders) if (l.value.effective) accountPerson.set(l.value.accountId, null);
-      return { m, version, leaders, roster, applications, programs, enrollments, stock, loans, team, meetings };
+      for (const l of lists.leaders)
+        if (l.value.effective) {
+          accountPerson.set(l.value.accountId, null);
+          if (again(m.id)) relink.add(l.value.accountId);
+        }
+      return { m, version, ...lists };
     },
     3
   );
@@ -174,7 +207,9 @@ export async function load(parish, d, ready = {}) {
   await pool(
     [...accountPerson.keys()],
     async account => {
-      const link = await quiet(api(`${root}/person-account-links/${enc(account)}`), null);
+      const link = await remember(`${root}/person-account-links/${account}`, relink.has(account), () =>
+        quiet(api(`${root}/person-account-links/${enc(account)}`), null)
+      );
       accountPerson.set(account, link?.value?.active ? link.value.personId : null);
     },
     5
@@ -362,8 +397,16 @@ export async function load(parish, d, ready = {}) {
         slots: o.capacity,
         taken: o.capacity - o.remaining,
         deadline: day(o.startsAt),
+        startsAt: o.startsAt,
+        endsAt: o.endsAt || null,
+        location: o.location || '',
+        selfSignup: !!o.selfSignup,
         status: o.status,
-        version: t.opportunity.version
+        version: t.opportunity.version,
+        /* who serves: every assignment still standing or answered (a cancelled one is gone from the place) */
+        team: t.assignments
+          .filter(a => a.value.status !== 'Cancelled')
+          .map(a => ({ id: a.value.id, p: a.value.personId, status: a.value.status, version: a.version }))
       });
       for (const a of open) {
         const v = volunteers.get(a.value.personId) || {
@@ -397,7 +440,8 @@ export async function load(parish, d, ready = {}) {
       let minutes = 0;
       for (const id of v.ministries) {
         if (!has(access, id, 'volunteers.coordinate')) continue;
-        const hours = await quiet(pages(`${root}/ministries/${enc(id)}/volunteering/people/${enc(v.p)}/hours`), []);
+        const path = `${root}/ministries/${enc(id)}/volunteering/people/${enc(v.p)}/hours`;
+        const hours = await remember(path, again(id), () => quiet(pages(path), []));
         minutes += hours.filter(h => h.value.status === 'Verified').reduce((n, h) => n + h.value.minutes, 0);
       }
       v.hours = Math.round((minutes / 60) * 10) / 10;
@@ -407,26 +451,18 @@ export async function load(parish, d, ready = {}) {
   d.VOLUNTEERS = [...volunteers.values()].map(({ ministries, ...v }) => v);
 }
 
-/* A ministry's meetings in the last six and next three months, 30 days per request (the API's limit), asked for together. */
+/* A ministry's meetings in the last six and next three months, in one request (the API lists up to 366 days since
+   27 November 2026; it was nine 30-day requests per ministry on every load). */
 async function loadMeetings(root, ministryId) {
   const now = Date.now(),
-    day30 = 30 * 86400000,
     out = new Map();
-  const windows = [];
-  for (let at = now - WINDOW_BACK_DAYS * 86400000; at < now + WINDOW_FORWARD_DAYS * 86400000; at += day30)
-    windows.push([at, at + day30]);
-  const lists = await pool(
-    windows,
-    ([from, to]) =>
-      quiet(
-        pages(
-          `${root}/ministries/${enc(ministryId)}/meetings?start=${enc(new Date(from).toISOString())}&end=${enc(new Date(to).toISOString())}`
-        ),
-        []
-      ),
-    windows.length // all windows together: they are independent
+  const from = new Date(now - WINDOW_BACK_DAYS * 86400000).toISOString(),
+    to = new Date(now + WINDOW_FORWARD_DAYS * 86400000).toISOString();
+  const list = await quiet(
+    pages(`${root}/ministries/${enc(ministryId)}/meetings?start=${enc(from)}&end=${enc(to)}`),
+    []
   );
-  for (const m of lists.flat()) out.set(m.id, m);
+  for (const m of list) out.set(m.id, m);
   const meetings = [...out.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   return Promise.all(
     meetings.map(async m => {
@@ -783,9 +819,13 @@ export async function ministryAction(ministryId, action, reason) {
 
 /* A step on a join application in the group's roster tab: approve (priest) or recommend (leader), decline
    (priest) or return for information (leader). */
+/* The priest's decisions on join applications. A super admin takes them too (the API's ClergyAuthority lets a platform
+   operator through), so a parish with no priest account yet is not left with applications nobody can decide. */
+export const decidesAsPriest = parish =>
+  !!parish?.roles?.includes('priest') || session.accountUser?.role === 'super_admin';
+
 export function applicationAction(ministryId, application, action, { reference = '', reason = '' } = {}) {
-  const parish = session.parishes.find(p => p.id === session.parishId),
-    priest = !!parish?.roles?.includes('priest');
+  const priest = decidesAsPriest(session.parishes.find(p => p.id === session.parishId));
   const step =
     action === 'approve'
       ? application.status === 'WithdrawalRequested'
@@ -902,7 +942,7 @@ export async function ministryRequests(names = {}) {
                   name: names[a.value.personId] || '',
                   own: false,
                   canReview: true,
-                  priest: !!open.roles?.includes('priest')
+                  priest: decidesAsPriest(open)
                 })
               );
         }
@@ -1129,6 +1169,56 @@ export async function lendItem(ministryId, stockId, personId, { qty, due, condit
     condition
   });
 }
+
+/* Volunteering (the Volunteers screen). A coordinator invites a current member of the place's ministry; the
+   person accepts in their member portal (or signs up there), then a coordinator confirms. */
+export const inviteVolunteer = (sheet, personId) =>
+  api(`${seatOf(sheet.ministryId)}/volunteering/opportunities/${enc(sheet.id)}/assignments`, 'POST', {
+    operationId: newOperationId(),
+    personId
+  });
+/* confirm, or cancel with a reason, one assignment from a sheet's team (its version from the last load). */
+export const volunteerAction = (sheet, assignment, action, reason = '') =>
+  api(`${seatOf(sheet.ministryId)}/volunteering/assignments/${enc(assignment.id)}/actions`, 'POST', {
+    operationId: newOperationId(),
+    version: assignment.version,
+    action,
+    reason: String(reason || '').trim() || null
+  });
+/* A new volunteer place (owner, 28 November 2026): an event, a role, when, where and how many people. It starts as a draft;
+   openNow opens it for volunteers straight away (the API answers the draft's version). */
+export async function createPlace(
+  ministryId,
+  { title, titleAr, position, date, from, to, location, capacity, selfSignup, requirements },
+  openNow
+) {
+  const zone = browserZone();
+  const place = await api(`${seatOf(ministryId)}/volunteering/opportunities`, 'POST', {
+    operationId: newOperationId(),
+    title,
+    titleAr: titleAr || null,
+    position,
+    requirements: requirements || null,
+    location: location || null,
+    startsAt: zonedInstant(date, from, zone).toISOString(),
+    endsAt: zonedInstant(date, to, zone).toISOString(),
+    capacity: Number(capacity),
+    selfSignup: !!selfSignup
+  });
+  if (openNow) {
+    const row = (await pages(`${seatOf(ministryId)}/volunteering/opportunities`)).find(r => r.value.id === place.id);
+    await sheetAction({ id: place.id, ministryId, version: row?.version }, 'open');
+  }
+  return place;
+}
+/* open (a draft place starts taking volunteers) or close a place. */
+export const sheetAction = (sheet, action) =>
+  api(`${seatOf(sheet.ministryId)}/volunteering/opportunities/${enc(sheet.id)}/actions`, 'POST', {
+    operationId: newOperationId(),
+    version: sheet.version,
+    action,
+    reason: null
+  });
 
 /* One loan step (approve, decline, cancel, issue, return, check, report-missing, close) with the loan's current version. */
 export async function loanAction(ministryId, loan, action, fields = {}) {

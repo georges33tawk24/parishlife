@@ -17,7 +17,9 @@ export const KIND = {
   certificate: ['Certificate request', 'طلب شهادة']
 };
 
-export const kindLabel = k => L(...(KIND[k] || [k, k]));
+/* The sacrament's name; an "other" record also says what it is when the record is given. */
+export const kindLabel = (k, record) =>
+  L(...(KIND[k] || [k, k])) + (k === 'other' && record?.otherKind ? ': ' + record.otherKind : '');
 
 export const today = () => {
   const d = new Date();

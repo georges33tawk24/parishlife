@@ -1,7 +1,7 @@
 // Purpose: verifies sacramental cases and the official register (S12, S02.07) through real local services and storage.
 // Main tests: acceptance by a priest or a secretary-recorded priest instruction; actual celebration before registration; priest-supplied
 // numbering with sequential, never-reused numbers; returned entries; amendment-only corrections; pre-celebration decline and duplicates;
-// group first communion/confirmation requests with per-person results and idempotent retry.
+// group first communion/confirmation requests with per-person results and idempotent retry; a marriage naming its second spouse.
 
 using Microsoft.Extensions.DependencyInjection;
 using ParishLife.Api.DTOs.Ministries;
@@ -114,6 +114,27 @@ public class SacramentTests
     }
 
     [Fact]
+    public async Task A_marriage_names_its_second_spouse()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var bride = await PersonAsync(x);
+        var groom = await PersonAsync(x);
+        f.As(x.Secretary);
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() =>
+            x.Service.CreateAsync(x.Parish, Create(bride, "Marriage"), default))).Code);
+        var self = Create(bride, "Marriage", new() { ["partner"] = "Isolated Candidate", ["partnerPersonId"] = bride });
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateAsync(x.Parish, self, default))).Code);
+        var unknown = Create(bride, "Marriage", new() { ["partner"] = "Isolated Candidate", ["partnerPersonId"] = Guid.NewGuid().ToString("N") });
+        Assert.Equal("resource_not_found", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateAsync(x.Parish, unknown, default))).Code);
+        var couple = await x.Service.CreateAsync(x.Parish, Create(bride, "Marriage", new() { ["partner"] = "Isolated Candidate", ["partnerPersonId"] = groom }), default);
+        Assert.Equal((bride, groom), (couple.SubjectPersonId, couple.Facts["partnerPersonId"]));
+        var outsider = await x.Service.CreateAsync(x.Parish, Create(groom, "Marriage", new() { ["partner"] = "Isolated spouse from another parish" }), default);
+        Assert.False(outsider.Facts.ContainsKey("partnerPersonId"));
+    }
+
+    [Fact]
     public async Task Group_requests_open_one_case_per_candidate_report_each_failure_and_replay_without_duplicates()
     {
         await using var f = new LocalBackendFixture();
@@ -161,7 +182,12 @@ public class SacramentTests
         // Confirmation is a separate sacrament, so the same people may be requested for it.
         Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Confirmation", first, second), default)).CreatedCount);
 
-        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Baptism", first), default))).Code);
+        // Every sacrament but marriage may be asked for several people; anointing may be repeated, baptism may not.
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Marriage", first), default))).Code);
+        Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Anointing", first, second), default)).CreatedCount);
+        Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Anointing", first, second), default)).CreatedCount);
+        Assert.Equal(2, (await x.Service.CreateBatchAsync(x.Parish, Batch("Baptism", first, second), default)).CreatedCount);
+        Assert.Equal(0, (await x.Service.CreateBatchAsync(x.Parish, Batch("Baptism", first), default)).CreatedCount);
         Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Confirmation", first, first), default))).Code);
         Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => x.Service.CreateBatchAsync(x.Parish, Batch("Confirmation"), default))).Code);
         var outsider = await f.CreateVerifiedMemberAsync();
@@ -286,9 +312,9 @@ public class SacramentTests
         }, default)).Id;
     }
 
-    private static CreateSacramentDto Create(string person) => new()
+    private static CreateSacramentDto Create(string person, string sacrament = "Baptism", Dictionary<string, string>? facts = null) => new()
     {
-        OperationId = Guid.NewGuid(), Sacrament = "Baptism", SubjectPersonId = Guid.Parse(person), Facts = new() { ["godparent"] = "Original Godparent" }
+        OperationId = Guid.NewGuid(), Sacrament = sacrament, SubjectPersonId = Guid.Parse(person), Facts = facts ?? new() { ["godparent"] = "Original Godparent" }
     };
 
     private static CreateSacramentBatchDto Batch(string sacrament, params string[] people) => new()

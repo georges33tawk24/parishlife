@@ -1,5 +1,5 @@
 // Purpose: exposes event registration policy/forms, office and own registrations, money movements, refunds and door presence over HTTP.
-// Main functions: Configure, Policy, PolicyAction, ReviseForm, Form, ApplicantForm, Register, List, Get, Act, Amend, Mine, RegisterOwn,
+// Main functions: Configure, Policy, Policies (GET calendar/registration-policies: every event's settings at once), PolicyAction, ReviseForm, Form, ApplicantForm, Register, List, Get, Act, Amend, Mine, RegisterOwn,
 // CancelOwn, DoorList, DoorRegistration, CashierList, CashierRegistration, Receipt, Movements, RequestRefund, Refunds, RefundAction,
 // Presence, Present and authorized NotificationOutcome; the service enforces authority, versioned applicant consent/form context and transitions,
 // and this controller maps stored records to response DTOs.
@@ -26,6 +26,11 @@ public class EventRegistrationsController(RegistrationService service) : Control
         var row = await service.PolicyAsync(Guard.Id(parishId), Guard.Id(eventId), ct);
         return Ok(new Versioned<RegistrationPolicyDto> { Version = row.Version, Value = RegistrationService.ToDto(row.Value) });
     }
+
+    [HttpGet("~/api/parishes/{parishId:guid}/calendar/registration-policies")]
+    public async Task<ActionResult<IReadOnlyList<Versioned<RegistrationPolicyDto>>>> Policies(Guid parishId, CancellationToken ct)
+        => Ok((await service.PoliciesAsync(Guard.Id(parishId), ct))
+            .Select(row => new Versioned<RegistrationPolicyDto> { Version = row.Version, Value = RegistrationService.ToDto(row.Value) }).ToArray());
 
     [HttpPost("registration/actions")]
     public async Task<ActionResult<RegistrationPolicyDto>> PolicyAction(Guid parishId, Guid eventId, RegistrationPolicyActionDto request, CancellationToken ct)

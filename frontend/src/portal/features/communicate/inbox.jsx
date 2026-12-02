@@ -3,7 +3,15 @@
    Laid out like a mail or chat app: the conversations on the left (search, folders, the parish), the one
    that is open on the right as chat bubbles with a reply box under them; on a phone the list and the chat
    take turns, with a way back. Writing a new message opens in the same place.
-   Main members: InboxPage, ConversationRow, Conversation, Broadcast, Compose, Report.
+   Main members: InboxPage, Conversation, Broadcast, Compose, Report, VoiceNote, Ticks, useVoice.
+
+   Like a chat app (owner, 28 November 2026): one chat per person. The API adds a new message to the chat the same
+   people already have; conversations from before that rule, and a parishioner's office conversation beside a direct one,
+   are shown together in the list and in one thread (by parish and the other person), and a reply goes to the newest. One's own messages carry ticks: one when
+   stored, two when the other side's inbox showed it, two in colour when they opened it. A microphone records a voice
+   note (stored privately with the conversation). A chat with one person has voice and video call buttons
+   (features/communicate/calls.jsx). Office staff may write to one parishioner of the open parish from New message
+   (#/inbox/new opens it there), besides the person's own page.
    A conversation opens with the whole thread, both sides, and the reply box; #/inbox/{parish}/{conversation}
    (members: #/mymessages/...), the link a new-message notice carries, opens that conversation directly. The
    list and the open thread follow the live updates (model/live.js): when a notice or the parish's
@@ -19,7 +27,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session } from '../../model/api.js';
 import { t, lang } from '../../../lib/i18n.js';
-import { PageHead, openDrawer, closeOverlays, toast, Pill, Avatar } from '../../ui/ui.jsx';
+import { openDrawer, closeOverlays, closeMenu, openPopover, toast, Pill, Avatar } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import {
@@ -36,7 +44,13 @@ import {
 } from '../../model/modules/communications.js';
 import { useSubmit } from './messaging-dialogs.jsx';
 import { loadNames, nameOf } from '../../model/names.js';
-import { onLive } from '../../model/live.js';
+import { onLive, onPush } from '../../model/live.js';
+import { attachmentURL, can, postAttachment, postVoice, voiceURL } from '../../model/modules/communications.js';
+import { enablePush, loadChannels, pushSupported } from '../../model/notify.js';
+import { PEOPLE } from '../../model/data.js';
+import { matches } from '../../../lib/i18n.js';
+import { PeopleSearch, selectedIds } from '../../shared/people-search.jsx';
+import { startCall } from './calls.jsx';
 
 /* what the list shows, kept while the visitor moves around the portal */
 const filters = { box: 'open', query: '', parish: '' };
@@ -137,15 +151,36 @@ function grow(el) {
   el.style.height = Math.min(el.scrollHeight, 220) + 'px';
 }
 
-/* A member's new message to the parish office, in the reading pane. */
-function Compose({ done, onBack }) {
+/* A new message, in the reading pane: members write to the parish office; office staff may also write to one
+   parishioner of the open parish, picked from the people list. A chat with that person (or that office) already
+   exists: the message joins it, one chat per person. */
+function Compose({ done, onBack, initialTo = 'office' }) {
   const parishes = inboxParishes();
+  const open = session.parishes.find(p => p.id === session.parishId);
+  const office = !!open && can(open, 'communications.manage') && can(open, 'people.read');
+  const [to, setTo] = useState(office ? initialTo : 'office');
+  const picker = useRef(null);
   const { error, busy, submit } = useSubmit(async q => {
-    const c = await startConversation(q.parish, q.subject.trim(), q.body.trim());
+    let c, parish;
+    if (to === 'person') {
+      const chosen = selectedIds(picker.current?.querySelector('[data-people-search]'));
+      if (chosen.length !== 1) throw new Error(L('Choose one person to write to.', 'اختر شخصاً واحداً لتراسله.'));
+      parish = open.id;
+      c = await startConversation(parish, '', q.body.trim(), { personId: chosen[0] });
+    } else {
+      parish = q.parish;
+      c = await startConversation(parish, '', q.body.trim());
+    }
     closeOverlays();
-    await done(c, q.parish);
-    toast(L('Message stored in the app', 'حُفظت الرسالة داخل التطبيق'), c.notificationOutcome?.meaning || '', 'success');
+    await done(c, parish); // the new chat opens with the message in it: that is the confirmation
   });
+  const search = query =>
+    Promise.resolve({
+      items: PEOPLE.filter(p => matches(`${p.lat} ${p.ar}`, query))
+        .slice(0, 20)
+        .map(p => ({ id: p.id, name: L(p.lat, p.ar), alt: p.town || '' })),
+      next: null
+    });
   return (
     <div className="mail-read">
       <header className="mail-head">
@@ -159,11 +194,38 @@ function Compose({ done, onBack }) {
         </button>
         <div className="mail-head-text">
           <h2>{L('New message', 'رسالة جديدة')}</h2>
-          <p>{L('To the parish office, inside ParishLife', 'إلى مكتب الرعية، داخل ParishLife')}</p>
+          <p>
+            {to === 'person'
+              ? L('To one parishioner, inside ParishLife', 'إلى مؤمن واحد، داخل ParishLife')
+              : L('To the parish office, inside ParishLife', 'إلى مكتب الرعية، داخل ParishLife')}
+          </p>
         </div>
       </header>
       <form className="mail-compose" data-compose-form="" onSubmit={submit}>
-        {parishes.length > 1 ? (
+        {office ? (
+          <div className="mail-folders mail-to" role="group" aria-label={L('To', 'إلى')}>
+            <button type="button" aria-pressed={to === 'person'} onClick={() => setTo('person')} data-to="person">
+              {L('One person', 'شخص واحد')}
+            </button>
+            <button type="button" aria-pressed={to === 'office'} onClick={() => setTo('office')} data-to="office">
+              {L('Parish office', 'مكتب الرعية')}
+            </button>
+          </div>
+        ) : null}
+        {to === 'person' ? (
+          <div ref={picker}>
+            <PeopleSearch
+              id="compose-person"
+              label={L('To', 'إلى')}
+              req
+              search={search}
+              help={L(
+                `A parishioner of ${open?.name || 'this parish'} with a ParishLife account linked to their record.`,
+                `مؤمن من ${open?.name || 'هذه الرعية'} له حساب في ParishLife مرتبط بسجلّه.`
+              )}
+            />
+          </div>
+        ) : parishes.length > 1 ? (
           <label className="formrow">
             <span className="label">{L('Parish office', 'مكتب الرعية')}</span>
             <Select name="parish" required defaultValue={session.parishId || ''}>
@@ -178,17 +240,13 @@ function Compose({ done, onBack }) {
           <input type="hidden" name="parish" value={parishes[0]?.id || ''} />
         )}
         <label className="formrow">
-          <span className="label">{L('Subject', 'الموضوع')}</span>
-          <input className="input" name="subject" required maxLength="300" />
-        </label>
-        <label className="formrow">
           <span className="label">{L('Message', 'الرسالة')}</span>
-          <textarea className="textarea" name="body" required maxLength="10000" rows="8" />
+          <textarea className="textarea" name="body" required maxLength="10000" rows="6" />
         </label>
         <p className="help">
           {L(
-            'The office reads it inside ParishLife. Nothing is sent by email or SMS.',
-            'يقرأها المكتب داخل ParishLife. لا يُرسل شيء بالبريد أو الرسائل القصيرة.'
+            'It is read inside ParishLife. Nothing is sent by email or SMS.',
+            'تُقرأ داخل ParishLife. لا يُرسل شيء بالبريد أو الرسائل القصيرة.'
           )}
         </p>
         <p className="help-error" role="alert">
@@ -208,55 +266,583 @@ function Compose({ done, onBack }) {
   );
 }
 
-/* A conversation as a chat: the bubbles by day (opening it marks it read), a reply box at the bottom, and
-   for each message the stored notice status or a way to report it. */
+const minutes = s => {
+  const n = Math.max(0, Math.round(s || 0));
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+};
+
+/* On its way: a small clock, as in a chat app, until the server has it. */
+const Sending = () => (
+  <span className="ticks" role="img" aria-label={L('Sending', 'جارٍ الإرسال')} title={L('Sending', 'جارٍ الإرسال')}>
+    <svg
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="6" r="4.8" />
+      <path d="M6 3.4V6l1.8 1.2" strokeLinecap="round" />
+    </svg>
+  </span>
+);
+
+/* Sent, delivered (the other side's inbox showed it) or read (they opened it), as the ticks in a chat app. */
+const Ticks = ({ m }) => {
+  const label = m.read ? L('Read', 'مقروءة') : m.delivered ? L('Delivered', 'وصلت') : L('Sent', 'أُرسلت');
+  return (
+    <span className={'ticks' + (m.read ? ' is-read' : '')} role="img" aria-label={label} title={label}>
+      <svg
+        viewBox="0 0 18 12"
+        width="17"
+        height="11"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M1.5 6.6l3 3 6.4-7" />
+        {m.read || m.delivered ? <path d="M8.4 9.1l.5.5 6.6-7" /> : null}
+      </svg>
+    </span>
+  );
+};
+
+/* A voice note drawn like WhatsApp's (owner, 29 November 2026): a round play button, a waveform that fills as it plays with
+   a dot to drag (also a slider for the keyboard), the length under it, and the sender's picture with a microphone, which
+   becomes a 1×/1.5×/2× speed button once it has started. The audio is read with the session, then played from memory. */
+const BARS = 34;
+
+/* The recording's loudness in BARS steps, from the audio itself; a steady pattern from the message id when the browser
+   cannot decode the format. */
+async function peaksOf(blob, seed) {
+  try {
+    const audio = await new OfflineAudioContext(1, 8000, 8000).decodeAudioData(await blob.arrayBuffer());
+    const data = audio.getChannelData(0),
+      step = Math.max(1, Math.floor(data.length / BARS));
+    const peaks = Array.from({ length: BARS }, (_, i) => {
+      let top = 0;
+      for (let j = i * step; j < Math.min(data.length, (i + 1) * step); j += 8) top = Math.max(top, Math.abs(data[j]));
+      return top;
+    });
+    const loudest = Math.max(...peaks) || 1;
+    return peaks.map(x => Math.max(0.14, x / loudest));
+  } catch {
+    let h = 0;
+    for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return Array.from({ length: BARS }, () => {
+      h = (h * 1103515245 + 12345) >>> 0;
+      return 0.2 + ((h >>> 16) % 75) / 100;
+    });
+  }
+}
+
+const RATES = [1, 1.5, 2];
+
+function VoiceNote({ c, m, who }) {
+  const [src, setSrc] = useState(''),
+    [error, setError] = useState(''),
+    [peaks, setPeaks] = useState(null),
+    [playing, setPlaying] = useState(false),
+    [at, setAt] = useState(0),
+    [rate, setRate] = useState(1),
+    [started, setStarted] = useState(false);
+  const audio = useRef(null);
+  const total = Math.max(1, m.voiceSeconds || 1);
+  useEffect(() => {
+    let url = '',
+      alive = true;
+    fetch(voiceURL(c.parishId, m.conversationId, m.id), { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => (r.ok ? r.blob() : Promise.reject(new Error())))
+      .then(
+        blob => {
+          if (!alive) return;
+          url = URL.createObjectURL(blob);
+          setSrc(url);
+          peaksOf(blob, m.id).then(p => alive && setPeaks(p));
+        },
+        () => alive && setError(L('The voice message could not be loaded.', 'تعذّر تحميل الرسالة الصوتية.'))
+      );
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [m.id]);
+  // smooth progress while it plays (timeupdate alone moves in quarter-second steps)
+  useEffect(() => {
+    if (!playing) return;
+    let frame;
+    const tick = () => {
+      if (audio.current) setAt(audio.current.currentTime);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+  const toggle = () => {
+    const a = audio.current;
+    if (!a) return;
+    if (a.paused)
+      a.play().catch(() => setError(L('This voice message cannot play here.', 'لا يمكن تشغيل هذه الرسالة هنا.')));
+    else a.pause();
+  };
+  const seekTo = seconds => {
+    const a = audio.current;
+    if (!a) return;
+    a.currentTime = Math.min(total, Math.max(0, seconds));
+    setAt(a.currentTime);
+    setStarted(true);
+  };
+  const seekAt = e => {
+    const box = e.currentTarget.getBoundingClientRect(),
+      rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    seekTo(((rtl ? box.right - e.clientX : e.clientX - box.left) / box.width) * total);
+  };
+  const keys = e => {
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    const step = { ArrowUp: 2, ArrowDown: -2, ArrowRight: rtl ? -2 : 2, ArrowLeft: rtl ? 2 : -2 }[e.key];
+    if (step != null) seekTo(at + step);
+    else if (e.key === 'Home') seekTo(0);
+    else if (e.key === 'End') seekTo(total);
+    else if (e.key === ' ' || e.key === 'Enter') toggle();
+    else return;
+    e.preventDefault();
+  };
+  const fraction = Math.min(1, at / total);
+  const name = String(who || '').replace(/[^\p{L}\s-]/gu, ' ');
+  return (
+    <div className={'voice' + (playing ? ' playing' : '')} data-voice={m.id}>
+      {started ? (
+        <button
+          type="button"
+          className="voice-rate"
+          onClick={() => {
+            const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
+            setRate(next);
+            if (audio.current) audio.current.playbackRate = next;
+          }}
+          aria-label={L(`Playback speed ${rate}×`, `سرعة التشغيل ${rate}×`)}
+        >
+          <span dir="ltr">{rate}×</span>
+        </button>
+      ) : (
+        <span className="voice-who">
+          <Avatar p={{ id: m.authorAccountId, lat: name || '·' }} cls="voice-av" />
+          <span className="voice-mic">
+            <Icon name="mic" size={12} />
+          </span>
+        </span>
+      )}
+      <button
+        type="button"
+        className="voice-play"
+        onClick={toggle}
+        disabled={!src}
+        aria-label={playing ? L('Pause', 'إيقاف مؤقت') : L('Play the voice message', 'تشغيل الرسالة الصوتية')}
+      >
+        <Icon name={playing ? 'pause' : 'play'} size={26} />
+      </button>
+      <div className="voice-main">
+        <div
+          className="voice-wave"
+          role="slider"
+          tabIndex={src ? 0 : -1}
+          aria-label={L('Position in the voice message', 'الموضع في الرسالة الصوتية')}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(total)}
+          aria-valuenow={Math.round(at)}
+          aria-valuetext={`${minutes(at)} / ${minutes(total)}`}
+          onPointerDown={e => {
+            if (!src) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            seekAt(e);
+          }}
+          onPointerMove={e => e.currentTarget.hasPointerCapture(e.pointerId) && seekAt(e)}
+          onKeyDown={keys}
+        >
+          {(peaks || Array(BARS).fill(0.22)).map((h, i) => (
+            <i
+              key={i}
+              className={(i + 0.5) / BARS <= fraction ? 'on' : undefined}
+              style={{ blockSize: `${Math.round(h * 100)}%` }}
+            />
+          ))}
+          <b className="voice-dot" style={{ insetInlineStart: `${fraction * 100}%` }} aria-hidden="true" />
+        </div>
+        <span className="voice-len">
+          {error || (src ? minutes(playing || at > 0 ? at : total) : L('Loading…', 'جارٍ التحميل…'))}
+        </span>
+      </div>
+      <audio
+        ref={audio}
+        src={src || undefined}
+        preload="metadata"
+        onPlay={() => {
+          setPlaying(true);
+          setStarted(true);
+          if (audio.current) audio.current.playbackRate = rate;
+        }}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setAt(0);
+        }}
+      />
+    </div>
+  );
+}
+
+/* Calls and messages reach a tab in the background, or a locked phone, through the device's notices: offered here once per
+   device until the person answers it (owner, 29 November 2026). With push set up on the API this device is also registered
+   for notices sent while ParishLife is closed. */
+const OFFER_KEY = 'pl-notice-offer';
+function NoticeOffer() {
+  const [ask, setAsk] = useState(() => {
+    try {
+      return pushSupported() && Notification.permission === 'default' && !localStorage.getItem(OFFER_KEY);
+    } catch {
+      return false;
+    }
+  });
+  if (!ask) return null;
+  const done = () => {
+    try {
+      localStorage.setItem(OFFER_KEY, '1');
+    } catch {
+      /* private mode: asked again next time */
+    }
+    setAsk(false);
+  };
+  const turnOn = async () => {
+    try {
+      const channels = await loadChannels().catch(() => null);
+      if (channels?.pushPublicKey) await enablePush(channels.pushPublicKey);
+      else await Notification.requestPermission();
+    } catch {
+      /* refused or blocked: the browser has already said so */
+    }
+    done();
+  };
+  return (
+    <div className="mail-offer" role="note">
+      <Icon name="bell" size={16} />
+      <span>{L('Get a notice when someone calls or writes', 'تلقَّ إشعاراً عندما يتصل بك أحد أو يكتب لك')}</span>
+      <button type="button" className="btn btn-primary" onClick={turnOn} data-notice-on="">
+        {L('Turn on', 'تفعيل')}
+      </button>
+      <button type="button" className="mail-offer-x" onClick={done} aria-label={L('Not now', 'ليس الآن')}>
+        <Icon name="close" size={14} />
+      </button>
+    </div>
+  );
+}
+
+const MISSED = {
+  'Missed voice call': ['Missed voice call', 'مكالمة صوتية فائتة'],
+  'Missed video call': ['Missed video call', 'مكالمة فيديو فائتة']
+};
+
+/* Recording a voice note: the browser's own recorder (Opus in WebM or Ogg; AAC in MP4 on Safari), at most 10 minutes. */
+const MAX_VOICE_S = 600;
+function useVoice(send) {
+  const [rec, setRec] = useState(null),
+    [, tick] = useState(0);
+  useEffect(() => {
+    if (!rec) return;
+    const timer = setInterval(() => {
+      tick(n => n + 1);
+      if ((Date.now() - rec.started) / 1000 >= MAX_VOICE_S) stop(true);
+    }, 500);
+    return () => clearInterval(timer);
+  }, [rec]);
+  useEffect(() => () => rec?.stream.getTracks().forEach(track => track.stop()), [rec]);
+  const start = async () => {
+    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia)
+      return toast(
+        L('This browser cannot record a voice message.', 'هذا المتصفح لا يستطيع تسجيل رسالة صوتية.'),
+        '',
+        'danger'
+      );
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true }
+      });
+      const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(x =>
+        MediaRecorder.isTypeSupported?.(x)
+      );
+      const recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+      recorder.start(250);
+      setRec({ recorder, chunks, stream, started: Date.now() });
+    } catch {
+      toast(
+        L('Allow the microphone for ParishLife to record.', 'اسمح لـ ParishLife باستخدام الميكروفون للتسجيل.'),
+        '',
+        'danger'
+      );
+    }
+  };
+  const stop = async keep => {
+    if (!rec) return;
+    const { recorder, chunks, stream, started } = rec;
+    setRec(null);
+    const seconds = Math.min(MAX_VOICE_S, (Date.now() - started) / 1000);
+    await new Promise(done => {
+      recorder.onstop = done;
+      recorder.stop();
+    });
+    stream.getTracks().forEach(track => track.stop());
+    if (keep && seconds >= 1) await send(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }), seconds);
+  };
+  return { rec, start, stop, elapsed: rec ? (Date.now() - rec.started) / 1000 : 0 };
+}
+
+const Mic = () => <Icon name="mic" size={20} />;
+
+/* A photo, video or document in a chat (owner, 29 November 2026): read with the session, then shown from memory. A message
+   still on its way shows the file chosen on this device. Photos open full size when tapped; documents download. */
+const fileSize = n =>
+  n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : (n || 0) + ' B';
+function Attachment({ c, m }) {
+  const [src, setSrc] = useState(m.localURL || ''),
+    [error, setError] = useState('');
+  const kind = m.attachmentKind;
+  const fetchFile = () =>
+    fetch(attachmentURL(c.parishId, m.conversationId, m.id), { credentials: 'same-origin', cache: 'no-store' }).then(
+      r => (r.ok ? r.blob() : Promise.reject(new Error()))
+    );
+  useEffect(() => {
+    if (m.localURL || kind === 'File') return;
+    let url = '',
+      alive = true;
+    fetchFile().then(
+      blob => {
+        if (!alive) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      },
+      () => alive && setError(L('The file could not be loaded.', 'تعذّر تحميل الملف.'))
+    );
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [m.id]);
+  const download = async () => {
+    try {
+      const url = URL.createObjectURL(await fetchFile());
+      const a = Object.assign(document.createElement('a'), { href: url, download: m.attachmentName || 'file' });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      setError(L('The file could not be downloaded.', 'تعذّر تنزيل الملف.'));
+    }
+  };
+  if (error) return <span className="help">{error}</span>;
+  if (kind === 'Image')
+    return src ? (
+      <button type="button" className="att-media" onClick={() => !m.pending && window.open(src, '_blank', 'noopener')}>
+        <img src={src} alt={m.attachmentName || L('Photo', 'صورة')} />
+      </button>
+    ) : (
+      <span className="att-media att-wait">{L('Loading…', 'جارٍ التحميل…')}</span>
+    );
+  if (kind === 'Video')
+    return src ? (
+      <video className="att-media" src={src} controls preload="metadata" playsInline />
+    ) : (
+      <span className="att-media att-wait">{L('Loading…', 'جارٍ التحميل…')}</span>
+    );
+  return (
+    <button type="button" className="att-file" onClick={download} disabled={m.pending} data-attachment-file="">
+      <Icon name="doc" size={22} />
+      <span>
+        <b>{m.attachmentName}</b>
+        <small>{fileSize(m.attachmentSize)}</small>
+      </span>
+      {m.pending ? null : <Icon name="export" size={16} />}
+    </button>
+  );
+}
+
+/* Emoji to add to a message, inserted where the cursor is (owner, 29 November 2026). */
+const EMOJI = (
+  '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤗 🤔 😐 😏 🙄 😌 😴 😢 😭 😤 😡 😱 😳 🥺 😎 ' +
+  '👍 👎 👏 🙌 🙏 🤝 💪 👋 ✌️ 🤞 👌 ☝️ ❤️ 🧡 💛 💚 💙 💜 🤍 💔 💕 💖 ✨ ⭐ 🔥 🎉 🎂 🎁 🌹 🌸 💐 ' +
+  '✝️ ☦️ ⛪ 📿 🕯️ 🕊️ 👼 🍞 🍇 📖 🔔 ☀️ 🌙 🌧️ ✅ ❌ ❓ ❗ 📅 ⏰ 📞 📍 🏠 🚗'
+).split(' ');
+function EmojiGrid({ onPick }) {
+  return (
+    <div className="emoji-grid" role="listbox" aria-label={L('Emoji', 'رموز تعبيرية')}>
+      {EMOJI.map(e => (
+        <button key={e} type="button" role="option" aria-selected="false" onClick={() => onPick(e)}>
+          {e}
+        </button>
+      ))}
+    </div>
+  );
+}
+const Smile = () => (
+  <svg
+    viewBox="0 0 20 20"
+    width="20"
+    height="20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    aria-hidden="true"
+  >
+    <circle cx="10" cy="10" r="7.4" />
+    <path d="M7 12c.8 1.1 1.8 1.6 3 1.6s2.2-.5 3-1.6" strokeLinecap="round" />
+    <path d="M7.4 8.2h.01M12.6 8.2h.01" strokeLinecap="round" strokeWidth="2.2" />
+  </svg>
+);
+
+/* A chat: every conversation with this person (or office), as one thread of bubbles by day (opening it marks it
+   read), the ticks on one's own messages, voice notes, a reply box with a microphone, call buttons where the chat is
+   with one person, and for each message the stored notice status or a way to report it. */
 function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
   const [list, setList] = useState(null),
     [error, setError] = useState(''),
     [reports, setReports] = useState([]),
-    [notes, setNotes] = useState({});
+    [notes, setNotes] = useState({}),
+    [sending, setSending] = useState(false),
+    // messages on their way (owner, 29 November 2026: like a chat app, a sent message shows at once with a clock; no popup)
+    [outbox, setOutbox] = useState([]),
+    // a photo, video or document chosen to send, shown above the box until sent or removed
+    [picked, setPicked] = useState(null);
   const scroller = useRef(null),
     input = useRef(null);
+  const shown = list ? [...list, ...outbox] : null; // the thread and the messages still on their way
+  const fileInput = useRef(null);
+  const choose = file => {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024)
+      return toast(L('This file is larger than 25 MB.', 'هذا الملف أكبر من ٢٥ ميغابايت.'), file.name, 'warning');
+    const kind = file.type.startsWith('image/') ? 'Image' : file.type.startsWith('video/') ? 'Video' : 'File';
+    if (picked?.url) URL.revokeObjectURL(picked.url);
+    setPicked({ file, kind, url: kind === 'File' ? '' : URL.createObjectURL(file) });
+    input.current?.focus();
+  };
+  const unpick = () => {
+    if (picked?.url) URL.revokeObjectURL(picked.url);
+    setPicked(null);
+  };
+  const insertEmoji = e => {
+    const box = input.current;
+    if (!box) return;
+    const at = box.selectionStart ?? box.value.length;
+    box.value = box.value.slice(0, at) + e + box.value.slice(box.selectionEnd ?? at);
+    box.selectionStart = box.selectionEnd = at + e.length;
+    grow(box);
+    box.focus();
+  };
+  /* closing the page while a message is still on its way would lose it: the browser asks first */
+  useEffect(() => {
+    if (!outbox.length) return;
+    const hold = e => e.preventDefault();
+    addEventListener('beforeunload', hold);
+    return () => removeEventListener('beforeunload', hold);
+  }, [outbox.length]);
   const me = session.accountUser?.id;
   const loadedAt = useRef('');
+  const ids = c.ids || [c.id];
   const load = () =>
-    loadMessages(c.parishId, c.id).then(
-      async m => {
+    Promise.all(ids.map(id => loadMessages(c.parishId, id).then(m => m.map(x => ({ ...x, conversationId: id }))))).then(
+      async parts => {
+        const m = parts.flat().sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
         await loadNames(
           c.parishId,
           m.map(x => x.authorAccountId)
         );
         loadedAt.current = m.length ? m[m.length - 1].at : '';
+        setError('');
         setList(m);
         onChange();
       },
-      e => setError(e.message)
+      e => list === null && setError(e.message) // a later refresh failing keeps the thread on screen
     );
   useEffect(() => {
     load();
     ownReports(c.parishId).then(setReports);
-  }, []);
+  }, [ids.join(',')]);
   /* a newer message than the ones shown (the other side wrote): read the thread again */
   useEffect(() => {
     if (list && later(c.lastMessageAt, loadedAt.current)) load();
   }, [c.lastMessageAt]);
+  /* the other side opened it: read again for the blue ticks */
+  useEffect(
+    () => onPush(e => e.type === 'inbox-read' && e.parishId === c.parishId && ids.includes(e.conversationId) && load()),
+    [ids.join(',')]
+  );
   /* the newest message is in view, as in any chat */
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [list?.length]);
+  }, [shown?.length]);
   const reply = useSubmit(async q => {
-    const sent = await postMessage(c.parishId, c.id, q.body.trim());
-    toast(L('Reply stored in the app', 'حُفظ الرد داخل التطبيق'), sent.notificationOutcome?.meaning || '', 'success');
+    const body = String(q.body || '').trim();
+    const file = picked;
+    if (!body && !file) return;
+    const pending = {
+      id: 'pending-' + Date.now(),
+      body,
+      at: new Date().toISOString(),
+      authorAccountId: me,
+      pending: true,
+      ...(file
+        ? {
+            attachmentKind: file.kind,
+            attachmentName: file.file.name,
+            attachmentSize: file.file.size,
+            localURL: file.url
+          }
+        : {})
+    };
+    setOutbox(o => [...o, pending]);
+    setPicked(null);
     if (input.current) {
       input.current.value = '';
       grow(input.current);
+      input.current.focus();
     }
-    await load();
-    input.current?.focus();
+    try {
+      if (file) await postAttachment(c.parishId, c.id, file.file, body);
+      else await postMessage(c.parishId, c.id, body);
+      await load();
+      if (file?.url) URL.revokeObjectURL(file.url); // the stored copy is read from the server from now on
+    } catch (e) {
+      // not sent: the text goes back in the box (unless something new was typed) and the file stays chosen, with the reason
+      if (input.current && !input.current.value) {
+        input.current.value = body;
+        grow(input.current);
+      }
+      if (file) setPicked(file);
+      throw e;
+    } finally {
+      setOutbox(o => o.filter(x => x !== pending));
+    }
+  });
+  const voice = useVoice(async (blob, seconds) => {
+    setSending(true);
+    try {
+      await postVoice(c.parishId, c.id, blob, seconds);
+      await load();
+    } catch (e) {
+      toast(e.message, '', 'danger');
+    } finally {
+      setSending(false);
+    }
   });
   const note = async m => {
     try {
-      const r = await messageOutcome(c.parishId, c.id, m.id);
+      const r = await messageOutcome(c.parishId, m.conversationId, m.id);
       setNotes(n => ({ ...n, [m.id]: r.meaning }));
     } catch (e) {
       setNotes(n => ({ ...n, [m.id]: e.message }));
@@ -280,6 +866,11 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
       title: L('Report this message', 'الإبلاغ عن هذه الرسالة'),
       body: <Report c={c} m={m} done={() => ownReports(c.parishId).then(setReports)} />
     });
+  /* a call is with one person: a direct chat, or staff with the member of an office chat */
+  const others = (c.participantAccountIds || []).filter(id => id !== me);
+  const callable = others.length === 1 && (c.kind === 'Direct' || !(c.participantAccountIds || []).includes(me));
+  const call = video =>
+    startCall({ parishId: c.parishId, conversationId: c.id, name: who.name, peer: others[0], video });
   return (
     <div className="mail-read">
       <header className="mail-head">
@@ -293,14 +884,38 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
         </button>
         <Face id={who.key} name={who.name} />
         <div className="mail-head-text">
-          <h2 dir="auto">{c.subject}</h2>
+          <h2 dir="auto">{who.name}</h2>
           <p>
-            {[who.name, parishName(c.parishId), kindLabel(c.kind)]
-              .filter((x, i, a) => x && a.indexOf(x) === i)
+            {[parishName(c.parishId), kindLabel(c.kind)]
+              .filter((x, i, a) => x && x !== who.name && a.indexOf(x) === i)
               .join(' · ')}
           </p>
         </div>
         <div className="mail-head-acts">
+          {callable ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-ghost btn-dense"
+                onClick={() => call(false)}
+                aria-label={L('Voice call', 'مكالمة صوتية')}
+                title={L('Voice call', 'مكالمة صوتية')}
+                data-call-voice=""
+              >
+                <Icon name="phone" size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-dense"
+                onClick={() => call(true)}
+                aria-label={L('Video call', 'مكالمة فيديو')}
+                title={L('Video call', 'مكالمة فيديو')}
+                data-call-video=""
+              >
+                <Icon name="video" size={16} />
+              </button>
+            </>
+          ) : null}
           <button type="button" className="btn btn-ghost btn-dense" onClick={status}>
             <Icon name="info" size={16} />
             <span className="mail-hide-sm">{L('Notice status', 'حالة الإشعار')}</span>
@@ -319,14 +934,29 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
         </div>
       </header>
       <div className="chat" ref={scroller} aria-live="polite">
-        {error ? <p className="help-error">{error}</p> : null}
+        {error ? (
+          <p className="help-error chat-wait">
+            {error}{' '}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setError('');
+                load();
+              }}
+            >
+              {L('Try again', 'حاول مجدداً')}
+            </button>
+          </p>
+        ) : null}
         {!list && !error ? <p className="help chat-wait">{L('Loading messages…', 'جارٍ تحميل الرسائل…')}</p> : null}
-        {(list || []).map((m, i) => {
+        {(shown || []).map((m, i) => {
           const mine = !!me && m.authorAccountId === me,
             filed = reports.find(r => r.messageId === m.id),
-            prev = list[i - 1],
+            prev = shown[i - 1],
             newDay = !prev || !sameDay(dateOf(prev.at) || new Date(0), dateOf(m.at) || new Date(0)),
-            sameAuthor = prev && !newDay && prev.authorAccountId === m.authorAccountId;
+            sameAuthor = prev && !newDay && prev.authorAccountId === m.authorAccountId,
+            missed = !m.voiceSeconds && MISSED[m.body];
           return (
             <Fragment key={m.id}>
               {newDay ? (
@@ -337,15 +967,34 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
               <div className={'chat-row' + (mine ? ' mine' : '') + (sameAuthor ? ' cont' : '')} data-message={m.id}>
                 <div className="bubble">
                   {!mine && !sameAuthor ? <span className="bubble-who">{author(m)}</span> : null}
-                  <div className="bubble-body" dir="auto">
-                    {m.body}
-                  </div>
-                  <time className="bubble-time" dateTime={m.at}>
-                    {clock(m.at)}
-                  </time>
+                  {m.voiceSeconds ? (
+                    <VoiceNote c={c} m={m} who={mine ? session.user?.name : nameOf(c.parishId, m.authorAccountId)} />
+                  ) : m.attachmentKind ? (
+                    <>
+                      <Attachment c={c} m={m} />
+                      {m.body && !['Photo', 'Video', m.attachmentName].includes(m.body) ? (
+                        <div className="bubble-body" dir="auto">
+                          {m.body}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : missed ? (
+                    <div className="bubble-body bubble-call">
+                      <Icon name="phone" size={15} />
+                      {L(missed[0], missed[1])}
+                    </div>
+                  ) : (
+                    <div className="bubble-body" dir="auto">
+                      {m.body}
+                    </div>
+                  )}
+                  <span className="bubble-time">
+                    <time dateTime={m.at}>{clock(m.at)}</time>
+                    {m.pending ? <Sending /> : mine ? <Ticks m={m} /> : null}
+                  </span>
                 </div>
                 <div className="bubble-tools">
-                  {mine ? (
+                  {m.pending ? null : mine ? (
                     <button type="button" className="link-btn" onClick={() => note(m)}>
                       {L('Notice status', 'حالة الإشعار')}
                     </button>
@@ -374,8 +1023,99 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
         <p className="help mail-archived">
           {L('This conversation is archived. Restore it to reply.', 'هذه المحادثة مؤرشفة. استعدها للرد.')}
         </p>
+      ) : voice.rec ? (
+        <div className="composer composer-rec" data-recording="">
+          <span className="rec-dot" aria-hidden="true"></span>
+          <span className="rec-time" aria-live="off">
+            {minutes(voice.elapsed)}
+          </span>
+          <span className="rec-label">{L('Recording a voice message', 'جارٍ تسجيل رسالة صوتية')}</span>
+          <button
+            type="button"
+            className="btn btn-ghost composer-send"
+            onClick={() => voice.stop(false)}
+            aria-label={L('Delete the recording', 'حذف التسجيل')}
+          >
+            <Icon name="trash" size={18} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary composer-send"
+            onClick={() => voice.stop(true)}
+            aria-label={L('Send the voice message', 'إرسال الرسالة الصوتية')}
+            data-voice-send=""
+          >
+            <Send />
+          </button>
+        </div>
       ) : (
         <form className="composer" onSubmit={reply.submit} data-reply-form="">
+          {picked ? (
+            <div className="composer-picked" data-picked="">
+              {picked.kind === 'Image' ? (
+                <img src={picked.url} alt="" />
+              ) : picked.kind === 'Video' ? (
+                <video src={picked.url} muted playsInline />
+              ) : (
+                <Icon name="doc" size={22} />
+              )}
+              <span>
+                <b>{picked.file.name}</b>
+                <small>
+                  {fileSize(picked.file.size)} · {L('add a caption below, then send', 'أضف تعليقاً أدناه ثم أرسل')}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="mail-offer-x"
+                onClick={unpick}
+                aria-label={L('Remove the file', 'إزالة الملف')}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          ) : null}
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+            onChange={e => {
+              choose(e.currentTarget.files?.[0]);
+              e.currentTarget.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-ghost composer-send composer-tool"
+            onClick={() => fileInput.current?.click()}
+            aria-label={L('Attach a photo, video or file', 'إرفاق صورة أو فيديو أو ملف')}
+            title={L('Attach a photo, video or file', 'إرفاق صورة أو فيديو أو ملف')}
+            data-attach=""
+          >
+            <Icon name="plus" size={20} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost composer-send composer-tool"
+            onClick={e =>
+              openPopover(
+                e.currentTarget,
+                <EmojiGrid
+                  onPick={emoji => {
+                    insertEmoji(emoji);
+                    closeMenu();
+                  }}
+                />,
+                { width: 320 }
+              )
+            }
+            aria-label={L('Emoji', 'رموز تعبيرية')}
+            title={L('Emoji', 'رموز تعبيرية')}
+            data-emoji=""
+          >
+            <Smile />
+          </button>
           <label className="sr-only" htmlFor={'reply-' + c.id}>
             {L('Reply', 'رد')}
           </label>
@@ -384,7 +1124,7 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
             ref={input}
             className="textarea composer-input"
             name="body"
-            required
+            required={!picked}
             maxLength="10000"
             rows="1"
             placeholder={L('Write a reply…', 'اكتب رداً…')}
@@ -403,9 +1143,20 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
             }}
           />
           <button
+            type="button"
+            className="btn btn-ghost composer-send"
+            onClick={voice.start}
+            disabled={sending}
+            aria-label={L('Record a voice message', 'تسجيل رسالة صوتية')}
+            title={L('Record a voice message', 'تسجيل رسالة صوتية')}
+            data-voice-record=""
+          >
+            <Mic />
+          </button>
+          <button
             className="btn btn-primary composer-send"
             data-reply=""
-            disabled={reply.busy}
+            disabled={reply.busy || sending}
             aria-label={L('Send reply', 'إرسال الرد')}
           >
             <Send />
@@ -469,7 +1220,7 @@ function Broadcast({ b, onBack }) {
 
 function Report({ c, m, done }) {
   const { error, busy, submit } = useSubmit(async q => {
-    await reportMessage(c.parishId, c.id, m.id, q.explanation.trim());
+    await reportMessage(c.parishId, m.conversationId || c.id, m.id, q.explanation.trim());
     closeOverlays();
     await done();
     toast(
@@ -508,13 +1259,16 @@ const conversationsOf = id =>
   });
 
 export function InboxPage({ params = [] }) {
-  const [wanted = '', wantedId = ''] = params.map(x => decodeURIComponent(x));
+  const [first = '', second = ''] = params.map(x => decodeURIComponent(x));
+  const fresh = first === 'new'; // #/inbox/new: a new message to one person
+  const wanted = fresh ? '' : first,
+    wantedId = fresh ? '' : second;
   const [rows, setRows] = useState(null),
     [received, setReceived] = useState([]),
     [error, setError] = useState(''),
     [round, setRound] = useState(0),
     [busy, setBusy] = useState(''),
-    [open, setOpen] = useState(() => (wantedId ? { type: 'c', id: wantedId } : null)); // { type: 'c' | 'b' | 'new', id }
+    [open, setOpen] = useState(() => (wantedId ? { type: 'c', id: wantedId } : fresh ? { type: 'new' } : null)); // { type: 'c' | 'b' | 'new', id }
   const [, redraw] = useState(0);
   /* live updates: read the conversations again when something changed (the broadcasts stay as loaded) */
   useEffect(
@@ -586,11 +1340,27 @@ export function InboxPage({ params = [] }) {
       ? { name, key }
       : { name: parishName(c.parishId) || L('Parish office', 'مكتب الرعية'), key: c.parishId };
   };
+  /* one chat per person: every conversation with the same person (or the same parish office), newest first; for
+     staff that joins a parishioner's office conversation and the direct one into the parishioner's single chat */
+  const chats = [],
+    byKey = new Map();
+  for (const c of rows) {
+    const key = `${c.parishId}|${withWhom(c).key}`;
+    let chat = byKey.get(key);
+    if (!chat) {
+      chat = { ...c, key, ids: [], unread: false, archived: true };
+      byKey.set(key, chat);
+      chats.push(chat);
+    }
+    chat.ids.push(c.id);
+    chat.unread = chat.unread || c.unread;
+    chat.archived = chat.archived && c.archived;
+  }
   const q = filters.query.toLowerCase().trim();
   const showBroadcasts = filters.box === 'parish';
   const shown = showBroadcasts
     ? []
-    : rows.filter(
+    : chats.filter(
         c =>
           inBox(c) &&
           (!filters.parish || c.parishId === filters.parish) &&
@@ -605,13 +1375,13 @@ export function InboxPage({ params = [] }) {
             .includes(q)
       )
     : [];
-  const unread = rows.filter(c => c.unread && !c.archived).length;
-  const current = open?.type === 'c' ? rows.find(c => c.id === open.id) : null;
+  const unread = chats.filter(c => c.unread && !c.archived).length;
+  const current = open?.type === 'c' ? chats.find(c => c.ids.includes(open.id)) : null;
   const broadcast = open?.type === 'b' ? received.find(b => b.id === open.id) : null;
   const archive = async c => {
     setBusy(c.id);
     try {
-      await archiveConversation(c.parishId, c.id, !c.archived);
+      await Promise.all((c.ids || [c.id]).map(id => archiveConversation(c.parishId, id, !c.archived)));
       refresh();
     } catch (e) {
       toast(e.message, '', 'danger');
@@ -639,6 +1409,7 @@ export function InboxPage({ params = [] }) {
       ) : null}
       <div className={'mail' + (open ? ' is-reading' : '')} data-inbox="" aria-live="polite">
         <aside className="mail-list" aria-label={L('Conversations', 'المحادثات')} data-messages="">
+          <NoticeOffer />
           <div className="mail-tools">
             <div className="mail-search">
               <Icon name="search" size={16} />
@@ -693,11 +1464,11 @@ export function InboxPage({ params = [] }) {
             {shown.map(c => {
               const who = withWhom(c);
               return (
-                <li key={c.id}>
+                <li key={c.key}>
                   <button
                     type="button"
                     className={'mail-row' + (c.unread ? ' is-unread' : '')}
-                    aria-current={open?.type === 'c' && open.id === c.id ? 'true' : undefined}
+                    aria-current={open?.type === 'c' && c.ids.includes(open.id) ? 'true' : undefined}
                     data-open={c.id}
                     onClick={() => setOpen({ type: 'c', id: c.id })}
                   >
@@ -759,6 +1530,7 @@ export function InboxPage({ params = [] }) {
         <section className="mail-pane" aria-label={L('Reading pane', 'جزء القراءة')}>
           {open?.type === 'new' ? (
             <Compose
+              initialTo={fresh ? 'person' : 'office'}
               onBack={close}
               done={async (c, parishId) => {
                 if (c?.id) setOpen({ type: 'c', id: c.id });
@@ -769,7 +1541,7 @@ export function InboxPage({ params = [] }) {
             />
           ) : current ? (
             <Conversation
-              key={current.id}
+              key={current.key}
               c={current}
               who={withWhom(current)}
               onChange={refresh}
@@ -794,9 +1566,6 @@ export function InboxPage({ params = [] }) {
   );
 }
 
-const Head = () => (
-  <PageHead
-    title={L('Inbox', 'البريد')}
-    sub={L('Conversations with the parish office, inside ParishLife.', 'محادثات مع مكتب الرعية، داخل ParishLife.')}
-  />
-);
+/* The inbox fills the page like a chat app (owner, 29 November 2026): no visible title or sentence above it; the heading
+   stays for screen readers. */
+const Head = () => <h1 className="sr-only">{L('Inbox', 'البريد')}</h1>;

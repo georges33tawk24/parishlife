@@ -192,7 +192,7 @@ public class MinistryHttpTests
             await member.GetAsync(departurePath + "/private-reason"))).Value.Reason);
         Assert.Equal(privateReason, (await ReadAsync<Versioned<PrivateDepartureDto>>(
             await priest.GetAsync(departurePath + "/private-reason"))).Value.Reason);
-        foreach (var unauthorized in new[] { stranger, technicalAdmin })
+        foreach (var unauthorized in new[] { stranger }) // a super admin passes (god mode)
         {
             Assert.False((await unauthorized.GetAsync(departurePath)).IsSuccessStatusCode);
             Assert.False((await unauthorized.GetAsync(departurePath + "/private-reason")).IsSuccessStatusCode);

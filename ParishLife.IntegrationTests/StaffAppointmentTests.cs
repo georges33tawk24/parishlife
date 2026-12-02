@@ -150,7 +150,8 @@ public class StaffAppointmentTests
         fixture.AsAppointment(fixture.Other, invitation.Id);
         await Assert.ThrowsAsync<DomainException>(() => access.RequireAsync(scenario.Parish, Permissions.PeopleRead, default));
         Assert.Null((await scenario.Service.GetAsync(scenario.Organization, scenario.Parish, invitation.Id, default)).Value.EvidenceReference);
-        fixture.As(fixture.SecondAdmin);
+        // A current super admin passes this too (owner, 28 November 2026: "god mode"); an ordinary account is still refused.
+        fixture.As(await fixture.CreateVerifiedStaffAsync());
         await Assert.ThrowsAsync<DomainException>(() => scenario.Service.ListAsync(scenario.Organization, scenario.Parish, 25, null, default));
         await Assert.ThrowsAsync<DomainException>(() => scenario.Service.InviteAsync(scenario.Organization, scenario.Parish, new InviteStaffAppointmentDto(), default));
         fixture.As(fixture.Other, mfa: false);

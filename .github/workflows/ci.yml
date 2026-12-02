@@ -160,9 +160,14 @@ jobs:
 
   e2e:
     # Not a required check until the test host's certificate is trusted on Linux runners (Agent 09); see the runbook.
-    name: End-to-end browser tests
+    # Three parts at once, each with its own test-only host and fixture data, so they cannot disturb each other.
+    name: End-to-end browser tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
@@ -175,23 +180,22 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies and Playwright's Chromium
+      # Google Chrome comes with the runner image, so no browser or system packages are downloaded here.
+      - name: Install dependencies
         working-directory: frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        run: npm ci
       - name: Development HTTPS certificate for the test-only host
         run: dotnet dev-certs https
       - name: Run the end-to-end tests (test-only host, temporary storage, fixture accounts)
         working-directory: frontend
         env:
-          E2E_CHANNEL: chromium
-        run: npm run e2e
+          E2E_CHANNEL: chrome
+        run: npm run e2e -- --shard=${{ matrix.shard }}/3
       - name: Keep the report when a test fails (synthetic fixture data only)
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.shard }}
           path: |
             frontend/e2e-report
             frontend/test-results

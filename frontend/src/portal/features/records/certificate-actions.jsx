@@ -331,7 +331,7 @@ export const mountCertificate = (host, id, lang = '') => {
           <Select id="link_source">
             {sources.map((s, i) => (
               <option key={i} value={s.id}>
-                {s.reg} · {kindLabel(s.kind)}
+                {s.reg} · {kindLabel(s.kind, s)}
               </option>
             ))}
           </Select>

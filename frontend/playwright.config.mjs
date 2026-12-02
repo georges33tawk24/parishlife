@@ -15,7 +15,8 @@ export default defineConfig({
   testMatch: '*.spec.mjs',
   workers: 1,
   fullyParallel: false,
-  timeout: 600_000,
+  // a stuck test fails after 2 minutes instead of 10 (the slowest, slow 3G, takes about 40 seconds)
+  timeout: 120_000,
   expect: { timeout: 15_000 },
   outputDir: 'test-results',
   reporter: [['list'], ['html', { outputFolder: 'e2e-report', open: 'never' }]],

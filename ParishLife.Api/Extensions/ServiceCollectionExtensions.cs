@@ -132,7 +132,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<NotificationAudience>();
         services.AddScoped<NotificationProcessor>();
         services.AddScoped<NotificationOutcomeReader>();
+        services.AddScoped<PersonPhotoService>();
         services.AddScoped<InboxService>();
+        services.AddSingleton<LiveHub>();
+        services.AddScoped<CallService>();
+        services.AddScoped<ParishSetupService>();
+        services.AddHttpClient(CallService.CloudflareClient, client => client.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<MessageReviewService>();
         services.AddScoped<BroadcastService>();
         services.AddScoped<BroadcastAudience>();
@@ -349,6 +354,8 @@ public static class ServiceCollectionExtensions
             throw new InvalidOperationException(turnstileProblem);
         if ((configuration.GetSection("Email").Get<EmailOptions>() ?? new()).ConfigurationProblem() is { } emailProblem)
             throw new InvalidOperationException(emailProblem);
+        if (CallService.ConfigurationProblem(configuration) is { } callsProblem)
+            throw new InvalidOperationException(callsProblem);
         services.AddOptions<TurnstileOptions>().Bind(configuration.GetSection("Turnstile"));
         services.AddHttpClient(TurnstileVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<TurnstileVerifier>();

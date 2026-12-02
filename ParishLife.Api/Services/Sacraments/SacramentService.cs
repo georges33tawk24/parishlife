@@ -7,7 +7,8 @@
 // First communion and confirmation may also be opened for several people in one idempotent group request with per-person results.
 // Main functions: CreateAsync, CreateBatchAsync, ActAsync, SetPolicyAsync, RequirementSetsAsync, SaveRequirementSetAsync, ProposeCorrectionAsync,
 // DecideCorrectionAsync, GetAsync, SearchAsync, PendingCorrectionsAsync, AnniversariesAsync and MyAnniversariesAsync; helpers check priest
-// authority, numbering, duplicates and requirements, and project current (amended) facts.
+// authority, numbering, duplicates, requirements and a marriage's second spouse, and project current (amended) facts. A marriage is one
+// case naming the second spouse (facts.partner, and facts.partnerPersonId when that spouse is in this parish's People).
 
 using ParishLife.Api.DTOs.Sacraments;
 using ParishLife.Api.Interfaces.Repositories.Common;
@@ -52,6 +53,12 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         return await parishes.GetAsync(parish, ct) ?? throw Missing();
     }
 
+    private async Task<bool> DelegatedAsync(string parish, CancellationToken ct)
+    {
+        try { await access.RequireAsync(parish, Permissions.ClergyApprove, ct); return true; }
+        catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { return false; }
+    }
+
     private async Task<bool> IsPriestAsync(string parish, string account, CancellationToken ct)
     {
         try { await clergy.RequireAsync(parish, account, "Priest", ct); return true; }
@@ -69,10 +76,13 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             throw Missing();
         if (OnceOnly.Contains(request.Sacrament) && (await CasesAsync(parish, person, ct)).Any(r => r.Kind == request.Sacrament && r.Status is not ("Declined" or "Cancelled")))
             throw State("This person already has an active or registered " + request.Sacrament + " case; review it instead of creating a duplicate.");
+        var facts = Facts(request.Facts);
+        if (request.Sacrament == "Marriage")
+            await SpouseAsync(parish, person, facts, request.RequestId is null, ct);
         var item = new SacramentRecord
         {
             Id = op.Id, ParishId = parish, Kind = request.Sacrament, PersonId = person, RequestId = request.RequestId is { } r ? Guard.Id(r) : null,
-            Facts = Facts(request.Facts), TentativeDate = string.IsNullOrWhiteSpace(request.TentativeDate) ? null : Guard.Text(request.TentativeDate, "Tentative date", 200),
+            Facts = facts, TentativeDate = string.IsNullOrWhiteSpace(request.TentativeDate) ? null : Guard.Text(request.TentativeDate, "Tentative date", 200),
             CreatedBy = actor.AccountId, CreatedAt = op.At
         };
         Step(item, "open", "", item.Status, op.At, null);
@@ -81,7 +91,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         return Project(item);
     }
 
-    // A group request: first communion or confirmation cases for several people at once, sharing the facts and requested date. Each person
+    // A group request: cases of one sacrament (any but marriage) for several people at once, sharing the facts and requested date. Each person
     // is checked as a single request would be (an active, unarchived person of this parish without an active or registered case of that
     // sacrament); the people who pass get one case each, all committed in one transaction together with the per-person results, and the
     // others are reported with the reason. Resending the same operation returns the stored results and opens nothing new. When nobody
@@ -89,8 +99,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
     public async Task<SacramentBatchResultDto> CreateBatchAsync(string parish, CreateSacramentBatchDto request, CancellationToken ct)
     {
         var root = await OfficeAsync(parish, ct);
-        if (request.Sacrament is not ("FirstCommunion" or "Confirmation"))
-            throw new DomainException("invalid_input", "Only first communion and confirmation are requested for several people at once; request other sacraments one person at a time.");
+        // Every sacrament but marriage (a couple, one request) may be asked for several people at once (owner, 28 November 2026).
+        if (!Kinds.Contains(request.Sacrament, StringComparer.Ordinal) || request.Sacrament == "Marriage")
+            throw new DomainException("invalid_input", "A marriage is one request for the couple; other sacraments may be requested for several people at once.");
         var op = actor.CreateOperation(request.OperationId, request, clock, "sacrament-batch:v1:" + parish);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
             return await BatchResultAsync(parish, prior.Id, ct);
@@ -111,7 +122,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                 entries.Add(new SacramentBatchEntry { PersonId = person, ErrorCode = "resource_not_found", Message = "This person is not an active person of this parish." });
                 continue;
             }
-            if ((await CasesAsync(parish, person, ct)).Any(r => r.Kind == request.Sacrament && r.Status is not ("Declined" or "Cancelled")))
+            // Anointing of the sick and other records may be repeated; the rest are received once.
+            if (request.Sacrament is not ("Anointing" or "Other")
+                && (await CasesAsync(parish, person, ct)).Any(r => r.Kind == request.Sacrament && r.Status is not ("Declined" or "Cancelled")))
             {
                 entries.Add(new SacramentBatchEntry
                 {
@@ -178,6 +191,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             root = await PriestAsync(parish, ct);
         else if (decision && await IsPriestAsync(parish, actor.AccountId, ct))
             root = await PriestAsync(parish, ct);
+        // Office staff the priest handed his decisions to (a grant allowing clergy.approve) decide too (owner, 28 November 2026).
+        else if (decision && await DelegatedAsync(parish, ct))
+            root = await OfficeAsync(parish, ct);
         else
         {
             root = await OfficeAsync(parish, ct);
@@ -602,6 +618,26 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             InstructingPriestAccountId = instruction?.InstructingPriestAccountId, InstructionBasis = instruction?.InstructionBasis,
             InstructionGivenAt = instruction?.InstructionGivenAt
         }];
+    }
+
+    // A marriage is one case for a couple: the subject and the second spouse, named in facts.partner, and, when they are in this parish's
+    // People, linked by facts.partnerPersonId (an existing, unarchived person other than the subject). The office opening a case directly
+    // must name the second spouse; a case opened from a family's request keeps what that request carried.
+    private async Task SpouseAsync(string parish, string subject, Dictionary<string, string> facts, bool direct, CancellationToken ct)
+    {
+        if (facts.TryGetValue("partnerPersonId", out var linked) && !string.IsNullOrWhiteSpace(linked))
+        {
+            if (!Guid.TryParseExact(linked.Trim(), "N", out var id) || id == Guid.Empty)
+                throw new DomainException("invalid_input", "The second spouse's person reference is not valid.");
+            var spouse = id.ToString("N");
+            if (spouse == subject)
+                throw new DomainException("invalid_input", "A marriage joins two different people.");
+            if ((await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + spouse, ct))?.Value is not { Archived: false } row || row.ParishId != parish)
+                throw Missing();
+            facts["partnerPersonId"] = spouse;
+        }
+        if (direct && (!facts.TryGetValue("partner", out var name) || string.IsNullOrWhiteSpace(name)))
+            throw new DomainException("invalid_input", "A marriage names both spouses: record the second spouse's name.");
     }
 
     private static Dictionary<string, string> Facts(Dictionary<string, string>? facts)
