@@ -1,6 +1,7 @@
 // Purpose: Contains event registration, consent, capacity, receipts/refunds, and presence state transitions.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: Scope, Op, Authorize, Fence, Get, Invalid, PolicyKey, RowKey, Event, RequireEligibleEvent, ViewedFormAsync, Participants, CapacityAvailable,
-// ConfigureAsync, PolicyAsync, FormAsync, PolicyActionAsync, ReviseFormAsync, RegisterAsync, RegisterOwnAsync, OwnAsync,
+// ConfigureAsync, PolicyAsync, PoliciesAsync (every event's settings in one read), FormAsync, PolicyActionAsync, ReviseFormAsync, RegisterAsync, RegisterOwnAsync, OwnAsync,
 // CancelOwnAsync, GetAsync, Registration, ListAsync, ActAsync, AmendAsync, Optional, ValidateCollectors, ValidateEligibility,
 // ReceiptAsync, RequestRefundAsync, RefundActionAsync, MovementsAsync, RefundsAsync, Door, DoorListAsync, DoorRegistrationAsync,
 // CashierListAsync, CashierRegistrationAsync, ApplicantFormAsync, PresenceAsync, PresentAsync and authorized notification-outcome projections.
@@ -25,7 +26,7 @@ using ParishLife.Api.Services.Ministries;
 namespace ParishLife.Api.Services.Registrations;
 
 public sealed class RegistrationService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, IAccountDirectory accounts,
-    MfaAccountAccess proof, MinistryAccess own, NotificationService notifications, NotificationOutcomeReader outcomes, TimeProvider clock)
+    MfaAccountAccess proof, MinistryAccess own, NotificationService notifications, NotificationOutcomeReader outcomes, TimeProvider clock, IPlatformAccess superAdmin)
 {
     internal static RecordScope Scope(string parish) => new RecordScope
     {
@@ -132,7 +133,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             MaximumAge = request.MaximumAge,
             ChildAgeThreshold = request.ChildAgeThreshold,
             ConsentRequired = request.ConsentRequired,
-            ConsentText = request.ConsentText,
+            ConsentText = request.ConsentText ?? string.Empty,
             DoorAccountIds = request.DoorAccountIds.Select(Guard.Id).Distinct().ToArray(),
             CreatedAt = op.At,
             CreatedBy = actor.AccountId,
@@ -158,6 +159,14 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
     {
         await Authorize(parish, Permissions.RegistrationsManage, ct);
         return await Get<RegistrationPolicy>(parish, PolicyKey(eventId), ct);
+    }
+
+    // Every event's registration settings in one read for the office's registrations page (owner, 30 November 2026: it asked
+    // event by event, 146 requests in one visit, nearly all "none").
+    public async Task<IReadOnlyList<Versioned<RegistrationPolicy>>> PoliciesAsync(string parish, CancellationToken ct)
+    {
+        await Authorize(parish, Permissions.RegistrationsManage, ct);
+        return (await records.CollectAsync<RegistrationPolicy>(Scope(parish), "registrationPolicy", ct, 2000)).Where(r => r.Value.ParishId == parish).ToArray();
     }
 
     public async Task<RegistrationForm> FormAsync(string parish, string eventId, string formId, CancellationToken ct)
@@ -670,7 +679,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
         var changes = new List<RecordChange> { Fence(root) };
         if (request.Action is "approve" or "reject")
         {
-            if (item.Status != "Requested" || item.RequestedBy == actor.AccountId)
+            if (item.Status != "Requested" || item.RequestedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                 throw Invalid("A different authorized reviewer must decide the requested refund.");
             item = new RegistrationRefund
             {

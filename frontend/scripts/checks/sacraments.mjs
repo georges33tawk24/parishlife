@@ -335,7 +335,23 @@ assert.deepEqual(
   'empty shared details are not sent'
 );
 assert.deepEqual([group.createdCount, group.failedCount, group.items[0].errorCode], [2, 1, 'invalid_sacrament_state']);
-assert.deepEqual(S.GROUP_KINDS, ['communion', 'confirmation'], 'baptism stays one person per request');
+assert.deepEqual(
+  S.GROUP_KINDS,
+  ['baptism', 'communion', 'confirmation', 'funeral', 'anointing', 'other'],
+  'every sacrament but marriage may be for several people'
+);
+// someone not in People yet: added with the caller's operation id (kept while their line is unchanged)
+{
+  const before = sent.length;
+  await S.createPersonForSacrament({ operationId: 'op-new-1', name: 'Rita Maria Khoury', born: '2001-03-04' }).catch(
+    () => {}
+  );
+  const [method, path, body] = sent[before] || [];
+  assert.deepEqual(
+    [method, path, body?.operationId, body?.givenName, body?.familyName, body?.birthDate],
+    ['POST', 'parishes/P/people', 'op-new-1', 'Rita', 'Maria Khoury', '2001-03-04']
+  );
+}
 await S.createCertificate({
   kind: 'baptism',
   person: PERSON,

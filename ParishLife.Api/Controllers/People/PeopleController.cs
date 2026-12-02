@@ -18,14 +18,23 @@ public sealed class PeopleController(PeopleService service) : ControllerBase
     public async Task<IActionResult> List(Guid parishId, CancellationToken ct, int pageSize = 50, string? continuation = null)
     {
         var page = await service.ListAsync(Guard.Id(parishId), pageSize, continuation, ct);
-        return Ok(new Page<PersonDto> { Items = page.Items.Select(PersonDto.From).ToArray(), ContinuationToken = page.ContinuationToken });
+        var linked = await service.LinkedAsync(Guard.Id(parishId), ct);
+        return Ok(new Page<PersonDto> { Items = page.Items.Select(p => PersonDto.From(p, linked.Contains(p.Id))).ToArray(), ContinuationToken = page.ContinuationToken });
+    }
+
+    [HttpPost("{personId:guid}/erase")]
+    public async Task<IActionResult> Erase(Guid parishId, Guid personId, ErasePersonDto request, CancellationToken ct)
+    {
+        await service.EraseAsync(Guard.Id(parishId), Guard.Id(personId), request, ct);
+        return NoContent();
     }
 
     [HttpGet("{personId:guid}")]
     public async Task<IActionResult> Get(Guid parishId, Guid personId, CancellationToken ct)
     {
         var row = await service.GetAsync(Guard.Id(parishId), Guard.Id(personId), ct);
-        return Ok(new Versioned<PersonDto> { Value = PersonDto.From(row.Value), Version = row.Version });
+        var linked = await service.LinkedAsync(Guard.Id(parishId), ct);
+        return Ok(new Versioned<PersonDto> { Value = PersonDto.From(row.Value, linked.Contains(row.Value.Id)), Version = row.Version });
     }
 
     [HttpPut("{personId:guid}")]

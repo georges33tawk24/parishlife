@@ -1,4 +1,5 @@
 /* The public site's entry: its styles, the analytics of what visitors do, the offline copy, and the app. */
+import '../lib/stale-build.js';
 import { createRoot } from 'react-dom/client';
 import '../styles/pages/public.css';
 import { watchActions } from '../lib/beacon.js';

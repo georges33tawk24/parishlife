@@ -76,6 +76,49 @@ public class ParishJurisdictionTests
         Assert.Equal("operation_reused", (await Assert.ThrowsAsync<DomainException>(() => service.DecideAsync(parish.Id, proposal.Id, decision, default))).Code);
     }
 
+    // Simpler placement (owner, 29 November 2026): a super admin who did not register the parish places it under an archdiocese; the
+    // waiting proposal is listed (so the screen offers Accept instead of asking for a reference) and refused to a stranger.
+    [Fact]
+    public async Task A_super_admin_places_a_parish_and_the_waiting_proposal_is_listed()
+    {
+        await using var fixture = new LocalBackendFixture();
+        await fixture.InitializeAsync();
+        var organization = await fixture.AppointedOrganizationAsync();
+        fixture.As(fixture.FirstAdmin);
+        var parishes = fixture.Services.GetRequiredService<ParishService>();
+        var repository = fixture.Services.GetRequiredService<IParishRepository>();
+        var service = fixture.Services.GetRequiredService<ParishJurisdictionService>();
+        var parish = await parishes.RegisterAsync(new RegisterParishDto
+        {
+            OperationId = Guid.NewGuid(), Name = "Isolated placement parish", Locality = "Fixture", Contact = "Fixture representative"
+        }, default);
+        await parishes.VerifyAsync(parish.Id, new VerifyParishDto
+        {
+            OperationId = Guid.NewGuid(), Version = (await repository.GetAsync(parish.Id, default))!.Version, EvidenceReference = "isolated verification"
+        }, default);
+
+        fixture.As(fixture.SecondAdmin);
+        var proposal = await service.ProposeAsync(parish.Id, new ProposeParishJurisdictionDto
+        {
+            OperationId = Guid.NewGuid(), Version = (await repository.GetAsync(parish.Id, default))!.Version, ArchdioceseId = Guid.Parse(organization),
+            Reason = "Placed by a super admin", EvidenceReference = "isolated placement"
+        }, default);
+        var waiting = Assert.Single(await service.PendingAsync(parish.Id, default));
+        Assert.Equal(proposal.Id, waiting.Value.Id);
+
+        fixture.As(fixture.Other);
+        Assert.Equal(FailureKind.NotFound, (await Assert.ThrowsAsync<DomainException>(() => service.PendingAsync(parish.Id, default))).Kind);
+
+        fixture.As(fixture.SecondAdmin);
+        await service.DecideAsync(parish.Id, proposal.Id, new DecideParishJurisdictionDto
+        {
+            OperationId = Guid.NewGuid(), Version = waiting.Version, Accept = true, Reason = "Placed",
+            CurrentPassword = "isolated-fixture-long-password", CurrentCode = RealIdentityWorkflowTests.FixtureCode()
+        }, default);
+        Assert.Equal(organization, (await repository.GetAsync(parish.Id, default))!.Value.JurisdictionArchdioceseId);
+        Assert.Empty(await service.PendingAsync(parish.Id, default));
+    }
+
     [Fact]
     public async Task Proposal_requires_its_actual_verified_representative()
     {

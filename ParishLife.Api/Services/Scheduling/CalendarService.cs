@@ -13,7 +13,8 @@ using ParishLife.Api.Models.Enums;
 
 namespace ParishLife.Api.Services.Scheduling;
 
-public class CalendarService(IRecordTransactions records, IParishRepository parishes, IParishAccess access, ICurrentActor actor, TimeProvider clock)
+public class CalendarService(IRecordTransactions records, IParishRepository parishes, IParishAccess access, ICurrentActor actor, TimeProvider clock,
+    ParishLife.Api.Services.Ministries.MinistryAccess own)
 {
     private async Task<Versioned<Parish>> Authorize(string parish, string permission, CancellationToken ct, bool requireModule = true)
     {
@@ -58,27 +59,33 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
         switch (request.Action)
         {
             case "confirm":
-                if (value.Status != "Draft" || value.StartsAt <= clock.GetUtcNow())
-                    throw State();
+                if (value.Status != "Draft")
+                    throw State("Only a draft can be confirmed; this event is already " + value.Status.ToLowerInvariant() + ".");
+                if (value.StartsAt <= clock.GetUtcNow())
+                    throw State("This event has already started, so it can no longer be confirmed. Edit its date and time first.");
                 if ((await SchedulingScope.ReservationsAsync(records, parish, id, ct)).Any(item => item.Value.Status is not ("Confirmed" or "Cancelled" or "Declined")))
                     throw new DomainException("allocations_pending", "Resolve linked reservations before confirming the calendar occurrence.", FailureKind.Conflict);
                 value.Status = "Confirmed";
                 break;
             case "publish":
-                if (value.Status != "Confirmed" || value.Visibility != "Public")
-                    throw State();
+                if (value.Status != "Confirmed")
+                    throw State("Confirm the event before publishing it.");
+                if (value.Visibility != "Public")
+                    throw State("Only a public event can be published on the parish website. Edit it and make it public first.");
                 value.Published = true;
                 break;
             case "unpublish":
                 Guard.Text(request.Reason, "Unpublication reason", 2000);
                 if (!value.Published)
-                    throw State();
+                    throw State("This event is not published.");
                 value.Published = false;
                 break;
             case "cancel":
                 Guard.Text(request.Reason, "Cancellation reason", 2000);
-                if (value.Status == "Cancelled" || value.StartsAt <= clock.GetUtcNow())
-                    throw State();
+                if (value.Status == "Cancelled")
+                    throw State("This event is already cancelled.");
+                if (value.StartsAt <= clock.GetUtcNow())
+                    throw State("This event has already started, so it can no longer be cancelled.");
                 if ((await SchedulingScope.ReservationsAsync(records, parish, id, ct)).Any(item => !SchedulingScope.IsEnded(item.Value)))
                     throw new DomainException("reservations_active", "End linked reservations before cancelling their occurrence.", FailureKind.Conflict);
                 value.Status = "Cancelled";
@@ -103,24 +110,49 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
     public async Task<Page<Versioned<CalendarEventDto>>> ListAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
     {
         await Authorize(parish, Permissions.ScheduleRead, ct);
-        ScheduleRules.ValidatePeriod(start, end);
+        ScheduleRules.ValidateListWindow(start, end);
         var page = await records.PageAsync<CalendarEvent>(SchedulingScope.For(parish), "event", size, cursor, ct, Window(start, end));
         return new() { Items = page.Items.Select(row => { var view = View(row.Value); return new Versioned<CalendarEventDto> { Value = view, Version = view.Redacted ? string.Empty : row.Version }; }).ToArray(), ContinuationToken = page.ContinuationToken };
     }
 
-    public async Task<Page<PublicCalendarEventDto>> PublicAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
+    // The parish's confirmed activities for its own parishioners (owner, 28 November 2026: events did not show for members): what the public
+    // sees plus the events meant for the parish only, without waiting for the separate "publish" step that the public page needs.
+    public async Task<Page<PublicCalendarEventDto>> MembersAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
     {
-        ScheduleRules.ValidatePeriod(start, end);
+        await own.PersonalAsync(ct);
+        await own.RootAsync(parish, ct);
+        // a parishioner: following the parish, or linked to a person of its register
+        if (await records.ReadAsync<ParishFollow>(RecordScopes.Account(actor.AccountId), "follow:" + parish, ct) is null
+            && (await records.ReadAsync<PersonAccountLink>(RecordScopes.Parish(parish), "personAccountLink:" + actor.AccountId, ct))?.Value.Active != true)
+            throw new DomainException("resource_not_found", "Follow this parish to see its calendar.", FailureKind.NotFound);
+        return await ShownAsync(parish, start, end, size, cursor, published: false, ct);
+    }
+
+    public Task<Page<PublicCalendarEventDto>> PublicAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, CancellationToken ct)
+        => ShownAsync(parish, start, end, size, cursor, published: true, ct);
+
+    private async Task<Page<PublicCalendarEventDto>> ShownAsync(string parish, DateTimeOffset start, DateTimeOffset end, int size, string? cursor, bool published,
+        CancellationToken ct)
+    {
+        // parishioners read a season ahead in one request (up to 366 days); the public page keeps its 31-day window
+        if (published) ScheduleRules.ValidatePeriod(start, end);
+        else ScheduleRules.ValidateListWindow(start, end);
         if (size is < 1 or > 100)
             throw new DomainException("invalid_page", "Use 1–100 rows.");
         if ((await parishes.GetAsync(parish, ct))?.Value.Status != ParishStatus.Verified)
             return new() { Items = [], ContinuationToken = null };
-        var filters = Window(start, end).Concat(new[]
-        {
-            new RecordCondition { Path = "published", Comparison = "eq", Value = true },
-            new RecordCondition { Path = "visibility", Comparison = "eq", Value = "Public" },
-            new RecordCondition { Path = "status", Comparison = "in", Value = new[] { "Confirmed", "Cancelled" } }
-        }).ToArray();
+        var filters = Window(start, end).Concat(published
+            ? new[]
+            {
+                new RecordCondition { Path = "published", Comparison = "eq", Value = true },
+                new RecordCondition { Path = "visibility", Comparison = "eq", Value = "Public" },
+                new RecordCondition { Path = "status", Comparison = "in", Value = new[] { "Confirmed", "Cancelled" } }
+            }
+            : new[]
+            {
+                new RecordCondition { Path = "visibility", Comparison = "in", Value = new[] { "Public", "Parish" } },
+                new RecordCondition { Path = "status", Comparison = "in", Value = new[] { "Confirmed", "Cancelled" } }
+            }).ToArray();
         var page = await records.PageAsync<CalendarEvent>(SchedulingScope.For(parish), "event", size, cursor, ct, filters);
         return new()
         {
@@ -248,5 +280,6 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
             throw new DomainException("recurrence_time_requires_review", "A recurrence reaches a missing or ambiguous local time. Create explicitly timed occurrences for that transition.");
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone), TimeSpan.Zero);
     }
-    private static DomainException State() => new("invalid_event_state", "This action is unavailable for the current event state or historical time.", FailureKind.Conflict);
+    // each refusal says what to do instead (owner, 29 November 2026: "This action is unavailable…" told nobody why)
+    private static DomainException State(string message = "This action is unavailable for the current event state or historical time.") => new("invalid_event_state", message, FailureKind.Conflict);
 }

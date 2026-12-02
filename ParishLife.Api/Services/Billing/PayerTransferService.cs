@@ -3,6 +3,7 @@
 // the parish's controlling owner (billing.manage, personal capacity, MFA) and the verified archdiocese's billing representative: the account
 // its bishop named (owner decision, 23 November 2026), else the registering account (personal capacity, MFA). Acceptance only appends a dated payer period: paid periods, invoices, receipts, data, users, grants and association stay.
 // No payment is taken or claimed. One proposal may await a decision at a time; a pending proposal past AcceptBy reads as Expired.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: ProposeForParishAsync, ProposeForArchdioceseAsync, GetAsync, ListAsync, ScheduleAsync, DecideAsync, CancelAsync,
 // CreateSponsoredInvoiceAsync and GetSponsoredInvoiceAsync; helpers ParishSideAsync, ArchdioceseSideAsync and SideAsync check each party.
 
@@ -19,7 +20,7 @@ using ParishLife.Api.Services.Accounts;
 namespace ParishLife.Api.Services.Billing;
 
 public class PayerTransferService(IRecordTransactions records, IParishRepository parishes, IParishAccess access, IPlanRepository plans,
-    IBillingRepository billing, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock)
+    IBillingRepository billing, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private const string PendingId = "payerTransferPending";
     private static DomainException Missing() => new("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
@@ -175,7 +176,7 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
         var t = row.Value;
         if (t.Status != "Awaiting" + side)
             throw State("This transfer is not awaiting your side's decision.");
-        if (t.ProposedBy == actor.AccountId)
+        if (t.ProposedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
             throw new DomainException("independent_approval_required", "The proposer cannot also approve for the other side.", FailureKind.Forbidden);
         var now = clock.GetUtcNow();
         if (t.AcceptBy <= now)

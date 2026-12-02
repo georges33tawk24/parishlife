@@ -42,7 +42,10 @@ for (const [name, conditions] of Object.entries(PROFILES)) {
     await expect(submit).toBeDisabled();
     const signedIn = Date.now();
     await page.locator('nav.rail-nav').waitFor({ timeout: 240_000 });
-    await settle(page, state, 1000, 120_000);
+    // ready = the first screen drawn (no skeleton left); the other modules keep loading in the background, which on a slow
+    // line takes minutes and is not what this test is about
+    await expect(page.locator('.page-skel')).toHaveCount(0, { timeout: 120_000 });
+    await settle(page, state, 500, 5000);
     const shellAfter = Date.now() - signedIn;
     expect(posts).toHaveLength(1);
     if (name === 'slow 3G') expect(await page.evaluate(() => window.__sawSkeleton === true)).toBe(true);

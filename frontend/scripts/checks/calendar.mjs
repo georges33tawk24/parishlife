@@ -222,15 +222,23 @@ const liturgical = lang => ({
 });
 
 let denyMusic = false;
+const eventWindows = []; // [start, end] of every calendar list asked for
+let eventVersion = 0, // the version a single-event read answers, bumped by each action
+  refuseAction = ''; // an action the stand-in refuses, as the API does for a missing permission
 const NAMES = { 'acct-1': 'Test Account', 'acct-2': 'Fr. Test Priest' };
+let refused = false; // the API refuses a new event ("Too many attempts") and every read after it waits
 const { sent } = mockApi((method, path, body) => {
   const [route, query = ''] = path.split('?');
   const q = new URLSearchParams(query);
+  if (refused && method === 'GET') return new Promise(() => {});
+  if (refused && route === 'parishes/P/calendar/events' && method === 'POST')
+    return json(429, { title: 'Too many attempts' });
   if (route === 'parishes/P/people') return json(200, { items: [], continuationToken: null }); // the People module loads too
   if (route === 'parishes/P/calendar/events' && method === 'GET') {
     const start = Date.parse(q.get('start')),
       end = Date.parse(q.get('end'));
-    assert.ok(end - start <= 31 * 86400000, 'the API lists at most 31 days at a time');
+    assert.ok(end - start <= 366 * 86400000, 'the API lists at most 366 days at a time');
+    eventWindows.push([start, end]);
     return json(200, {
       items: events.filter(e => Date.parse(e.value.startsAt) < end && Date.parse(e.value.endsAt) > start),
       continuationToken: null
@@ -239,7 +247,14 @@ const { sent } = mockApi((method, path, body) => {
   if (route === 'parishes/P/calendar/events' && method === 'POST') return json(200, { ...body, id: 'e9' });
   if (/^parishes\/P\/calendar\/events\/\w+$/.test(route) && method === 'PUT') return json(200, body);
   if (route === 'parishes/P/calendar/series') return json(200, []);
-  if (/^parishes\/P\/calendar\/events\/\w+\/actions$/.test(route)) return json(200, {});
+  if (/^parishes\/P\/calendar\/events\/\w+$/.test(route) && method === 'GET')
+    return json(200, { value: { id: route.split('/').pop() }, version: `v-fresh-${eventVersion}` });
+  if (/^parishes\/P\/calendar\/events\/\w+\/actions$/.test(route)) {
+    if (body.action === refuseAction)
+      return json(403, { status: 403, title: 'forbidden', detail: 'You need schedule.publish to publish.' });
+    eventVersion++;
+    return json(200, {});
+  }
   if (route === 'parishes/P/account-names')
     return json(
       200,
@@ -316,6 +331,15 @@ session.accountUser = { id: 'acct-1', name: 'Test Account' };
 
 // ---- load
 await hydrate();
+// a Mass is an event with a Liturgy plan: Notices and the bulletin list it under the Masses (I-21)
+assert.deepEqual(
+  D.EVENTS.map(e => [e.id, e.kind]),
+  [
+    ['e1', 'mass'],
+    ['e2', 'event'],
+    ['e3', 'event']
+  ]
+);
 assert.deepEqual(
   D.EVENTS.map(e => [e.id, e.title, e.d, e.t, e.to, e.visibility, e.status, e.published]),
   [
@@ -407,6 +431,38 @@ assert.deepEqual(D.MUSIC_DETAIL.m1.lyrics, [
 assert.deepEqual(D.MUSIC_DETAIL.m1.notes, [['Organ', 'Organ', 'pedal only', 'pedal only']]);
 assert.deepEqual(D.MUSIC_DETAIL.m1.uses, ['Print', 'Project']);
 
+// ---- the loaded months follow the days shown: a week or month grid reaching into an unloaded month widens them
+{
+  const DAY = 86400000,
+    key = ms => new Date(ms).toISOString().slice(0, 10),
+    loaded = M.loadedRange();
+  let reloads = 0;
+  const reload = () => reloads++;
+  assert.equal(M.wantRange(key(loaded.from), key(loaded.from + 6 * DAY), reload), false, 'loaded days load nothing');
+  assert.equal(reloads, 0);
+  const before = new Date(loaded.from - 3 * DAY);
+  assert.equal(
+    M.wantRange(key(+before), key(loaded.from + 3 * DAY), reload),
+    true,
+    'a week that starts in the month before the loaded ones (its anchor day was loaded) still loads that month'
+  );
+  assert.equal(reloads, 1);
+  assert.deepEqual(
+    M.loadedRange(),
+    { from: Date.UTC(before.getUTCFullYear(), before.getUTCMonth(), 1), to: loaded.to },
+    'widened to the whole earlier month; the end stays'
+  );
+  eventWindows.length = 0;
+  await hydrate();
+  assert.ok(
+    eventWindows.some(([start]) => start === M.loadedRange().from),
+    'the next load asks the API from that month'
+  );
+  const after = new Date(loaded.to + 2 * DAY);
+  assert.equal(M.wantRange(key(loaded.to - 3 * DAY), key(+after), reload), true, 'a grid ending in the next month');
+  assert.ok(M.loadedRange().to > +after, 'the range reaches past the last day shown');
+}
+
 // ---- time zones
 assert.equal(M.zonedInstant('2026-11-15', '09:00', 'Asia/Beirut'), '2026-11-15T07:00:00.000Z');
 assert.equal(M.zonedInstant('2026-07-15', '09:00', 'Asia/Beirut'), '2026-07-15T06:00:00.000Z', 'summer time');
@@ -473,6 +529,34 @@ await M.eventAction(
 assert.equal(`${method} ${path}`, 'POST parishes/P/calendar/events/e1/actions');
 assert.deepEqual([body.action, body.version, body.reason], ['unpublish', 'v-e1', 'Wrong time']);
 
+// ---- a refused save answers at once, without waiting for the reads after it (I-31: after "Too many attempts" the
+// whole parish was read again first, those reads were refused and retried for minutes, and the New event form's
+// Create button stayed disabled); what was not saved is off the screen, so a second Create sends one event
+{
+  refused = true;
+  const count = D.EVENTS.length;
+  D.EVENTS.push({
+    id: 'draft3',
+    title: 'Advent talk',
+    apiKind: 'ParishActivity',
+    kind: 'event',
+    d: when,
+    t: '19:00',
+    to: '20:00',
+    tz: zone,
+    visibility: 'parish'
+  });
+  let timer;
+  const answer = await Promise.race([
+    persist(),
+    new Promise(r => (timer = setTimeout(() => r('still waiting'), 2000)))
+  ]);
+  clearTimeout(timer);
+  assert.equal(answer, false, 'the form is free again at once');
+  assert.equal(D.EVENTS.length, count, 'what was not saved is off the screen');
+  refused = false;
+}
+
 // ---- what has no route is undone and reported, never saved
 const writes = sent.length;
 D.ROTA.teams.push({ team: 'Lectors', filled: [] });
@@ -484,6 +568,33 @@ assert.ok(
   D.EVENTS.some(e => e.id === 'e2'),
   'a removed event comes back: events are cancelled, not deleted'
 );
+// ---- a new event shown at once: confirm, then publish, each with the version read just before it
+{
+  eventVersion = 0;
+  const before = sent.length;
+  assert.equal(await M.confirmAndPublish('e9', true), null, 'both steps done');
+  assert.deepEqual(
+    sent.slice(before).map(([m, p, b]) => [m, p, b.action, b.version]),
+    [
+      ['POST', 'parishes/P/calendar/events/e9/actions', 'confirm', 'v-fresh-0'],
+      ['POST', 'parishes/P/calendar/events/e9/actions', 'publish', 'v-fresh-1']
+    ],
+    'the version confirm produced is read again before publishing'
+  );
+  refuseAction = 'publish';
+  assert.deepEqual(
+    await M.confirmAndPublish('e9', true),
+    { step: 'publish', message: 'You need schedule.publish to publish.' },
+    'a refused step is reported with the API reason; the confirm before it stays done'
+  );
+  refuseAction = 'confirm';
+  const at = sent.length;
+  assert.equal((await M.confirmAndPublish('e9', false)).step, 'confirm');
+  assert.equal(sent.length, at + 1, 'nothing is tried after a refused step');
+  refuseAction = '';
+  assert.equal(await M.confirmAndPublish('e9'), null, 'parishioners only: confirm alone');
+}
+
 // ---- event templates: created, edited with their version, archived when removed
 D.EVENT_TEMPLATES.push({
   id: 'tpl-new',

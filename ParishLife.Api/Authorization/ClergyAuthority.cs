@@ -1,5 +1,6 @@
 // Purpose: fails closed unless a verified account has the exact current parish/clergy appointment.
-// Main function: RequireAsync checks stored authority and explicit denials; never trusts caller role claims.
+// Main function: RequireAsync checks stored authority and explicit denials; never trusts caller role claims. A current MFA super admin
+// acting for themselves passes (owner, 28 November 2026: "god mode"); a named priest or bishop other than the caller is still checked.
 
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Repositories.Organizations;
@@ -12,10 +13,12 @@ using ParishLife.Api.Services.Accounts;
 namespace ParishLife.Api.Authorization;
 
 internal sealed class ClergyAuthority(IRecordTransactions records, IParishRepository parishes, IStaffAppointmentAccess staff,
-    ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock) : IClergyAuthority
+    ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock, IPlatformAccess platform) : IClergyAuthority
 {
     public async Task RequireAsync(string parishId, string accountId, string role, CancellationToken cancellationToken)
     {
+        if (accountId == actor.AccountId && await platform.IsOperatorAsync(cancellationToken))
+            return;
         if (role == "Priest")
         {
             try

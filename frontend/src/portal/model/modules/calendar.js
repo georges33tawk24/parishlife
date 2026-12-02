@@ -3,8 +3,8 @@
    the music library, and the member's and priest's schedules.
    Main members: keys (the view-model collections this module owns), routes (the portal pages it feeds),
    load (fills those collections), save (sends what changed), and the direct calls the screens make for
-   workflows a snapshot diff cannot express: eventAction, planAction, planCelebrants, withdrawMusic,
-   restoreMusicVersion, loadSchedule, downloadSchedule, wantMonth, zonedInstant, localParts.
+   workflows a snapshot diff cannot express: eventAction, confirmAndPublish, planAction, planCelebrants, withdrawMusic,
+   restoreMusicVersion, loadSchedule, downloadSchedule, wantRange, zonedInstant, localParts.
 
    Arabic twins (titleAr, descriptionAr, nameAr, ar, noteAr, occasionAr) are stored as typed and are null
    when absent, so t() falls back to the other language for display. People on plans are accounts; their
@@ -13,7 +13,7 @@
    What the API does not have stays empty or unsaved, and is listed in docs/frontend-modules/calendar.md:
    rooms on events, RSVP counts, capacity, tasks, the volunteer rota and swaps, setlists of their own,
    personal annotations on hymns, and choosing plan coordinators or item assignees. */
-import { api, actingHeaders, parishAPI, newOperationId, session } from '../api.js';
+import { api, actingHeaders, parishAPI, newOperationId, session, bareId } from '../api.js';
 import { loadNames, nameOf } from '../names.js';
 
 export const keys = [
@@ -119,6 +119,8 @@ function toEvent(row) {
     end = localParts(e.endsAt, e.timeZone);
   return {
     id: e.id,
+    // the instant it starts, so a screen can tell an event already under way (it can no longer be confirmed or cancelled)
+    startsAt: e.startsAt,
     d: start.d,
     t: start.t,
     to: end.t,
@@ -167,8 +169,8 @@ function eventDetail(e) {
   };
 }
 
-/* The months the calendar has loaded. The API lists at most 31 days at a time, so each month is its own
-   request. Moving the calendar outside this range widens it (wantMonth). */
+/* The months the calendar has loaded, read in one request (the API lists up to 366 days since 27 November 2026;
+   a wider range is split into 366-day pieces). Showing days outside this range widens it (wantRange). */
 let range = null;
 const monthStart = (y, m) => Date.UTC(y, m, 1);
 const defaultRange = () => {
@@ -180,11 +182,14 @@ const defaultRange = () => {
 };
 export const loadedRange = () => range;
 
-/* Called when the calendar moves to a date; reloads with that month included if it is outside the range. */
-export function wantMonth(dateKey, reload) {
-  const [y, m] = dateKey.split('-').map(Number);
-  const from = monthStart(y, m - 1),
-    to = monthStart(y, m);
+/* Called with the first and last day the calendar shows ("2026-11-29"); a week or a month grid can reach into
+   the months on either side. Widens the range to whole months covering them and calls reload when they were
+   not all loaded; returns whether it did. */
+export function wantRange(firstKey, lastKey, reload) {
+  const [fy, fm] = firstKey.split('-').map(Number),
+    [ly, lm] = lastKey.split('-').map(Number);
+  const from = monthStart(fy, fm - 1),
+    to = monthStart(ly, lm);
   range ||= defaultRange();
   if (from >= range.from && to <= range.to) return false;
   range = { from: Math.min(range.from, from), to: Math.max(range.to, to + 32 * DAY) };
@@ -195,12 +200,7 @@ export function wantMonth(dateKey, reload) {
 async function loadEvents(parish) {
   range ||= defaultRange();
   const windows = [];
-  for (let at = range.from; at < range.to;) {
-    const d = new Date(at),
-      next = monthStart(d.getUTCFullYear(), d.getUTCMonth() + 1);
-    windows.push([at, Math.min(next, range.to)]);
-    at = next;
-  }
+  for (let at = range.from; at < range.to; at += 366 * DAY) windows.push([at, Math.min(at + 366 * DAY, range.to)]);
   const chunks = await Promise.all(
     windows.map(([from, to]) =>
       pages(
@@ -381,9 +381,9 @@ function toPlan(row, event) {
       role: i.responsibleRole || '',
       required: !!i.required,
       audience: i.instructionAudience || 'Clergy',
-      assignedAccountId: i.assignedAccountId || null,
+      assignedAccountId: bareId(i.assignedAccountId),
       fixedStart: i.fixedStart || null,
-      musicId: i.musicVersionId || null
+      musicId: bareId(i.musicVersionId)
     }))
   };
 }
@@ -637,6 +637,14 @@ export async function load(parish, d) {
   d.EVENT_DETAIL = Object.fromEntries(events.map(e => [e.id, eventDetail(e)]));
   d.EVENT_TEMPLATES = (eventTemplates || []).map(toEventTemplate);
   const { plans, templates } = await loadPlans(parish, events);
+  /* A Mass is an event with a Liturgy plan: the API keeps official liturgy with its plan, not as an event kind of its own
+     (manual drafts are parish activities, appointments or resource blocks), so Notices and the bulletin find Masses here
+     (I-21: a Sunday Mass entered in the calendar never showed under "Upcoming Masses"). Plans are read for the events
+     of the week before and the next 60 days. */
+  const liturgies = new Set(
+    plans.filter(p => p.planType === 'Liturgy' && p.apiStatus !== 'Cancelled').map(p => p.eventId)
+  );
+  for (const e of events) if (liturgies.has(e.id)) e.kind = 'mass';
   // people on plans are accounts: their names come from the shared lookup
   await loadNames(
     parish.id,
@@ -758,6 +766,21 @@ export function eventAction(event, action, reason) {
     action,
     reason: reason || null
   });
+}
+
+/* Confirms an event (parishioners see it) and, when asked, publishes it (the public site), reading the event's
+   current version before each step since each step changes it. Resolves null when done, else the refused step
+   and the API's reason; a step already done stays done. */
+export async function confirmAndPublish(id, publish = false) {
+  for (const action of publish ? ['confirm', 'publish'] : ['confirm']) {
+    try {
+      const row = await parishAPI(`calendar/events/${enc(id)}`);
+      await eventAction({ id, version: row.version }, action);
+    } catch (error) {
+      return { step: action, message: error.message };
+    }
+  }
+  return null;
 }
 
 /* A plan's order and header. Only drafts and returned plans can change; the API says so otherwise. */

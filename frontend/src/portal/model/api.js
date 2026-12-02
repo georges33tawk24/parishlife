@@ -11,7 +11,7 @@
    again after signing in or out, and once more when the API answers csrf_invalid. */
 import { t } from '../../lib/i18n.js';
 
-export const session = { user: null, parishes: [], parishId: null, accountUser: null };
+export const session = { user: null, parishes: [], parishId: null, accountUser: null, archAppointments: {} };
 
 /* What a person sees when a request fails: what happened and what to do next, in their language, never
    an internal detail. An unexpected server failure carries the API's trace id as a reference to quote. */
@@ -131,42 +131,70 @@ async function send(path, method, body, extra = {}) {
   );
   error.status = response.status;
   error.code = data?.title;
-  if (response.status === 401 && !path.startsWith('auth/login')) session.user = null;
+  // how long the API asks a refused request to wait (Retry-After, in seconds), at most a minute
+  if (response.status === 429)
+    error.retryAfter = Math.min(60, Number(response.headers.get('Retry-After')) || 0) * 1000 || undefined;
+  if (response.status === 401 && !path.startsWith('auth/login')) {
+    const was = session.user;
+    session.user = null;
+    /* the session ended (it expired, or the account signed out elsewhere): the shell shows the sign-in page instead of a page
+       that still looks signed in but can no longer save (owner, 30 November 2026: "Create event" then did nothing) */
+    if (was && typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('session-ended'));
+  }
   throw error;
 }
 
+/* A read refused for too many requests in a minute (several people reloading behind one address) waits as long as the API
+   asks, or 5, 10 and 20 seconds, and is asked again: the page then appears late instead of showing an error (owner,
+   29 November 2026). A write is never repeated here: it says so, and Save pressed again is safe. */
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function attempt(path, method, body, headers) {
-  try {
-    return await send(path, method, body, headers);
-  } catch (error) {
-    if (error.code !== 'csrf_invalid') throw error;
-    csrf = '';
-    return send(path, method, body, headers);
+  for (let tries = 0; ; tries++) {
+    try {
+      return await send(path, method, body, headers);
+    } catch (error) {
+      if (error.code === 'csrf_invalid' && tries === 0) {
+        csrf = '';
+        continue;
+      }
+      if (error.status === 429 && method === 'GET' && tries < 3) {
+        await pause(error.retryAfter ?? 5000 * 2 ** tries);
+        continue;
+      }
+      throw error;
+    }
   }
 }
 
-/* A priest works in his parish through his appointment, and the API wants that capacity named on each request
-   (X-ParishLife-Appointment); without it the request is read as the grant path and answers 404. An account that also
-   holds an office grant there, or is a super admin, asks once more without the header when the appointment does not cover the action. */
+/* A priest works in his parish through his appointment, and an archdiocese administrator in the archdiocese through
+   theirs; the API wants that capacity named on each request (X-ParishLife-Appointment), and without it reads the
+   request as the grant path (404). Any refusal (403/404) is asked once more without it: the account may also hold a
+   grant there or be a super admin, and personal routes refuse a selected appointment. The inbox and the account's own
+   lists ("…/mine") are personal, so they never carry it. */
 const APPOINTMENT = 'X-ParishLife-Appointment';
-const actingIn = path => {
-  const id = /^parishes\/([^/?]+)/.exec(path)?.[1];
-  return id ? session.parishes.find(p => p.id === decodeURIComponent(id)) : null;
+const PERSONAL = /\/inbox(\/|\?|$)|\/mine(\/|\?|$)/;
+const appointmentFor = path => {
+  const [, scope, raw] = /^(parishes|archdioceses)\/([^/?]+)/.exec(path) || [];
+  if (!scope || PERSONAL.test(path)) return null;
+  const id = decodeURIComponent(raw);
+  return scope === 'parishes'
+    ? session.parishes.find(p => p.id === id)?.appointmentId || null
+    : session.archAppointments?.[id] || null;
 };
 
 /* The same header for the few requests sent with fetch() directly (files, exports, images): '/api/parishes/…' or 'parishes/…'. */
 export const actingHeaders = path => {
-  const id = actingIn(String(path).replace(/^\/?api\//, ''))?.appointmentId;
+  const id = appointmentFor(String(path).replace(/^\/?api\//, ''));
   return id ? { [APPOINTMENT]: id } : {};
 };
 
 export async function api(path, method = 'GET', body, headers) {
-  const parish = actingIn(path);
-  if (!parish?.appointmentId || headers?.[APPOINTMENT] !== undefined) return attempt(path, method, body, headers);
+  const id = appointmentFor(path);
+  if (!id || headers?.[APPOINTMENT] !== undefined) return attempt(path, method, body, headers);
   try {
-    return await attempt(path, method, body, { ...headers, [APPOINTMENT]: parish.appointmentId });
+    return await attempt(path, method, body, { ...headers, [APPOINTMENT]: id });
   } catch (error) {
-    if (!parish.grant || ![403, 404].includes(error.status)) throw error;
+    if (![403, 404].includes(error.status)) throw error;
     return attempt(path, method, body, headers);
   }
 }
@@ -178,6 +206,10 @@ export const parishAPI = (path, method, body) => {
 
 /* Creates carry a fresh operation id, which the API uses to make a retried request safe. */
 export const newOperationId = () => crypto.randomUUID();
+
+/* Records keep their ids without hyphens, but a field the API types as a GUID comes back with them
+   (23b513eb-9d54-…): bare them, or the id matches no fund, person or hymn (I-19, 30 November 2026). */
+export const bareId = id => (id ? String(id).replaceAll('-', '') : null);
 
 /* Every page of a paged list ({ items, continuationToken }), up to a limit. */
 export async function allPages(path, limit = 5000) {
@@ -223,17 +255,21 @@ export async function signOut() {
     csrf = '';
     unanswered.clear();
     lastCapacities = { at: 0, list: null }; // never another account's
-    Object.assign(session, { user: null, parishes: [], parishId: null, accountUser: null });
+    Object.assign(session, { user: null, parishes: [], parishId: null, accountUser: null, archAppointments: {} });
     forgetAccountStorage();
   }
 }
 /* Browser storage that names an account or a parish's finance work is removed at sign-out, so a shared computer
    does not show who used it (language, text size and the sidebar choice stay). */
 export function forgetAccountStorage() {
+  // each store on its own, so one that is unavailable (private mode) does not keep the other
+  try {
+    sessionStorage.removeItem('pl-admin-opened');
+    sessionStorage.removeItem(PARISH_KEY);
+  } catch {}
   try {
     for (const key of Object.keys(localStorage))
       if (key.startsWith('pl-anniversaries-') || key.startsWith('pl-finance-session:')) localStorage.removeItem(key);
-    sessionStorage.removeItem('pl-admin-opened');
   } catch {}
 }
 /* ageConfirmed: the person ticked "I am 13 or older" (accounts are for 13 and over); the API refuses sign-up without it. */
@@ -259,7 +295,7 @@ export async function closeAccount({ currentPassword, currentCode, confirmation 
     confirmation
   });
   csrf = '';
-  Object.assign(session, { user: null, parishes: [], parishId: null, accountUser: null });
+  Object.assign(session, { user: null, parishes: [], parishId: null, accountUser: null, archAppointments: {} });
   forgetAccountStorage();
   return result;
 }
@@ -308,7 +344,10 @@ export async function loadSession() {
     ])
   );
   const across = new Set();
+  session.archAppointments = {};
   for (const c of capacities || []) {
+    if (c.kind === 'ArchdioceseAdmin' && c.appointmentId && c.archdioceseId)
+      session.archAppointments[c.archdioceseId] = c.appointmentId;
     if (c.kind === 'PlatformOperator') across.add('super_admin');
     if (c.kind === 'ArchdioceseAdmin') across.add('diocesan_admin');
     if (c.kind === 'Bishop') across.add('bishop');
@@ -344,7 +383,8 @@ export async function loadSession() {
   session.parishes = [...parishes.values()].map(p => ({
     ...p,
     effectiveRole: PARISH_ROLES.find(r => p.roles.includes(r)) || 'member',
-    canViewFinance: p.roles.includes('priest') || p.capabilities.includes('finance.read'),
+    // money is not a priest's duty (StaffAppointmentRules.PriestDuties): it needs finance.read from a grant or a super admin's reach
+    canViewFinance: p.capabilities.includes('finance.read'),
     personId: null
   }));
   session.parishes.sort((a, b) => Number(!!b.primary) - Number(!!a.primary) || Number(b.own) - Number(a.own));
@@ -357,14 +397,35 @@ export async function loadSession() {
     role: ['super_admin', 'diocesan_admin', 'bishop'].find(r => across.has(r)) || 'member',
     person_id: null
   };
-  // A ParishLife administrator starts in Administration (no parish) and picks a parish in the switcher; others start in their first parish.
-  if (!session.parishes.some(p => p.id === session.parishId))
-    session.parishId = session.accountUser.role === 'super_admin' ? null : session.parishes[0]?.id || null;
+  // After a reload, the parish this tab was working in (I-14); otherwise a ParishLife administrator starts in Administration
+  // (no parish) and picks a parish in the switcher, and others start in their first parish.
+  if (!session.parishes.some(p => p.id === session.parishId)) {
+    const kept = keptParish();
+    session.parishId = session.parishes.some(p => p.id === kept)
+      ? kept
+      : session.accountUser.role === 'super_admin'
+        ? null
+        : session.parishes[0]?.id || null;
+  }
   selectParish(session.parishId);
   return session;
 }
+/* The parish this tab works in, kept for a reload (I-14: a reload sent a super admin back to Administration, and the parish
+   page the address named then waited for a parish that was not loaded, I-28). This tab only; forgotten at sign-out. */
+const PARISH_KEY = 'pl-parish';
+function keptParish() {
+  try {
+    return sessionStorage.getItem(PARISH_KEY);
+  } catch {
+    return null; // no storage (private mode): start as before
+  }
+}
 export function selectParish(id) {
   session.parishId = id;
+  try {
+    if (id) sessionStorage.setItem(PARISH_KEY, id);
+    else sessionStorage.removeItem(PARISH_KEY);
+  } catch {}
   const base = session.accountUser || session.user,
     p = session.parishes.find(p => p.id === id);
   if (base)

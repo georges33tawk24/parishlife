@@ -3,7 +3,7 @@
 // Main functions: Row, G, K, Missing, Conflict, Match, Mutate, IsActiveVerifiedAsync, GetGrantAsync,
 // RegisterAsync, VerifyAsync, GrantAsync, RevokeAsync, GetCoveragesAsync, ActivateCoverageAsync,
 // RegisterArchdioceseAsync, GetArchdioceseAsync, VerifyArchdioceseAsync, SetBillingRepresentativeAsync, ProposeAssociationAsync,
-// GetAssociationAsync, DecideAssociationAsync, EndAssociationAsync, PublishAsync, CreateInvoiceAsync,
+// GetAssociationAsync, PendingAssociationsAsync, DecideAssociationAsync, EndAssociationAsync, PublishAsync, CreateInvoiceAsync,
 // GetInvoiceAsync, GetReceiptsAsync, ReceiveCashAsync, GetActivationStatusAsync, FindDueActivationsAsync,
 // TryLeaseAsync, CompleteActivationAsync, GetPayerScheduleAsync, ListInvoicesAsync, CreateAsync, UpdateAsync, SetArchiveAsync, GetUtcNow, RequireOperatorAsync.
 
@@ -257,6 +257,13 @@ public sealed class ScenarioStore(TimeProvider clock) : IParishRepository, IBill
             return Task.FromResult(associations.GetValueOrDefault(K(parishId, requestId)));
     }
 
+    public Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string parishId, CancellationToken ct)
+    {
+        lock (gate)
+            return Task.FromResult<IReadOnlyList<AssociationRequest>>(associations.Values
+                .Where(row => row.Value.ParishId == parishId && row.Value.Status == "PendingArchdioceseApproval").Select(row => row.Value).ToList());
+    }
+
     public Task<AssociationRequest> DecideAssociationAsync(string parishId, string requestId, string expected, bool accept, Operation op, CancellationToken ct) => Task.FromResult(Mutate("tenant:" + parishId, op, () =>
     {
         var row = associations.GetValueOrDefault(K(parishId, requestId)) ?? throw Missing();
@@ -393,7 +400,8 @@ public sealed class ScenarioStore(TimeProvider clock) : IParishRepository, IBill
         }
     }
 
-    public Task<Person> CreateAsync(Person person, Operation op, CancellationToken ct) => Task.FromResult(Mutate("tenant:" + person.ParishId, op, () =>
+    // ponytail: the fake keeps no consents; the real repository commits them with the person.
+    public Task<Person> CreateAsync(Person person, IReadOnlyList<PersonConsent> consents, Operation op, CancellationToken ct) => Task.FromResult(Mutate("tenant:" + person.ParishId, op, () =>
     {
         var key = K(person.ParishId, person.Id);
         if (people.ContainsKey(key))

@@ -10,7 +10,6 @@ import {
   Panel,
   Who,
   Status,
-  Pill,
   Table,
   Empty,
   openDrawer,
@@ -46,10 +45,9 @@ import {
   GROUPS,
   groupInfo,
   VENUES,
-  SERVICE_REQUESTS,
+  MEMBER_REQUESTS,
   SERVICE_TEMPLATES,
   MUSIC,
-  person,
   venue,
   group
 } from '../../model/data.js';
@@ -61,7 +59,12 @@ const L = (en, ar) => t(en, ar);
 
 const STABS = () => [
   ['', 'This plan', 'هذه الخدمة'],
-  ['requests', 'Requests', 'الطلبات', SERVICE_REQUESTS.filter(r => r.status === 'pending').length],
+  [
+    'requests',
+    'Requests',
+    'الطلبات',
+    MEMBER_REQUESTS.filter(r => r.details?.ceremony && r.status === 'submitted').length
+  ],
   ['templates', 'Templates', 'القوالب']
 ];
 
@@ -86,7 +89,6 @@ const issueText = code => {
 };
 
 /* the preparation states a request can be in, for requests saved without their Arabic */
-const PREP_AR = { 'documents missing': 'مستندات ناقصة', 'awaiting venue': 'بانتظار القاعة' };
 
 export function services(tab = '', planId = '') {
   if (is('leader')) {
@@ -319,24 +321,20 @@ export function services(tab = '', planId = '') {
               { label: L('Ceremony', 'الاحتفال') },
               { label: L('Requested by', 'مقدَّم من') },
               { label: L('Date', 'التاريخ') },
-              { label: L('Preparation', 'التحضير'), cls: 'hide-sm' },
+              { label: L('Reference', 'المرجع'), cls: 'hide-sm' },
               { label: L('Status', 'الحالة'), cls: 'shrink' },
               { label: '', cls: 'shrink' }
             ]}
-            rows={SERVICE_REQUESTS.map(r => ({
+            rows={MEMBER_REQUESTS.filter(r => r.details?.ceremony).map(r => ({
               cells: [
-                <b>{L(r.kind, r.kindAr)}</b>,
-                <Who p={person(r.by)} />,
-                <span className="mono dim">{fmtDate(r.date)}</span>,
-                r.prep === 'complete' ? (
-                  <Pill label={L('Complete', 'مكتمل')} tone="success" />
-                ) : (
-                  <Pill label={L(r.prep, r.prepAr || PREP_AR[r.prep] || r.prep)} tone="warning" />
-                ),
+                <b>{L(r.details.ceremony, r.details.ceremonyAr || r.details.ceremony)}</b>,
+                <span>{r.requester.name}</span>,
+                <span className="mono dim">{fmtDate(r.details.date)}</span>,
+                <span className="mono dim">{r.reference}</span>,
                 <Status k={r.status} />,
-                <button className="btn btn-secondary btn-dense" data-act={`svc-request:${r.id}`}>
+                <a className="btn btn-secondary btn-dense" href={`#/requests/online/${r.id}`}>
                   {L('Open', 'فتح')}
-                </button>
+                </a>
               ]
             }))}
           />{' '}
@@ -496,7 +494,7 @@ export function services(tab = '', planId = '') {
       <div className="splitview">
         <div>
           {canEdit ? (
-            <div className="row" style={{ gap: '8px', marginBottom: '10px' }}>
+            <div className="row" style={{ gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
               <span className={`pill ${planDirty() ? 'pill-warning' : 'pill-success'}`} aria-live="polite">
                 {planDirty()
                   ? L('Unsaved changes', 'تغييرات غير محفوظة')
@@ -505,6 +503,38 @@ export function services(tab = '', planId = '') {
               <span className="t-caption dim">
                 {L('Total planned duration', 'المدة الإجمالية للخطة')}: {total} {L('minutes', 'دقيقة')}
               </span>
+            </div>
+          ) : (
+            ''
+          )}{' '}
+          {/* The review steps, in plain sight (owner, 28 November 2026): the next step as the main button, cancelling
+              as a danger button. A plan with unsaved changes is saved first. */}
+          {canEdit && STEPS.some(([, , , from]) => from.includes(plan.apiStatus)) ? (
+            <div className="panel" style={{ marginBottom: '14px' }}>
+              <div className="panel-b row" style={{ gap: '10px', flexWrap: 'wrap' }}>
+                <span className="row" style={{ gap: '8px' }}>
+                  <span className="t-caption dim">{L('Status', 'الحالة')}</span>
+                  <Status k={plan.status || 'scheduled'} />
+                </span>
+                <span className="row" style={{ gap: '8px', flexWrap: 'wrap', marginInlineStart: 'auto' }}>
+                  {STEPS.filter(([, , , from]) => from.includes(plan.apiStatus)).map(([action, en, ar]) => (
+                    <button
+                      key={action}
+                      className={`btn ${action === 'cancel' ? 'btn-danger' : action === 'return' ? 'btn-secondary' : 'btn-primary'}`}
+                      data-plan-step={action}
+                      disabled={planDirty()}
+                    >
+                      <Icon name={action === 'cancel' ? 'close' : action === 'return' ? 'chevL' : 'check'} size={17} />
+                      {L(en, ar)}
+                    </button>
+                  ))}
+                </span>
+                {planDirty() ? (
+                  <p className="t-caption dim" style={{ flexBasis: '100%', margin: 0 }}>
+                    {L('Save the plan first, then send it on or cancel it.', 'احفظ الخطة أولاً، ثم أرسلها أو ألغِها.')}
+                  </p>
+                ) : null}
+              </div>
             </div>
           ) : (
             ''
@@ -551,11 +581,11 @@ export function services(tab = '', planId = '') {
                 ) : (
                   ''
                 )}
-                <a href="#/volunteers">{L('Open rota', 'افتح المناوبات')}</a>
+                <a href="#/volunteers">{L('Who serves', 'من يخدم')}</a>
               </>
             }
-            tight={true}
           >
+            {/* not tight: that is for a table edge to edge; these details touched the panel's border (owner, 30 November 2026) */}
             <dl className="dl">
               <dt>{L('Date and time', 'التاريخ والوقت')}</dt>
               <dd>
@@ -592,22 +622,6 @@ export function services(tab = '', planId = '') {
                 title={L('Needs attention before approval', 'تحتاج إلى معالجة قبل الاعتماد')}
                 body={plan.issues.map(issueText).join(' ')}
               />
-            ) : (
-              ''
-            )}
-            {canEdit ? (
-              <div className="row" style={{ gap: '8px', flexWrap: 'wrap', padding: '0 16px 16px' }}>
-                {STEPS.filter(([, , , from]) => from.includes(plan.apiStatus)).map(([action, en, ar], i) => (
-                  <button
-                    key={i}
-                    className="btn btn-secondary btn-dense"
-                    data-plan-step={action}
-                    disabled={planDirty()}
-                  >
-                    {L(en, ar)}
-                  </button>
-                ))}
-              </div>
             ) : (
               ''
             )}

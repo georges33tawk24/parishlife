@@ -1,5 +1,6 @@
 // Purpose: runs parish website sections: editors save drafts (the live revision stays online), submit complete EN/FR/AR revisions, and an
 // appointed priest other than the author returns or publishes them; unpublishing is explicit with a reason. Visitors read only published text.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: SaveDraftAsync, ActAsync, SectionsAsync and PublicAsync.
 
 using ParishLife.Api.DTOs.Publishing;
@@ -14,7 +15,7 @@ using ParishLife.Api.Services.Ministries;
 namespace ParishLife.Api.Services.Publishing;
 
 public class WebsiteService(IRecordTransactions records, IParishAccess access, IClergyAuthority clergy, MinistryAccess own, ICurrentActor actor,
-    MfaAccountAccess proof, TimeProvider clock)
+    MfaAccountAccess proof, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static readonly string[] Languages = ["en", "fr", "ar"];
     private static DomainException Missing() => new("resource_not_found", "The requested website content is unavailable.", FailureKind.NotFound);
@@ -99,7 +100,7 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
                 item.ReviewedAt = op.At;
                 break;
             case "publish" when item.Status == "AwaitingReview":
-                if (item.CreatedBy == actor.AccountId)
+                if (item.CreatedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                     throw State("A priest other than the author publishes this revision.");
                 if (section.PublishedRevisionId is { } live && live != item.Id)
                 {

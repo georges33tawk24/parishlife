@@ -1,15 +1,17 @@
 /* Purpose: keeps the portal's shared view model (model/data.js) in step with ParishLife.Api.
-   Main functions: hydrate (every connected module loads its collections at once; those that need People wait for it), persist (each module sends
+   Main functions: hydrate (every connected module loads its collections at once; those that need People wait for it; progressive:
+   the opened page first and the rest in the background, pendingRoutes until each arrives), persist (each module sends
    its changes; changes no module can save are undone and reported), applyData, replaceLoaded, workflow, savedAt,
    savedSize, backupJSON. The modules are in model/modules/.
 
    The screens still change plain objects in place and then call persist(). The .NET API has no
    whole-parish save, so persist() compares the view model with what was last loaded and gives each
    connected module (model/modules/) the changes to its own collections to send. Everything else is
-   undone on screen and reported, so nothing looks saved that was not. hydrate() then reloads from the API,
-   so the screens always show what is actually stored. */
+   undone on screen and reported, so nothing looks saved that was not. The changed parts are then read again from the
+   API (after a refusal without holding the form: I-31), so the screens always show what is actually stored. */
 import * as D from './data.js';
 import { session, notConnected } from './api.js';
+import { t } from '../../lib/i18n.js';
 import { MODULES } from './modules/index.js';
 
 const KEYS = Object.keys(D).filter(k => k !== 'TODAY' && D[k] && typeof D[k] === 'object' && !(D[k] instanceof Date));
@@ -81,10 +83,34 @@ function emptyParish(parish) {
    the reason, instead of stopping the whole portal. An ended session (401) still stops it. */
 export const loadFailures = new Map(); // portal page → why its module did not load
 
-export async function hydrate() {
+/* How far a parish has loaded, for the switching screen (shell/Portal.jsx): a page signal after each module. */
+const progress = (done, total) =>
+  typeof window !== 'undefined' &&
+  document.dispatchEvent(new CustomEvent('parish-loading', { detail: { done, total } }));
+
+/* Opening a parish (owner, 29 November 2026: "draw the church right away with placeholders and fill each section as its
+   data arrives"; "load the screen you're opening first, the other modules quietly in the background"). With progressive,
+   the empty parish goes on screen at once; People and the modules of the page being opened (route) load first and hydrate
+   returns when they have; the other modules then load in the background. Each module's collections go on screen, and
+   become what was loaded (so persist never takes them for an edit), the moment it answers; until then its pages are in
+   pendingRoutes and show a placeholder. A newer hydrate (another parish, a reload after a save) makes the older run's
+   late answers be ignored. */
+let generation = 0;
+export const pendingRoutes = new Set();
+const ready = routes =>
+  typeof window !== 'undefined' &&
+  document.dispatchEvent(new CustomEvent('parish-module-ready', { detail: { routes } }));
+const clone = value => JSON.parse(JSON.stringify(value));
+
+export async function hydrate({ progressive = false, route = '' } = {}) {
+  const gen = ++generation;
   const parish = session.parishes.find(p => p.id === session.parishId);
   const d = emptyParish(parish);
   loadFailures.clear();
+  pendingRoutes.clear();
+  let done = 0;
+  const total = parish ? MODULES.length : MODULES.filter(m => !m.keys.length).length;
+  progress(0, total);
   const load = async (m, ready) => {
     try {
       await m.load(parish, d, ready);
@@ -93,12 +119,51 @@ export async function hydrate() {
       const fresh = emptyParish(parish);
       for (const k of m.keys) d[k] = fresh[k];
       for (const r of m.routes) loadFailures.set(r, error.message);
+    } finally {
+      progress(++done, total);
     }
   };
   /* Every module at once: each fills only its own collections, so they need not wait for each other. A module
      that names people from d.PEOPLE while loading says so (`needs = ['PEOPLE']`) and gets `ready.people`, which
      it awaits only where it reads them, so its own requests still start at once. One after another, a reload
      took the sum of twelve modules' round trips; People first, the sum of two. */
+  if (parish && progressive) {
+    applyData(d); // nothing of the previous parish stays on screen
+    baseline = snapshot();
+    saveFailed = false;
+    for (const m of MODULES) if (m.keys.length) m.routes.forEach(r => pendingRoutes.add(r));
+    const owned = new Set(MODULES.flatMap(m => m.keys));
+    const settle = m => {
+      if (gen !== generation) return; // a newer load has taken over
+      for (const k of [...m.keys, ...DERIVED])
+        if (KEYS.includes(k)) {
+          applyKey(k, d[k]);
+          baseline[k] = clone(D[k]);
+        }
+      m.routes.forEach(r => pendingRoutes.delete(r));
+      ready(m.routes);
+    };
+    const people = MODULES.filter(m => m.keys.includes('PEOPLE'));
+    const peopleReady = Promise.all(people.map(m => load(m).then(() => settle(m))));
+    // with the opened page: the account's own colours (no collections, one small request), so the first paint is in them
+    const opened = MODULES.filter(m => !people.includes(m) && (m.routes.includes(route) || !m.keys.length));
+    const start = m => load(m, m.needs?.includes('PEOPLE') ? { people: peopleReady } : {}).then(() => settle(m));
+    await Promise.all([peopleReady, ...opened.map(start)]);
+    const rest = MODULES.filter(m => !people.includes(m) && !opened.includes(m));
+    Promise.all(rest.map(start))
+      .then(() => {
+        if (gen !== generation) return;
+        // what a module wrote outside its own collections (nothing saves those) becomes what was loaded too
+        for (const k of KEYS)
+          if (!owned.has(k)) {
+            applyKey(k, d[k]);
+            baseline[k] = clone(D[k]);
+          }
+        ready([]);
+      })
+      .catch(() => {}); // a signed-out session (401) is handled by the next request and the live updates
+    return true;
+  }
   if (parish) {
     const first = MODULES.filter(m => m.keys.includes('PEOPLE'));
     const people = Promise.all(first.map(m => load(m)));
@@ -107,6 +172,7 @@ export async function hydrate() {
       ...MODULES.filter(m => !first.includes(m)).map(m => load(m, m.needs?.includes('PEOPLE') ? { people } : {}))
     ]);
   } else await Promise.all(MODULES.filter(m => !m.keys.length).map(m => load(m))); // the account's own appearance needs no parish
+  if (gen !== generation) return true; // a newer load has taken over
   applyData(d);
   baseline = snapshot();
   saveFailed = false;
@@ -114,7 +180,21 @@ export async function hydrate() {
 }
 
 /* Collections a module may change in passing (counts on the parish record) without that being a save. */
-const DERIVED = ['PARISH', 'PARISHES'];
+// PHOTOS: person photos are saved straight away by their own calls (modules/people.js savePhoto/removePhoto), never by a save.
+// PREFS: a few display choices kept in this browser (shell/Portal.jsx savePref).
+const DERIVED = ['PARISH', 'PARISHES', 'PHOTOS', 'PREFS'];
+/* Plain names for the collections a screen may still change without an API behind them. */
+const PART_NAMES = {
+  ROTA: 'volunteer rota',
+  SETLISTS: 'music set lists',
+  FEASTS: 'feast days',
+  SERVICE_REQUESTS: 'service requests',
+  SESSIONS: 'sessions',
+  AUTOMATIONS: 'automations',
+  PORTAL_REQUESTS: 'portal requests',
+  REQUEST_HISTORY: 'request history',
+  ACCOUNTS: 'accounts'
+};
 const owned = () => new Set([...MODULES.flatMap(m => m.keys), ...DERIVED]);
 
 /* The button that started a save shows it is working until the API answers (portal/ui/ui.jsx). A page
@@ -122,18 +202,66 @@ const owned = () => new Set([...MODULES.flatMap(m => m.keys), ...DERIVED]);
 const saving = busy =>
   typeof window !== 'undefined' && document.dispatchEvent(new CustomEvent('parish-saving', { detail: busy }));
 
+/* After a save only the modules whose collections changed are read again, with the modules that need a changed one; the
+   rest of the parish stays as loaded (owner, 30 November 2026: every save reloaded every module, about 70 requests, so a third
+   save within a minute reached the API's 200-a-minute limit and the form hung). A change no module owns reloads everything. */
+export async function reload(changed, scope) {
+  const parish = session.parishes.find(p => p.id === session.parishId);
+  const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));
+  if (!parish || !touched.length || changed.some(k => !owned().has(k))) return hydrate();
+  const mods = MODULES.filter(m => touched.includes(m) || m.needs?.some(k => changed.includes(k))); // a household role leaves PEOPLE as it was
+  const gen = ++generation;
+  const d = emptyParish(parish);
+  for (const k of KEYS) if (!mods.some(m => m.keys.includes(k))) d[k] = clone(D[k]); // what is not read again stays
+  const load = async (m, ready) => {
+    try {
+      await m.load(parish, d, ready, scope); // scope: what a module may read again alone (ministries: one group)
+      for (const r of m.routes) loadFailures.delete(r);
+    } catch (error) {
+      if (error.status === 401) throw error;
+      for (const r of m.routes) loadFailures.set(r, error.message);
+    }
+  };
+  const first = mods.filter(m => m.keys.includes('PEOPLE'));
+  const people = Promise.all(first.map(m => load(m)));
+  await Promise.all([
+    people,
+    ...mods.filter(m => !first.includes(m)).map(m => load(m, m.needs?.includes('PEOPLE') ? { people } : {}))
+  ]);
+  if (gen !== generation) return true; // a newer load has taken over
+  for (const k of [...new Set([...mods.flatMap(m => m.keys), ...DERIVED])])
+    if (KEYS.includes(k)) {
+      applyKey(k, d[k]);
+      baseline[k] = clone(D[k]);
+    }
+  return true;
+}
+
 export function persist() {
-  if (!session.user) return Promise.resolve(false);
+  if (!session.user) {
+    // never a silent "not saved": the shell is showing the sign-in page by now (session-ended)
+    if (typeof document !== 'undefined')
+      document.dispatchEvent(
+        new CustomEvent('parish-save-error', {
+          detail: t(
+            "You're signed out, so this wasn't saved. Sign in again.",
+            'خرجت من حسابك، فلم يُحفظ هذا. سجّل الدخول مجدداً.'
+          )
+        })
+      );
+    return Promise.resolve(false);
+  }
   again = true;
   saving(true);
   if (running) return running;
   running = Promise.resolve().then(async () => {
-    let ok = true;
+    let ok = true,
+      changed = [];
     try {
       while (again) {
         again = false;
-        const now = snapshot(),
-          changed = KEYS.filter(k => JSON.stringify(now[k]) !== JSON.stringify(baseline[k]));
+        const now = snapshot();
+        changed = KEYS.filter(k => JSON.stringify(now[k]) !== JSON.stringify(baseline[k]));
         if (!changed.length) continue;
         const parish = session.parishes.find(p => p.id === session.parishId);
         let unsupported = changed.some(k => !owned().has(k)),
@@ -145,9 +273,17 @@ export function persist() {
         }
         if (unsupported) {
           ok = false;
-          document.dispatchEvent(new CustomEvent('parish-save-error', { detail: notConnected }));
+          /* say which part, so "not connected" is never a mystery (owner, 28 November 2026) */
+          const parts = changed
+            .filter(k => !owned().has(k))
+            .map(k => PART_NAMES[k] || k.toLowerCase().replace(/_/g, ' '));
+          document.dispatchEvent(
+            new CustomEvent('parish-save-error', {
+              detail: parts.length ? `${notConnected} (${parts.join(', ')})` : notConnected
+            })
+          );
         }
-        await hydrate(); // the screens show what the API stored, and nothing it did not
+        await reload(changed); // the screens show what the API stored, and nothing it did not
         if (saved) lastSaved = new Date().toISOString();
       }
       saveFailed = !ok;
@@ -155,8 +291,16 @@ export function persist() {
     } catch (error) {
       again = false;
       saveFailed = true;
-      await hydrate().catch(() => applyData(baseline));
+      // say so at once, and free the form at once: the screens go back to what was last loaded, and what the API did
+      // store comes back with a reload of the changed parts, not awaited here (I-31: after "Too many attempts" a
+      // whole-parish reload here was refused too and retried for minutes, and the form's button stayed disabled)
       document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }));
+      applyData(clone(baseline));
+      if (changed.length)
+        reload(changed).then(
+          () => ready(MODULES.filter(m => m.keys.some(k => changed.includes(k))).flatMap(m => m.routes)),
+          () => {}
+        );
       return false;
     } finally {
       running = null;

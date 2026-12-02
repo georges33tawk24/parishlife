@@ -1,4 +1,5 @@
 // Purpose: manages ministry volunteer opportunities, invitations/signups, coordinator confirmation, cancellations and independently reviewed hours.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: CreateOpportunityAsync, OpportunityActionAsync, ListOpportunitiesAsync, OpenOpportunitiesAsync, InviteAsync, ActAsync,
 // TeamAsync, OwnAssignmentsAsync, SubmitHoursAsync, HoursActionAsync, HoursAsync and OwnHoursAsync; helpers enforce the coordinator duty,
 // current membership, capacity and overlap checks. A volunteer is a person with an assignment, never a separate account role.
@@ -12,7 +13,7 @@ using ParishLife.Api.Models.Enums;
 
 namespace ParishLife.Api.Services.Ministries;
 
-public class MinistryVolunteerService(IRecordTransactions records, MinistryAccess access, ICurrentActor actor, TimeProvider clock)
+public class MinistryVolunteerService(IRecordTransactions records, MinistryAccess access, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static string OpportunityKey(string id) => "volunteerOpportunity:" + id;
     private static string AssignmentKey(string id) => "volunteerAssignment:" + id;
@@ -277,7 +278,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
             return Project((await ReadHoursAsync(parish, ministry, assignment, ct)).Value);
         var hours = (await ReadHoursAsync(parish, ministry, assignment, ct)).Value;
         // Actual hours are reviewed independently; a scheduled slot never stands in for time actually served.
-        if (hours.Status != "Submitted" || hours.SubmittedBy == actor.AccountId)
+        if (hours.Status != "Submitted" || hours.SubmittedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
             throw State("A different coordinator must review submitted hours.");
         switch (request.Action)
         {

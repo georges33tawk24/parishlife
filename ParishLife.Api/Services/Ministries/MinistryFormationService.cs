@@ -1,4 +1,5 @@
 // Purpose: manages priest-approved ministry formation programs, member enrollments, milestone evidence/review/completion and append-only history.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: CreateProgramAsync, UpdateProgramAsync, ActProgramAsync, GetProgramAsync, ListProgramsAsync, EnrollAsync, ProgressAsync, EnrollmentActionAsync,
 // GetEnrollmentAsync, ListEnrollmentsAsync, OwnEnrollmentsAsync and HistoryAsync; helpers enforce duties, separation of duties and safe projections.
 // Completion is an explicitly recorded, reviewed result. Attendance is never converted into completion or sacramental eligibility.
@@ -11,7 +12,7 @@ using ParishLife.Api.Models.Enums;
 
 namespace ParishLife.Api.Services.Ministries;
 
-public class MinistryFormationService(IRecordTransactions records, MinistryAccess access, ICurrentActor actor, TimeProvider clock)
+public class MinistryFormationService(IRecordTransactions records, MinistryAccess access, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static string ProgramKey(string id) => "formationProgram:" + id;
     private static string EnrollmentKey(string id) => "formationEnrollment:" + id;
@@ -212,14 +213,14 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
                 progress.ResumeStatus = null;
                 break;
             case "review" when progress.Status == "EvidenceSubmitted":
-                RequireIndependentReviewer(progress);
+                await RequireIndependentReviewer(progress, ct);
                 progress.ReviewReference = Guard.Text(request.ReviewReference, "Review reference", 1000);
                 progress.ReviewedBy = actor.AccountId;
                 progress.ReviewedAt = op.At;
                 progress.Status = "Reviewed";
                 break;
             case "complete" when progress.Status == "Reviewed":
-                RequireIndependentReviewer(progress);
+                await RequireIndependentReviewer(progress, ct);
                 RequirePrerequisites(item, definition);
                 progress.CompletedBy = actor.AccountId;
                 progress.CompletedAt = op.At;
@@ -393,10 +394,10 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
         catch (DomainException error) when (error.Kind == FailureKind.NotFound) { return false; }
     }
 
-    private void RequireIndependentReviewer(FormationMilestoneProgress progress)
+    private async Task RequireIndependentReviewer(FormationMilestoneProgress progress, CancellationToken ct)
     {
         // Proposed separation of duties: whoever recorded the evidence cannot also review or complete it.
-        if (progress.RecordedBy == actor.AccountId)
+        if (progress.RecordedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
             throw State("A different qualified reviewer must review and complete evidence you recorded.");
     }
 

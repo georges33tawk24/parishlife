@@ -450,7 +450,7 @@ export function personView(id, tab = '') {
           ]}
           rows={sacr.map(s => ({
             cells: [
-              <b>{kindLabel(s.kind)}</b>,
+              <b>{kindLabel(s.kind, s)}</b>,
               <span className="mono">{s.reg}</span>,
               <span className="dim">{fmtDate(s.date)}</span>,
               <Status k={s.status} />,
@@ -542,7 +542,7 @@ export function personView(id, tab = '') {
         ...SACRAMENTS.filter(s => s.person === p.id).map(s => ({
           date: s.date,
           label: t('Sacrament recorded', 'سُجّل سرّ'),
-          detail: `${kindLabel(s.kind)} · ${s.reg}`
+          detail: `${kindLabel(s.kind, s)} · ${s.reg}`
         })),
         ...GROUPS.flatMap(g =>
           (GROUP_DETAIL[g.id]?.meetings || [])
