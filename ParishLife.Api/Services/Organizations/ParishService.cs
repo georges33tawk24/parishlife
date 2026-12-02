@@ -131,7 +131,7 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
     public async Task RemoveAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
     {
         await platform.RequireOperatorAsync(ct);
-        await repository.RemoveUnverifiedAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+        await repository.RemoveUnverifiedAsync(id, Versions.Require(request.Version), Guard.Reason(request.Reason, "No reason given.", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
     public async Task<Archdiocese> UpdateArchdioceseAsync(string id, UpdateOrganizationDto request, CancellationToken ct)
@@ -160,7 +160,7 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
             || (await records.CollectAsync<StaffAppointment>(scope, "staffAppointment", ct, 500))
                 .Any(a => a.Value.Status is "Invited" or "Accepted" or "Suspended" && (a.Value.EndsAt is null || a.Value.EndsAt > now)))
             throw new DomainException("archdiocese_in_use", "This archdiocese still has a bishop or staff appointments. End them first.", FailureKind.Conflict);
-        await repository.RemoveArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+        await repository.RemoveArchdioceseAsync(id, Versions.Require(request.Version), Guard.Reason(request.Reason, "No reason given.", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
     public async Task<Archdiocese> RegisterArchdioceseAsync(RegisterArchdioceseDto request, CancellationToken ct)
@@ -242,7 +242,9 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
     {
         RequirePersonalCapacity();
         var org = await repository.GetArchdioceseAsync(id, ct);
-        if (org?.Value.OwnerAccountId != actor.AccountId)
+        // its representative, or a super admin (owner, 2 December 2026: deleting an archdiocese another super admin registered said
+        // "The requested resource is unavailable", because only the account that registered it could read its version)
+        if (org is null || org.Value.OwnerAccountId != actor.AccountId && !await IsOperatorAsync(ct))
             throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
         return org;
     }

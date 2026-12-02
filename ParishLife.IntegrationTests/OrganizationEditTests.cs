@@ -1,6 +1,7 @@
 // Purpose: checks that a super admin corrects a church's and an archdiocese's details, deletes church registrations only before
 // verification (owner, 29 November 2026: "CRUD for archdiocese and parishes"), and deletes a duplicate archdiocese, verified or not,
-// once its church has been moved to another (owner, 30 November 2026); anyone else is refused.
+// once its church has been moved to another (owner, 30 November 2026), also by a super admin who did not register it and with no reason
+// (2 December 2026); anyone else is refused.
 // Main tests: A_super_admin_corrects_details_and_deletes_only_unverified_registrations;
 // A_duplicate_archdiocese_is_deleted_once_its_church_is_moved_to_the_other.
 
@@ -122,8 +123,14 @@ public class OrganizationEditTests
         var placed = (await repository.GetAsync(church.Id, default))!.Value;
         Assert.Equal((original.Id, moved.Id, ParishStatus.Verified), (placed.JurisdictionArchdioceseId, placed.JurisdictionProposalId, placed.Status));
 
-        // now nothing depends on the duplicate: deleted, though verified; the original stays with its church
-        await service.RemoveArchdioceseAsync(duplicate.Id, Remove(await DuplicateVersion()), default);
+        // now nothing depends on the duplicate: deleted, though verified, by the other super admin, who did not register it and gives no
+        // reason (owner, 2 December 2026: deleting it said "The requested resource is unavailable", since only its registrar could read it)
+        fixture.As(fixture.SecondAdmin);
+        var read = await service.GetArchdioceseAsync(duplicate.Id, default);
+        await service.RemoveArchdioceseAsync(duplicate.Id, new RemoveOrganizationDto { OperationId = Guid.NewGuid(), Version = read.Version }, default);
+        fixture.As(fixture.Other);
+        await Assert.ThrowsAsync<DomainException>(() => service.GetArchdioceseAsync(original.Id, default));
+        fixture.As(fixture.FirstAdmin);
         Assert.Null(await repository.GetArchdioceseAsync(duplicate.Id, default));
         Assert.NotNull(await repository.GetArchdioceseAsync(original.Id, default));
         Assert.Equal("archdiocese_in_use", (await Assert.ThrowsAsync<DomainException>(async () =>

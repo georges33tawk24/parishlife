@@ -77,6 +77,7 @@ public class ContactVerificationService(IRecordTransactions records, MfaAccountA
         if (!Matches(item, request.Code))
             await FailAttemptAsync(scope, ConfirmKey, row!, ct);
         user.EmailConfirmed = true;
+        user.VerifiedAt ??= clock.GetUtcNow();
         item.Status = "Completed";
         item.CompletedAt = clock.GetUtcNow();
         await records.CommitAsync(scope, Internal(user.Id, "contact.verification.confirmed"), "identity.contact_verification.completed", item.Id,
@@ -144,6 +145,7 @@ public class ContactVerificationService(IRecordTransactions records, MfaAccountA
             user.Email = item.TargetEmail;
             user.NormalizedEmail = item.NormalizedTarget;
             user.EmailConfirmed = true;
+            user.VerifiedAt ??= clock.GetUtcNow();
             if (userNameFollowsEmail)
             {
                 user.UserName = item.TargetEmail;

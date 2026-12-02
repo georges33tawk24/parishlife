@@ -1,7 +1,8 @@
 // Purpose: platform-wide lists of parishes, archdioceses and sign-in accounts for current MFA platform operators only, so administrators
 // no longer have to work by pasted reference. Every read is recorded in the operator's own platform audit partition.
-// Main functions: ParishesAsync, ArchdiocesesAsync, AccountsAsync and AccountAsync filter, order and page bounded reads; Project returns the
-// safe account view (no credentials, recovery data or key material); StatusOf names an account's Active/Suspended/Pending state.
+// Main functions: ParishesAsync, ArchdiocesesAsync, AccountsAsync (super admins first) and AccountAsync filter, order and page bounded
+// reads; Project returns the safe account view (no credentials, recovery data or key material) with its verification and authenticator
+// dates (WithDatesAsync fills them for older accounts); StatusOf names an account's Active/Suspended/Pending state.
 
 using System.Globalization;
 using ParishLife.Api.DTOs.Administration;
@@ -63,10 +64,13 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
             .Where(r => !string.IsNullOrEmpty(r.Value.Id))
             .Where(r => wanted is null || StatusOf(r.Value) == wanted)
             .Where(r => text is null || r.Value.Id == text || Has(r.Value.UserName, text) || Has(r.Value.DisplayName, text) || Has(r.Value.Email, text))
-            .OrderBy(r => r.Value.UserName, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Value.Id, StringComparer.Ordinal)
+            // super admins first (owner, 2 December 2026), then by username
+            .OrderByDescending(r => r.Value.PlatformOperator).ThenBy(r => r.Value.UserName, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Value.Id, StringComparer.Ordinal)
             .Select(r => new Versioned<PlatformAccountDto> { Value = Project(r.Value), Version = r.Version }).ToArray();
         await RecordReadAsync("accounts", ct);
-        return Slice(rows, size, cursor);
+        var page = Slice(rows, size, cursor);
+        await Task.WhenAll(page.Items.Select(r => WithDatesAsync(r.Value, ct)));
+        return page;
     }
 
     public async Task<Versioned<PlatformAccountDto>> AccountAsync(string accountId, CancellationToken ct)
@@ -74,7 +78,22 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
         await RequireAsync(ct);
         var row = await ReadAccountAsync(records, accountId, ct);
         await RecordReadAsync("account:" + accountId, ct);
-        return new Versioned<PlatformAccountDto> { Value = Project(row.Value), Version = row.Version };
+        var value = Project(row.Value);
+        await WithDatesAsync(value, ct);
+        return new Versioned<PlatformAccountDto> { Value = value, Version = row.Version };
+    }
+
+    // Accounts verified or given an authenticator before the dates were kept on the account (2 December 2026): the date comes from the
+    // completed email confirmation and the completed authenticator enrollment, when those records exist. Only the dates are read.
+    private async Task WithDatesAsync(PlatformAccountDto account, CancellationToken ct)
+    {
+        var scope = new RecordScope { Area = RecordArea.Account, OwnerId = account.AccountId };
+        if (account.VerifiedAt is null && account.EmailConfirmed
+            && await records.ReadAsync<ContactVerification>(scope, "contactVerification:ConfirmEmail", ct) is { Value: { Status: "Completed", CompletedAt: { } done } })
+            account.VerifiedAt = done;
+        if (account.AuthenticatorEnabledAt is null && account.TwoFactorEnabled
+            && await records.ReadAsync<MfaEnrollment>(scope, "mfaEnrollment", ct) is { Value: { Status: "Completed" } enrollment })
+            account.AuthenticatorEnabledAt = enrollment.CreatedAt;
     }
 
     internal static async Task<Versioned<ParishUser>> ReadAccountAsync(IRecordTransactions records, string accountId, CancellationToken ct)
@@ -97,7 +116,9 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
         TwoFactorEnabled = user.TwoFactorEnabled,
         PlatformOperator = user.PlatformOperator,
         Status = StatusOf(user),
-        CreatedAt = user.CreatedAt
+        CreatedAt = user.CreatedAt,
+        VerifiedAt = AccountVerification.IsVerified(user) ? user.VerifiedAt : null,
+        AuthenticatorEnabledAt = user.TwoFactorEnabled ? user.AuthenticatorEnabledAt : null
     };
 
     private async Task RequireAsync(CancellationToken ct)
