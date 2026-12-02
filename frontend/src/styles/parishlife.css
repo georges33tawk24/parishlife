@@ -487,6 +487,9 @@ table.tbl .wide{min-width:200px}
 [dir=rtl] .drawer{transform:translateX(-100%)}
 .drawer.open{transform:none;transition:transform 300ms var(--ease-drawer)}
 .drawer-lg{--drawer-w:720px}
+/* the full-screen button beside the X: the drawer takes the whole window until pressed again */
+.drawer.drawer-full{width:100%;border-inline-start:0}
+.drawer.drawer-full .drawer-body > *{max-width:1100px;margin-inline:auto}
 .drawer-head,.modal-head{
   display:flex;align-items:flex-start;gap:var(--s3);padding:20px 24px;border-bottom:1px solid var(--border);flex:none
 }
