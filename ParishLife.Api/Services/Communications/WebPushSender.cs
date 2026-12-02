@@ -34,7 +34,8 @@ public class WebPushSender(IHttpClientFactory clients, IOptions<WebPushOptions> 
             && string.IsNullOrEmpty(uri.UserInfo) && endpoint!.Length <= 1000
             && (Hosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase) || HostSuffixes.Any(s => uri.Host.EndsWith(s, StringComparison.OrdinalIgnoreCase)));
 
-    public async Task<PushSendResult> SendAsync(PushDevice device, object payload, CancellationToken ct)
+    // ttlSeconds and urgency (RFC 8030): a call rings with one minute to live and high urgency; notices keep a day at normal urgency.
+    public async Task<PushSendResult> SendAsync(PushDevice device, object payload, CancellationToken ct, int ttlSeconds = 86400, string urgency = "normal")
     {
         if (!Configured || !AllowedEndpoint(device.Endpoint))
             return PushSendResult.Failed;
@@ -51,8 +52,8 @@ public class WebPushSender(IHttpClientFactory clients, IOptions<WebPushOptions> 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = new ByteArrayContent(body) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         request.Content.Headers.ContentEncoding.Add("aes128gcm");
-        request.Headers.Add("TTL", "86400");
-        request.Headers.Add("Urgency", "normal");
+        request.Headers.Add("TTL", ttlSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        request.Headers.Add("Urgency", urgency);
         request.Headers.Authorization = new AuthenticationHeaderValue("vapid",
             $"t={VapidToken(endpoint.GetLeftPart(UriPartial.Authority))}, k={options.Value.PublicKey}");
         try

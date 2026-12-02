@@ -66,7 +66,8 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 /* Inbox and Messages (communicate/inbox.jsx), laid out like a mail or chat app: the conversations on the
    left, the open one on the right as chat bubbles with the reply box under them. On a phone the list and
    the chat take turns. */
-.mail{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);height:clamp(520px,calc(100dvh - var(--h-topbar,56px) - 170px),1100px);border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+/* the inbox fills the page (no title above it): the window less the top bar and the page's own top and bottom space */
+.mail{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);height:max(520px,calc(100dvh - var(--h-topbar,56px) - 48px));border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
 .mail-list{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--border);background:var(--surface)}
 .mail-tools{display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--border)}
 .mail-search{position:relative;flex:1;min-width:0}
@@ -129,11 +130,92 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 .mail-compose .formrow{display:grid;gap:6px;margin-bottom:16px}
 .mail-compose-acts{display:flex;gap:8px}
 .mail-none{display:grid;flex:1;place-content:center;justify-items:center;gap:10px;padding:24px;color:var(--text-3);text-align:center}
+/* One chat per person: ticks on one's own messages, voice notes, the recorder, the To choice in New message. */
+.bubble-time{display:flex;align-items:center;justify-content:flex-end;gap:3px}
+.ticks{display:inline-flex;color:var(--text-3)}
+.ticks.is-read{color:var(--info)}
+.bubble-call{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+/* A voice note like WhatsApp's: picture with a microphone (a speed button once started), round play button, a waveform
+   that fills as it plays with a dot to drag, the length under it; the message time sits on the same line. */
+.voice{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:6px 8px;min-inline-size:min(340px,70vw);padding-block:2px}
+.voice audio{display:none}
+.voice-who{position:relative;display:inline-flex}
+.voice-av{inline-size:46px;block-size:46px;font-size:15px}
+.voice-mic{position:absolute;inset-block-end:-2px;inset-inline-end:-4px;display:grid;place-items:center;inline-size:20px;block-size:20px;border-radius:50%;background:var(--surface);color:var(--primary);box-shadow:0 0 0 2px var(--surface)}
+.mine .voice-mic{box-shadow:0 0 0 2px var(--primary-subtle)}
+.voice-rate{display:grid;place-items:center;inline-size:46px;block-size:30px;border:0;border-radius:999px;background:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text);font:600 13px/1 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.voice-play{display:grid;place-items:center;inline-size:40px;block-size:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
+.voice-play svg{stroke-width:2.6}
+.voice-play svg path{fill:currentColor;stroke-linejoin:round}
+.voice-play:hover:not(:disabled){color:var(--text)}
+.voice-play:disabled{opacity:.45;cursor:default}
+.voice-main{display:flex;flex-direction:column;gap:2px;min-inline-size:0;padding-block-start:14px}
+.voice-wave{position:relative;display:flex;align-items:center;justify-content:space-between;block-size:28px;cursor:pointer;touch-action:none;border-radius:4px}
+.voice-wave:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.voice-wave i{flex:0 0 3px;min-block-size:4px;border-radius:2px;background:var(--text-3);opacity:.6}
+.voice-wave i.on{background:var(--primary);opacity:1}
+.voice-dot{position:absolute;inset-block-start:50%;inline-size:13px;block-size:13px;margin-inline-start:-6px;border-radius:50%;background:var(--primary);transform:translateY(-50%);pointer-events:none}
+.voice-len{color:var(--text-2);font-size:12px;line-height:16px;font-variant-numeric:tabular-nums}
+.bubble:has(> .voice) .bubble-time{margin-block-start:-17px}
+.composer-rec{align-items:center}
+.rec-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--danger);animation:rec-pulse 1.2s ease-in-out infinite}
+.rec-time{flex:none;font-variant-numeric:tabular-nums;font-weight:600}
+.rec-label{flex:1;min-width:0;color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes rec-pulse{50%{opacity:.35}}
+.mail-to{margin:0 0 16px;padding:0;border:0}
+/* A call over the portal: the other person's picture (or their initials for a voice call), one's own picture in a
+   corner, the buttons at the bottom. Dark in both themes, as call screens are. */
+.call{position:fixed;inset:0;z-index:200;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(130% 90% at 50% 22%,#2c4a40 0%,#15221d 55%,#0c1311 100%);color:#fff;overflow:hidden}
+.call-video{background:#000}
+.call-video::before{content:"";position:absolute;inset:0 0 auto;z-index:1;block-size:170px;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none}
+.call-remote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.call-screen .call-remote{object-fit:contain}
+.call-top{position:relative;z-index:2;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;inline-size:100%}
+.call-min{display:grid;place-items:center;inline-size:44px;block-size:44px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+.call-lock{display:flex;align-items:center;justify-content:center;gap:4px;color:rgba(255,255,255,.7);font-size:12px}
+.call-who{position:relative;z-index:2;display:grid;justify-items:center;align-content:center;gap:8px;text-align:center}
+.call-video .call-who{align-content:start;padding-block-start:4px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.call-who h2{margin:0;font-size:26px;font-weight:600}
+.call-who p{margin:0;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+.call-av{width:112px;height:112px;font-size:40px;box-shadow:0 0 0 12px rgba(255,255,255,.06),0 0 0 26px rgba(255,255,255,.03)}
+.call-acts{position:relative;z-index:2;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:40px;background:rgba(10,14,13,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.call[data-call=incoming] .call-acts{gap:72px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.call-btn{display:grid;justify-items:center;gap:6px;padding:0;border:0;background:none;color:#fff;font:500 12px var(--sans);cursor:pointer}
+.call-btn svg{box-sizing:content-box;padding:15px;border-radius:50%;background:rgba(255,255,255,.14)}
+.call-btn:disabled{opacity:.5;cursor:default}
+.call-btn[aria-pressed=true] svg{background:#fff;color:#14181d}
+.call-ok svg{background:#1f9d55}
+.call-end svg{background:#d93025}
+.call-btn:focus-visible svg,.call-min:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* your own picture (or your shared screen): dragged to any corner */
+.call-self{position:absolute;z-index:3;width:min(28vw,168px);aspect-ratio:3/4;object-fit:cover;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.45);background:#222;touch-action:none;cursor:grab}
+.call-self[data-mirror]{transform:scaleX(-1)}
+.call-self[data-corner^=t]{top:calc(68px + env(safe-area-inset-top))}
+.call-self[data-corner^=b]{bottom:calc(110px + env(safe-area-inset-bottom))}
+.call-self[data-corner$=l]{left:16px}
+.call-self[data-corner$=r]{right:16px}
+/* the call made small, back in ParishLife: a card in a corner, dragged anywhere, tapped to open again */
+.call-mini{inset:auto;inline-size:min(300px,calc(100vw - 32px));grid-template-rows:auto;grid-template-columns:1fr auto;align-items:center;justify-items:stretch;gap:10px;padding:10px 12px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);touch-action:none;cursor:pointer}
+.call-mini[data-corner^=t]{top:calc(76px + env(safe-area-inset-top))}
+.call-mini[data-corner^=b]{bottom:calc(16px + env(safe-area-inset-bottom))}
+.call-mini[data-corner$=l]{left:16px}
+.call-mini[data-corner$=r]{right:16px}
+.call-mini .call-who{grid-template-columns:auto minmax(0,1fr);justify-items:start;text-align:start;column-gap:10px;row-gap:0}
+.call-mini .call-av{grid-row:span 2;width:40px;height:40px;font-size:15px;box-shadow:none}
+.call-mini .call-who h2{max-inline-size:100%;overflow:hidden;font-size:15px;text-overflow:ellipsis;white-space:nowrap}
+.call-mini .call-who p{font-size:12px}
+.call-mini .call-acts{gap:6px;padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.call-mini .call-btn svg{padding:9px}
+.call-mini.call-video{inline-size:min(200px,44vw);aspect-ratio:3/4;grid-template-columns:1fr;grid-template-rows:1fr auto;padding:8px}
+.call-mini.call-video::before{block-size:80px}
+.call-mini.call-video .call-who{grid-template-columns:1fr;align-self:start}
+.call-mini.call-video .call-acts{justify-self:center}
+@media(prefers-reduced-motion:reduce){.rec-dot{animation:none}}
 [dir=rtl] .mail-flip{transform:scaleX(-1)}
 @media(hover:hover) and (pointer:fine){.mail-row:hover:not([aria-current=true]){background:var(--muted)}.link-btn:hover{color:var(--text)}}
 @media(hover:none){.bubble-tools{opacity:1}}
 @media(max-width:860px){
-  .mail{grid-template-columns:1fr;height:calc(100dvh - var(--h-topbar,56px) - 140px);min-height:480px}
+  .mail{grid-template-columns:1fr;height:calc(100dvh - var(--h-topbar,56px) - 100px);min-height:480px}
   .mail.is-reading .mail-list,.mail:not(.is-reading) .mail-pane{display:none}
   /* an open conversation takes the screen under the top bar, as a chat app does */
   .mail.is-reading{position:fixed;top:var(--h-topbar,56px);bottom:calc(62px + env(safe-area-inset-bottom));inset-inline:0;z-index:30;height:auto;min-height:0;margin:0;border:0;border-radius:0}
@@ -144,3 +226,31 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
   .chat-row{max-width:88%}
   .composer{padding:10px 12px}
 }
+/* the inbox page keeps only a little space under the chat, so it fits the window without scrolling */
+.wellpad:has(> .mail){padding-block-end:24px}
+.wellpad > .sr-only + .mail{margin-block-start:0}
+/* the offer to turn on notices for calls and messages, above the conversation list */
+.mail-offer{display:flex;align-items:center;gap:10px;margin:12px 12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--primary-subtle);color:var(--text);font-size:13px;line-height:18px}
+.mail-offer > span{flex:1;min-inline-size:0}
+.mail-offer .btn{flex:none;min-block-size:32px;padding-inline:12px}
+.mail-offer-x{display:grid;place-items:center;flex:none;inline-size:28px;block-size:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer}
+.mail-offer-x:hover{color:var(--text)}
+/* Photos, videos and documents in a chat, the file chosen to send, and the emoji picker (owner, 29 November 2026) */
+.att-media{display:block;max-inline-size:min(320px,64vw);max-block-size:360px;margin-block-end:4px;padding:0;border:0;border-radius:10px;background:none;overflow:hidden;cursor:zoom-in}
+.att-media img,video.att-media{display:block;inline-size:100%;max-block-size:360px;object-fit:cover;border-radius:10px}
+video.att-media{cursor:auto;background:#000}
+.att-wait{display:grid;place-items:center;inline-size:220px;block-size:140px;background:var(--muted);color:var(--text-2);font-size:12px;cursor:default}
+.att-file{display:flex;align-items:center;gap:10px;min-inline-size:min(260px,60vw);margin-block-end:4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);text-align:start;cursor:pointer}
+.att-file span{flex:1;min-inline-size:0}
+.att-file b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.att-file small{color:var(--text-2);font-size:12px}
+.composer-picked{flex-basis:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--primary-subtle)}
+.composer-picked img,.composer-picked video{inline-size:48px;block-size:48px;object-fit:cover;border-radius:8px}
+.composer-picked span{flex:1;min-inline-size:0}
+.composer-picked b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.composer-picked small{color:var(--text-2);font-size:12px}
+.composer-tool{color:var(--text-2)}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-block-size:240px;overflow-y:auto;padding:4px}
+.emoji-grid button{display:grid;place-items:center;block-size:34px;padding:0;border:0;border-radius:8px;background:none;font-size:20px;cursor:pointer}
+.emoji-grid button:hover,.emoji-grid button:focus-visible{background:var(--muted)}
+

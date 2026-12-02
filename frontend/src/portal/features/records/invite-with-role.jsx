@@ -127,8 +127,10 @@ export function unlinkAccount(p) {
             { operationId: newOperationId(), reason: v.reason }
           )
         }
-        // The record is no longer linked; the account's own name returns at the top right without signing out.
+        // The record is no longer linked (the menu offers an invitation again); the account's own name returns at the
+        // top right without signing out.
         done={async () => {
+          p.accountLinked = false;
           await loadSession().catch(() => {});
           bus.refresh();
         }}

@@ -151,7 +151,7 @@ fieldset{margin:0;padding:0;border:0;min-width:0}
 .desktop-nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-inline-start:auto}
 .desktop-nav a{padding:12px 6px;border-bottom:3px solid transparent;color:var(--ink);font-weight:600;text-decoration:none}
 .desktop-nav a[aria-current=page]{border-bottom-color:var(--wine);color:var(--wine)}
-.header-actions{display:flex;align-items:center;gap:6px}
+.header-actions{display:flex;align-items:center;gap:8px}
 .tool{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink);font-weight:600;text-decoration:none;cursor:pointer}
 .tool-sep{width:1px;height:24px;background:var(--line-2)}
 .sign-in{min-height:48px}

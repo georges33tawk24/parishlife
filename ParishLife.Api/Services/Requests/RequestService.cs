@@ -122,6 +122,20 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         return await ApplicantActAsync(parish, row, request, "Guest", ct);
     }
 
+    // The priest approves; a super admin may too, and so may office staff the priest handed it to (a grant that allows
+    // clergy.approve) (owner, 28 November 2026).
+    private async Task ClergyApproverAsync(string parish, CancellationToken ct)
+    {
+        try
+        {
+            await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
+        }
+        catch (DomainException error) when (error.Code == "clergy_authority_required")
+        {
+            await access.RequireAsync(parish, Permissions.ClergyApprove, ct);
+        }
+    }
+
     public async Task<ParishRequestDto> ActAsync(string parish, string id, RequestActionDto request, CancellationToken ct)
     {
         var row = await ReadAsync(parish, id, ct);
@@ -134,7 +148,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         }
         var root = await OfficeAsync(parish, ct);
         if (request.Action == "clergy-approve")
-            await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
+            await ClergyApproverAsync(parish, ct);
         var op = actor.CreateOperation(request.OperationId, request, clock, "request-action:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return await WithOutcomeAsync(parish, (await ReadAsync(parish, id, ct)).Value, true, ct);

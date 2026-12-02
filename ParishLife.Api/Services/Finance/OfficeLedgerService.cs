@@ -1,6 +1,7 @@
 // Purpose: keeps the office's own cash ledger apart from parish Finance: one opening balance per currency, allowances (linked to the Finance
 // record that moved the cash) and purchases, editable or removable only while their month is open, then reviewed monthly closes with
 // carried-forward balances; closed months change only through reversal entries. Negative balances are flagged, never topped up.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: OpenAsync, OpeningsAsync, SaveAsync, ActAsync, EntriesAsync, CloseMonthAsync, MonthsAsync and BalancesAsync.
 
 using System.Globalization;
@@ -12,7 +13,7 @@ using ParishLife.Api.Models.Enums;
 
 namespace ParishLife.Api.Services.Finance;
 
-public class OfficeLedgerService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock)
+public class OfficeLedgerService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static string Period(DateOnly date) => date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -145,7 +146,7 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
         if (entries.Any(e => string.CompareOrdinal(Period(e.OccurredOn), request.Period) < 0 && !closed.Contains(Period(e.OccurredOn))))
             throw GivingService.State("Close the earlier months that have entries first.");
         var month = entries.Where(e => Period(e.OccurredOn) == request.Period).ToList();
-        if (month.Any(e => e.CreatedBy == actor.AccountId))
+        if (month.Any(e => e.CreatedBy == actor.AccountId) && !await superAdmin.IsOperatorAsync(ct))
             throw GivingService.State("A reviewer who entered none of this month's lines closes it.");
         var item = new OfficeMonth
         {

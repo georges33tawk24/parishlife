@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Communication.NetworkTraversal" Version="1.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Cosmos" Version="10.0.15" />
     <PackageReference Include="Microsoft.Azure.Cosmos" Version="3.64.0" />

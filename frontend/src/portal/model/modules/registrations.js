@@ -5,7 +5,8 @@
    Main members: keys, routes, load, save, the action functions (configureRegistration, setRegistrationOpen,
    reviseRegistrationForm, registerParticipant, decideRegistration, amendRegistration, recordReceipt,
    requestRefund, decideRefund, recordPresence, reviseTerms, applyDiscount, registerHousehold, pickupCode,
-   startEvacuation, evacuationAction, recordIncident), act (runs one action, then reloads), availableEvents.
+   startEvacuation, evacuationAction, recordIncident), draftRegistration, act (runs one action, then reloads),
+   availableEvents and calendarUnreadable (what the new-form list shows and why it may be empty).
 
    Event registration is per calendar event (ParishLife.Api: /calendar/events/{event}/registration...). The API
    has no list of policies, so load reads the parish's manual calendar activities (31-day windows) and asks each
@@ -29,14 +30,16 @@ export const routes = ['registrations', 'checkin'];
 
 const enc = encodeURIComponent;
 const DAY = 24 * 3600 * 1000;
-const WINDOW_BEFORE = 30,
-  WINDOW_AFTER = 120,
-  WINDOW_STEP = 30; // the API allows at most 31 days per calendar request
+/* The days around today whose activities are read (and asked for their policy, one request each). */
+export const WINDOW_BEFORE = 30,
+  WINDOW_AFTER = 180;
+const WINDOW_STEP = 210; // one request: the API lists up to 366 days since 27 November 2026 (it was 31)
 
-/* Calendar activities seen by the last load, for the "new form" list: activities with no policy yet. */
+/* Calendar activities seen by the last load, for the "new form" list: activities with no policy yet.
+   calendarUnreadable: the last load could not read the calendar (403/404), so that list is empty for that
+   reason and not because every activity has a form. */
 export const availableEvents = [];
-let noPolicy = new Map(); // eventId → time a 404 was seen, so a reload does not ask the API again at once
-const NO_POLICY_FOR = 5 * 60 * 1000;
+export let calendarUnreadable = false;
 
 /* ---------- reading ---------- */
 
@@ -95,8 +98,9 @@ const can = parish => {
   return {
     manage: has('registrations.manage'),
     door: has('registrations.checkin'),
-    enter: has('finance.enter'),
-    finance: has('finance.read'),
+    // money is not a priest duty: it needs the grant's own finance permission
+    enter: !!parish.capabilities?.includes('finance.enter'),
+    finance: !!parish.capabilities?.includes('finance.read'),
     incidents: has('incidents.manage')
   };
 };
@@ -136,11 +140,14 @@ async function calendarActivities() {
       return soft(() => pages(`calendar/events?start=${enc(start)}&end=${enc(end)}`), null);
     })
   );
-  if (lists.includes(null)) return []; // this account may not read the calendar
+  calendarUnreadable = lists.includes(null);
+  if (calendarUnreadable) return []; // this account may not read the calendar
   for (const found of lists)
     for (const row of found) {
       const e = row.value || row;
-      if (e.kind === 'ParishActivity' && e.status !== 'Cancelled' && !e.redacted) events.set(e.id, e);
+      // the API takes a form only for a manual parish activity the parish or the public can see
+      if (e.kind === 'ParishActivity' && e.status !== 'Cancelled' && !e.redacted && e.visibility !== 'Private')
+        events.set(e.id, e);
     }
   return [...events.values()].sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
 }
@@ -286,25 +293,24 @@ export async function load(parish, d) {
   d.EVACUATION = { rooms: [], muster: '', musterAr: '', events: {} };
   d.PICKUP = {};
   availableEvents.length = 0;
+  calendarUnreadable = false;
   const rights = can(parish);
   if (!rights.manage && !rights.door && !rights.enter) return;
 
-  const events = await calendarActivities();
-  const now = Date.now();
-  for (const [id, at] of noPolicy) if (now - at > NO_POLICY_FOR) noPolicy.delete(id);
-
-  const loaded = await inBatches(events, 4, async event => {
-    if (rights.manage) {
-      if (noPolicy.has(event.id)) return { event, none: true };
-      const policy = await soft(() => parishAPI(`calendar/events/${enc(event.id)}/registration`), null);
-      if (!policy) {
-        noPolicy.set(event.id, now);
-        return { event, none: true };
-      }
-      return { event, policy };
-    }
-    return { event, policy: null };
-  });
+  /* every event's registration settings in one read (owner, 30 November 2026: it asked event by event, 146 requests in one
+     visit, nearly all "none") */
+  const [events, policyRows] = await Promise.all([
+    calendarActivities(),
+    rights.manage ? soft(() => parishAPI('calendar/registration-policies'), []) : []
+  ]);
+  const policies = new Map(policyRows.map(row => [row.value.eventId, row]));
+  const loaded = events.map(event =>
+    !rights.manage
+      ? { event, policy: null }
+      : policies.has(event.id)
+        ? { event, policy: policies.get(event.id) }
+        : { event, none: true }
+  );
 
   const bundles = [];
   for (const { event, policy, none } of loaded) {
@@ -494,7 +500,6 @@ export async function act(run) {
     document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }));
     return false;
   }
-  noPolicy = new Map();
   await hydrate().catch(error =>
     document.dispatchEvent(new CustomEvent('parish-save-error', { detail: error.message }))
   );
@@ -537,6 +542,12 @@ export const configureRegistration = (eventId, s) =>
     doorAccountIds: s.doorAccountIds || [],
     fields: (s.fields || []).map(apiField)
   });
+
+/* A new event's form when the calendar opens registration with it: a draft with starting terms (100 places,
+   free, USD to two decimals, a guardian under 18, no questions) that the office completes with Edit terms
+   before opening it. */
+export const draftRegistration = eventId =>
+  configureRegistration(eventId, { capacity: 100, currency: 'USD', precision: 2, childAgeThreshold: 18, fields: [] });
 
 export const setRegistrationOpen = (form, open) =>
   parishAPI(`${eventPath(form.eventId)}/registration/actions`, 'POST', {

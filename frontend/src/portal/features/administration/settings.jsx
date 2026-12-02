@@ -50,8 +50,13 @@ const Profile = () => {
         <dd>{PARISH.town || '—'}</dd>
         <dt>{L('Contact', 'الاتصال')}</dt>
         <dd>{PARISH.contact || '—'}</dd>
-        <dt>{L('Archdiocese, as declared', 'الأبرشية كما أُعلنت')}</dt>
-        <dd>{PARISH.eparchy || '—'}</dd>
+        <dt>{L('Archdiocese', 'الأبرشية')}</dt>
+        <dd>
+          {PARISH.archdiocese ||
+            (PARISH.eparchy
+              ? PARISH.eparchy + ' · ' + L('declared, not yet placed', 'معلنة، لم تُلحق بعد')
+              : L('Not under an archdiocese yet', 'غير مُلحقة بأبرشية بعد'))}
+        </dd>
         <dt>{L('Operating status', 'الحالة التشغيلية')}</dt>
         <dd>{PARISH.status ? <Pill label={STATUS[PARISH.status] || PARISH.status} /> : '—'}</dd>
         <dt>{L('Location', 'الموقع')}</dt>
@@ -95,7 +100,7 @@ const Modules = () => {
           'Modules follow the plan this parish pays for. Change them under Administration > Access and billing.',
           'تتبع الوحدات الباقة التي تدفعها الرعية. غيّرها من الإدارة > الصلاحيات والاشتراك.'
         )}{' '}
-        <a href="#/workspace/access" className="text-link">
+        <a href={'#/workspace/access/' + (session.parishId || '')} className="text-link">
           {L('Open', 'فتح')}
         </a>
       </p>
@@ -103,18 +108,8 @@ const Modules = () => {
   );
 };
 
-const NotConnected = () => (
-  <Panel title={L('Not connected yet', 'غير موصول بعد')}>
-    <Empty
-      glyph="settings"
-      title={L('These settings have no home in the new backend yet', 'ليس لهذه الإعدادات مكان في الخادم الجديد بعد')}
-      body={L(
-        'Parish colours, currency and exchange rate, languages, role permissions and exceptions, sessions and security alerts, data retention, and API keys and webhooks. Nothing is shown or saved for them.',
-        'ألوان الرعية، والعملة وسعر الصرف، واللغات، وصلاحيات الأدوار واستثناءاتها، والجلسات وتنبيهات الأمان، والاحتفاظ بالبيانات، ومفاتيح الواجهة والخطافات. لا يُعرض شيء ولا يُحفظ.'
-      )}
-    />
-  </Panel>
-);
+/* The modules follow the parish's billing coverage, which needs billing.read (a priest's appointment does not carry it). */
+const billing = () => !!session.parishes.find(p => p.id === session.parishId)?.capabilities?.includes('billing.read');
 
 export function settings(tab = '') {
   return (
@@ -126,19 +121,15 @@ export function settings(tab = '') {
       />
       <TabBar
         base="settings"
-        items={[
-          ['', 'Parish', 'الرعية'],
-          ['modules', 'Modules', 'الوحدات'],
-          ['other', 'Other settings', 'إعدادات أخرى']
-        ]}
+        items={[['', 'Parish', 'الرعية'], ...(billing() ? [['modules', 'Modules', 'الوحدات']] : [])]}
         active={tab}
       />
       {!session.parishId ? (
         <C.InlineAlert tone="info" title={L('Choose a parish', 'اختر رعية')} body="" />
-      ) : tab === 'modules' ? (
+      ) : tab === 'modules' && billing() ? (
         <Modules />
       ) : tab === 'other' ? (
-        <NotConnected />
+        <Profile />
       ) : (
         <>
           <Profile />

@@ -1,10 +1,13 @@
 // Purpose: lets a current MFA platform operator suspend or reinstate another sign-in account without deleting anything. Suspension makes the
 // account inactive and rotates its security stamp, so every existing session (recovery sessions included) stops at once and every eligibility
 // check that requires an active account refuses it; people, records, grants and appointments are left untouched.
-// Main functions: SuspendAsync, ReinstateAsync and HistoryAsync; ChangeAsync commits the account, the immutable status change, the receipt
+// A super admin also makes another verified account with an authenticator a super admin, or removes that from another account
+// (owner, 28 November 2026: add Charbel Gemayel like Georges and Colin); the change is recorded with its reason like a status change.
+// Main functions: SuspendAsync, ReinstateAsync, MakeOperatorAsync, RemoveOperatorAsync and HistoryAsync; ChangeAsync commits the account, the immutable status change, the receipt
 // and the audit row in the account's own partition with the caller's version and operation id. Requests carry no credential.
 
 using ParishLife.Api.DTOs.Administration;
+using ParishLife.Api.Identity;
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Models;
@@ -22,6 +25,45 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
 
     public Task<AccountStatusChangeDto> ReinstateAsync(string accountId, AccountStatusActionDto request, CancellationToken ct)
         => ChangeAsync(accountId, request, suspend: false, ct);
+
+    public Task<AccountStatusChangeDto> MakeOperatorAsync(string accountId, AccountStatusActionDto request, CancellationToken ct)
+        => OperatorAsync(accountId, request, grant: true, ct);
+
+    public Task<AccountStatusChangeDto> RemoveOperatorAsync(string accountId, AccountStatusActionDto request, CancellationToken ct)
+        => OperatorAsync(accountId, request, grant: false, ct);
+
+    // A super admin passes every check (IPlatformAccess), so the account must be a real, verified person who signs in with an authenticator.
+    private async Task<AccountStatusChangeDto> OperatorAsync(string accountId, AccountStatusActionDto request, bool grant, CancellationToken ct)
+    {
+        await RequireAsync(ct);
+        var reason = Guard.Text(request.Reason, "Reason", 1000);
+        var op = actor.CreateOperation(request.OperationId, new { Kind = grant ? "account.operator.grant" : "account.operator.remove", AccountId = accountId, request.Version, Reason = reason },
+            clock, "account-operator:v1:" + accountId);
+        if (await records.ReplayAsync<CommandResult>(RecordScopes.Account(accountId), op, ct) is { } prior)
+            return await ReadAsync(accountId, prior.Id, ct);
+        if (accountId == actor.AccountId)
+            throw new DomainException("independent_operator_required", "Another super admin must change your own super admin status.", FailureKind.Forbidden);
+        var row = await PlatformDirectoryService.ReadAccountAsync(records, accountId, ct);
+        var user = row.Value;
+        if (row.Version != Versions.Require(request.Version))
+            throw new DomainException("write_conflict", "The account changed; reload it before changing it.", FailureKind.Conflict);
+        if (grant && (!user.Active || user.Suspended || !AccountVerification.IsVerified(user)))
+            throw new DomainException("invalid_state", "Only an active, verified account can become a super admin.", FailureKind.Conflict);
+        if (grant && !user.TwoFactorEnabled)
+            throw new DomainException("mfa_required", "Ask them to turn on the authenticator (two-step sign-in) in My account first.", FailureKind.Conflict);
+        if (user.PlatformOperator == grant)
+            throw new DomainException("invalid_state", grant ? "This account is already a super admin." : "This account is not a super admin.", FailureKind.Conflict);
+        user.PlatformOperator = grant;
+        user.SecurityStamp = Guid.NewGuid().ToString("N"); // signs them in again with the new standing
+        var change = new AccountStatusChange
+        {
+            Id = op.Id, AccountId = accountId, Action = grant ? "MadeSuperAdmin" : "RemovedSuperAdmin", Reason = reason, By = actor.AccountId, At = op.At
+        };
+        await records.CommitAsync(RecordScopes.Account(accountId), op, grant ? "account.operator_granted" : "account.operator_removed", accountId,
+            [RecordChange.Replace("account", "account", user, row.Version), RecordChange.Create(Key(change.Id), "accountStatusChange", change)],
+            new CommandResult { Id = change.Id, Status = change.Action }, ct, reason);
+        return Project(change);
+    }
 
     public async Task<Page<AccountStatusChangeDto>> HistoryAsync(string accountId, int size, string? cursor, CancellationToken ct)
     {

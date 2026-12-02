@@ -1,6 +1,7 @@
 // Purpose: keeps external renters apart from parish membership and runs each external reservation's rental agreement: a proposed terms
 // snapshot, approval by a different finance approver, the renter's recorded acceptance, and actual deposits, fees, refunds, retentions and
 // waivers. Deposit received, terms accepted and balance paid stay separate facts; nothing simulates a payment.
+// A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
 // Main functions: CreateRenterAsync, RentersAsync, ProposeAsync, ActAsync and GetAsync.
 
 using ParishLife.Api.DTOs.Scheduling;
@@ -14,7 +15,7 @@ using ParishLife.Api.Services.Finance;
 
 namespace ParishLife.Api.Services.Scheduling;
 
-public class RentalService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock)
+public class RentalService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static DomainException State(string message) => new("invalid_rental_state", message, FailureKind.Conflict);
     private static DomainException Missing() => new("resource_not_found", "The requested rental record is unavailable.", FailureKind.NotFound);
@@ -102,7 +103,7 @@ public class RentalService(IRecordTransactions records, IParishAccess access, IC
         switch (request.Action)
         {
             case "approve" when item.Status == "Proposed":
-                if (item.ProposedBy == actor.AccountId)
+                if (item.ProposedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                     throw State("A finance approver other than the proposer approves the terms.");
                 item.Status = "Approved";
                 item.ApprovedBy = actor.AccountId;

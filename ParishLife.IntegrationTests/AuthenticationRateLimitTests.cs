@@ -29,12 +29,15 @@ public sealed class AuthenticationRateLimitTests
 
             await AuthHttp.Csrf(client);
             var refused = false;
+            HttpResponseMessage? last = null;
             for (var i = 0; i < 25 && !refused; i++)
             {
-                var attempt = await client.PostAsJsonAsync("/api/auth/login", new { username = "nobody@fixture.example", password = "not-a-real-password-value" });
-                refused = attempt.StatusCode == HttpStatusCode.TooManyRequests;
+                last = await client.PostAsJsonAsync("/api/auth/login", new { username = "nobody@fixture.example", password = "not-a-real-password-value" });
+                refused = last.StatusCode == HttpStatusCode.TooManyRequests;
             }
             Assert.True(refused, "Sign-in attempts must still be limited by the authentication policy.");
+            // the refusal says how long to wait (the portal waits that long before asking again for a read)
+            Assert.True(last!.Headers.RetryAfter?.Delta is { TotalSeconds: >= 1 and <= 60 });
 
             // The page-load calls keep working while sign-in is throttled.
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/csrf")).StatusCode);

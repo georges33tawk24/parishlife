@@ -59,14 +59,11 @@ async function tolerant(area, read, fallback = []) {
   }
 }
 
-/* The API lists at most 31 days at a time: the 31 before today and the 31 after. */
+/* The 31 days before today and the 31 after, in one request (lists take up to 366 days since 27 November 2026). */
+const today = (now = new Date()) => Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 function windows(now = new Date()) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const at = n => new Date(start.getTime() + n * DAY).toISOString();
-  return [
-    [at(-31), at(0)],
-    [at(0), at(31)]
-  ];
+  const at = n => new Date(today(now) + n * DAY).toISOString();
+  return [[at(-31), at(31)]];
 }
 const query = ([start, end]) => `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
 
@@ -279,6 +276,13 @@ async function each(list, job, width = 6) {
 
 export async function load(parish, d) {
   denied.clear();
+  /* Rooms, blocks and reservations are read with schedule.read; equipment, renters and the issue list need facilities.manage
+     (priests hold both). Someone with neither asks for nothing (owner, 30 November 2026: a member's page load sent the API six
+     facilities requests it refused). */
+  const has = c => !!parish.roles?.includes('priest') || !!parish.capabilities?.includes(c);
+  const manage = has('facilities.manage');
+  if (!manage && !has('schedule.read')) return;
+  if (!manage) ['equipment', 'rentals'].forEach(area => denied.add(area)); // shown as not theirs, as a refusal was before
   const base = here(parish);
   /* The lists below do not depend on each other, so they are asked for together; one after another they took
      the sum of eleven round trips. Each window list keeps the API's 31-day limit. */
@@ -288,9 +292,9 @@ export async function load(parish, d) {
     tolerant('facilities', () => pages(base + 'facilities')),
     across('maintenance', 'maintenance-blocks'),
     across('reservations', 'reservations'),
-    tolerant('equipment', () => pages(base + 'equipment')),
+    manage ? tolerant('equipment', () => pages(base + 'equipment')) : [],
     tolerant('issues', () => pages(base + 'facility-issues')),
-    tolerant('rentals', () => api(`${base}renters`))
+    manage ? tolerant('rentals', () => api(`${base}renters`)) : []
   ]);
   d.VENUES = facilities.map(toVenue);
   /* dated maintenance blocks in the 62 days around today, then rooms out of service (no dates) */
@@ -432,14 +436,10 @@ export const availability = (id, start, end) =>
 
 /* Calendar events in the next 62 days that are not cancelled (equipment is booked for any of them). */
 export async function upcomingEvents() {
-  const start = Date.parse(windows()[1][0]);
-  const events = [];
-  for (const n of [0, 31])
-    events.push(
-      ...(await pages(
-        `${mine()}calendar/events?${query([new Date(start + n * DAY).toISOString(), new Date(start + (n + 31) * DAY).toISOString()])}`
-      ))
-    );
+  const start = today();
+  const events = await pages(
+    `${mine()}calendar/events?${query([new Date(start).toISOString(), new Date(start + 62 * DAY).toISOString()])}`
+  );
   return events
     .map(e => e.value)
     .filter(e => e.status !== 'Cancelled' && !e.redacted && Date.parse(e.endsAt) > Date.now());

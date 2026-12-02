@@ -8,7 +8,7 @@ import { Pill, toast } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
-import { L, Row, Section, ReferenceBox, openForm, csv, startOfDay, shortDay } from './workspace-forms.jsx';
+import { L, Row, Rows, Section, ReferenceBox, openForm, csv, startOfDay, shortDay } from './workspace-forms.jsx';
 
 const step = [
   { name: 'currentPassword', label: L('Your password', 'كلمة مرورك'), type: 'password' },
@@ -173,45 +173,47 @@ function List({ archdioceseId, parishId, canInvite }) {
         </button>
       ) : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
-      {(data || []).map(row => {
-        const a = row.value;
-        return (
-          <Row
-            key={a.id}
-            data-appointment={a.id}
-            title={
-              <>
-                {a.role} · {a.scopeName} <Pill label={a.status} tone={a.effective ? 'success' : ''} />
-                {a.head ? <Pill label={L('Head priest', 'كاهن رئيسي')} tone="info" /> : null}
-              </>
-            }
-            lines={[
-              `${L('Account', 'الحساب')}: ${a.accountId}`,
-              `${shortDay(a.startsAt)} → ${shortDay(a.endsAt)}${a.reviewOverdue ? ' · ' + L('review overdue', 'المراجعة متأخرة') : ''}`,
-              a.reason
-            ]}
-            actions={
-              <>
-                {a.status === 'Invited' ? (
-                  <button className="btn btn-primary btn-dense" onClick={() => respond(row)}>
-                    {L('Answer', 'ردّ')}
-                  </button>
-                ) : null}
-                {['Accepted', 'Suspended'].includes(a.status) ? (
-                  <button className="btn btn-secondary btn-dense" onClick={() => act(row)}>
-                    {L('Change', 'تغيير')}
-                  </button>
-                ) : null}
-                {parishId && a.status === 'Accepted' ? (
-                  <button className="btn btn-secondary btn-dense" onClick={() => head(row, a.head)}>
-                    {a.head ? L('End head period', 'إنهاء فترة الرئيس') : L('Designate head', 'تعيين رئيس')}
-                  </button>
-                ) : null}
-              </>
-            }
-          />
-        );
-      })}
+      <Rows head={[L('Person', 'الشخص'), L('Appointment', 'التعيين'), '']}>
+        {(data || []).map(row => {
+          const a = row.value;
+          return (
+            <Row
+              key={a.id}
+              data-appointment={a.id}
+              title={
+                <>
+                  {a.role} · {a.scopeName} <Pill label={a.status} tone={a.effective ? 'success' : ''} />
+                  {a.head ? <Pill label={L('Head priest', 'كاهن رئيسي')} tone="info" /> : null}
+                </>
+              }
+              lines={[
+                `${L('Account', 'الحساب')}: ${a.accountId}`,
+                `${shortDay(a.startsAt)} → ${shortDay(a.endsAt)}${a.reviewOverdue ? ' · ' + L('review overdue', 'المراجعة متأخرة') : ''}`,
+                a.reason
+              ]}
+              actions={
+                <>
+                  {a.status === 'Invited' ? (
+                    <button className="btn btn-primary btn-dense" onClick={() => respond(row)}>
+                      {L('Answer', 'ردّ')}
+                    </button>
+                  ) : null}
+                  {['Accepted', 'Suspended'].includes(a.status) ? (
+                    <button className="btn btn-secondary btn-dense" onClick={() => act(row)}>
+                      {L('Change', 'تغيير')}
+                    </button>
+                  ) : null}
+                  {parishId && a.status === 'Accepted' ? (
+                    <button className="btn btn-secondary btn-dense" onClick={() => head(row, a.head)}>
+                      {a.head ? L('End head period', 'إنهاء فترة الرئيس') : L('Designate head', 'تعيين رئيس')}
+                    </button>
+                  ) : null}
+                </>
+              }
+            />
+          );
+        })}
+      </Rows>
       {data && !data.length ? <p>{L('No appointments to show.', 'لا تعيينات لعرضها.')}</p> : null}
     </>
   );
@@ -339,9 +341,8 @@ export function Appointments({ data }) {
       </div>
       {archId ? (
         <>
-          <Section title={L('Archdiocese staff', 'موظفو الأبرشية')}>
-            <List key={archId} archdioceseId={archId} canInvite={canInvite(archId)} />
-          </Section>
+          {/* bishop first, then the parish priests, then the archdiocese staff (owner, 29 November 2026) */}
+          {data.scopes.operator || canInvite(archId) ? <Bishop archdioceseId={archId} /> : null}
           <Section title={L('Parish priests', 'كهنة الرعايا')}>
             <div className="toolbar">
               <Select value={parishId} onChange={e => setParish(e.target.value)} aria-label={L('Parish', 'الرعية')}>
@@ -357,7 +358,9 @@ export function Appointments({ data }) {
               <List key={archId + parishId} archdioceseId={archId} parishId={parishId} canInvite={canInvite(archId)} />
             ) : null}
           </Section>
-          {data.scopes.operator || canInvite(archId) ? <Bishop archdioceseId={archId} /> : null}
+          <Section title={L('Archdiocese staff', 'موظفو الأبرشية')}>
+            <List key={archId} archdioceseId={archId} canInvite={canInvite(archId)} />
+          </Section>
         </>
       ) : (
         <p>

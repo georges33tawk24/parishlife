@@ -11,8 +11,20 @@ import { DrawerForm } from '../../ui/forms.jsx';
 import { PermissionPicker } from './permission-picker.jsx';
 import { Select } from '../../ui/components.jsx';
 import * as A from '../../model/modules/administration-api.js';
+import { session } from '../../model/api.js';
 import { useLoad } from './use-load.js';
-import { L, Row, Section, ReferenceBox, Fields, openForm, csv, startOfDay, shortDay } from './workspace-forms.jsx';
+import {
+  L,
+  Row,
+  Rows,
+  Section,
+  ReferenceBox,
+  Fields,
+  openForm,
+  csv,
+  startOfDay,
+  shortDay
+} from './workspace-forms.jsx';
 
 const money = m => (m ? `${m.amount} ${m.currency}` : '—');
 
@@ -121,17 +133,19 @@ function Access({ parish, reload: outer }) {
               {L('Nobody holds the office now.', 'لا أحد يشغل المكتب الآن.')} {data.fallback}
             </p>
           ) : null}
-          {data.holders.map(h => (
-            <Row
-              key={h.accountId}
-              title={h.accountId}
-              lines={[
-                h.duties.join(', '),
-                `${h.openRequests} ${L('open requests', 'طلبات مفتوحة')} · ${h.openIncidents} ${L('open incidents', 'حوادث مفتوحة')}`,
-                h.endsAt && `${L('Until', 'حتى')} ${shortDay(h.endsAt)}`
-              ]}
-            />
-          ))}
+          <Rows head={[L('Person', 'الشخص'), L('Access', 'الصلاحيات'), '']}>
+            {data.holders.map(h => (
+              <Row
+                key={h.accountId}
+                title={h.accountId}
+                lines={[
+                  h.duties.join(', '),
+                  `${h.openRequests} ${L('open requests', 'طلبات مفتوحة')} · ${h.openIncidents} ${L('open incidents', 'حوادث مفتوحة')}`,
+                  h.endsAt && `${L('Until', 'حتى')} ${shortDay(h.endsAt)}`
+                ]}
+              />
+            ))}
+          </Rows>
         </>
       ) : (
         <p>{L('Office coverage is not available to this account.', 'تغطية المكتب غير متاحة لهذا الحساب.')}</p>
@@ -363,36 +377,40 @@ function Billing({ parish, archdioceses, operator }) {
           <>
             <h3>{L('Modules in force', 'الوحدات السارية')}</h3>
             {data.coverage.length ? (
-              data.coverage.map(c => (
-                <Row
-                  key={c.id}
-                  title={c.modules.join(', ')}
-                  lines={[
-                    `${shortDay(c.startsAt)} → ${
-                      String(c.endsAt).startsWith('9999') ? L('no end', 'بلا نهاية') : shortDay(c.endsAt)
-                    }`,
-                    c.complimentary
-                      ? `${L('Free (granted by a ParishLife administrator)', 'مجانية (منحها مشرف ParishLife)')}${
-                          c.grantReason ? ' · ' + c.grantReason : ''
-                        }`
-                      : `${L('Invoice', 'الفاتورة')}: ${c.invoiceId}`
-                  ]}
-                />
-              ))
+              <Rows head={[L('Coverage', 'التغطية'), L('Details', 'التفاصيل'), '']}>
+                {data.coverage.map(c => (
+                  <Row
+                    key={c.id}
+                    title={c.modules.join(', ')}
+                    lines={[
+                      `${shortDay(c.startsAt)} → ${
+                        String(c.endsAt).startsWith('9999') ? L('no end', 'بلا نهاية') : shortDay(c.endsAt)
+                      }`,
+                      c.complimentary
+                        ? `${L('Free (granted by a ParishLife administrator)', 'مجانية (منحها مشرف ParishLife)')}${
+                            c.grantReason ? ' · ' + c.grantReason : ''
+                          }`
+                        : `${L('Invoice', 'الفاتورة')}: ${c.invoiceId}`
+                    ]}
+                  />
+                ))}
+              </Rows>
             ) : (
               <p>{L('No coverage recorded for this parish.', 'لا تغطية مسجّلة لهذه الرعية.')}</p>
             )}
             <h3>{L('Published plans', 'الباقات المنشورة')}</h3>
-            {data.plans.map(p => (
-              <Row
-                key={p.id}
-                title={p.name}
-                lines={[
-                  `${money(p.price)} · ${p.termMonths} ${L('months', 'أشهر')} · v${p.version}`,
-                  p.modules.join(', ')
-                ]}
-              />
-            ))}
+            <Rows head={[L('Plan', 'الباقة'), L('Details', 'التفاصيل'), '']}>
+              {data.plans.map(p => (
+                <Row
+                  key={p.id}
+                  title={p.name}
+                  lines={[
+                    `${money(p.price)} · ${p.termMonths} ${L('months', 'أشهر')} · v${p.version}`,
+                    p.modules.join(', ')
+                  ]}
+                />
+              ))}
+            </Rows>
             {!data.plans.length ? <p>{L('No plan has been published.', 'لم تُنشر باقة.')}</p> : null}
             <ReferenceBox label={L('Open an invoice by reference', 'فتح فاتورة بمرجعها')} onOpen={openInvoice} />
           </>
@@ -416,48 +434,55 @@ function Billing({ parish, archdioceses, operator }) {
             <p>
               {L('Current payer account', 'حساب الدافع الحالي')}: {payerName(data.schedule.currentAccountId)}
             </p>
-            {data.schedule.periods.map((p, i) => (
-              <Row
-                key={i}
-                title={p.payerKind}
-                lines={[`${L('From', 'من')} ${shortDay(p.effectiveFrom)}`, payerName(p.billingAccountId)]}
-              />
-            ))}
+            <Rows head={[L('Period', 'الفترة'), L('Details', 'التفاصيل'), '']}>
+              {data.schedule.periods.map((p, i) => (
+                <Row
+                  key={i}
+                  title={p.payerKind}
+                  lines={[`${L('From', 'من')} ${shortDay(p.effectiveFrom)}`, payerName(p.billingAccountId)]}
+                />
+              ))}
+            </Rows>
           </>
         ) : (
           <p>{L('The payer schedule is not available to this account.', 'جدول الدافع غير متاح لهذا الحساب.')}</p>
         )}
-        {(data?.transfers || []).map(t => (
-          <Row
-            key={t.id}
-            data-transfer={t.id}
-            title={`${t.direction} · ${t.status}`}
-            lines={[
-              `${L('Effective', 'سريان')} ${shortDay(t.effectiveFrom)} · ${L('answer by', 'الردّ قبل')} ${shortDay(t.acceptBy)}`,
-              t.reason,
-              t.decisionReason
-            ]}
-            actions={
-              t.status === 'Proposed' || t.status === 'Pending' ? (
-                <>
-                  <button className="btn btn-primary btn-dense" onClick={() => decide(t)}>
-                    {L('Answer', 'ردّ')}
-                  </button>
-                  <button className="btn btn-secondary btn-dense" onClick={() => cancel(t)}>
-                    {L('Cancel', 'إلغاء')}
-                  </button>
-                </>
-              ) : null
-            }
-          />
-        ))}
+        <Rows head={[L('Transfer', 'التحويل'), L('Details', 'التفاصيل'), '']}>
+          {(data?.transfers || []).map(t => (
+            <Row
+              key={t.id}
+              data-transfer={t.id}
+              title={`${t.direction} · ${t.status}`}
+              lines={[
+                `${L('Effective', 'سريان')} ${shortDay(t.effectiveFrom)} · ${L('answer by', 'الردّ قبل')} ${shortDay(t.acceptBy)}`,
+                t.reason,
+                t.decisionReason
+              ]}
+              actions={
+                t.status === 'Proposed' || t.status === 'Pending' ? (
+                  <>
+                    <button className="btn btn-primary btn-dense" onClick={() => decide(t)}>
+                      {L('Answer', 'ردّ')}
+                    </button>
+                    <button className="btn btn-secondary btn-dense" onClick={() => cancel(t)}>
+                      {L('Cancel', 'إلغاء')}
+                    </button>
+                  </>
+                ) : null
+              }
+            />
+          ))}
+        </Rows>
       </Section>
     </>
   );
 }
 
-export function AccessAndBilling({ data, reload }) {
-  const [id, setId] = useState(data.parishes[0]?.id || '');
+/* It opens on the church named in its address (#/workspace/access/<id>: the setup checklist, Parish settings), else the church
+   being worked in, else the first (owner, 30 November 2026: the checklist opened another church's access and billing). */
+export function AccessAndBilling({ data, reload, parishId = '' }) {
+  const known = x => (data.parishes.some(p => p.id === x) ? x : '');
+  const [id, setId] = useState(() => known(parishId) || known(session.parishId) || data.parishes[0]?.id || '');
   const parish = data.parishes.find(p => p.id === id);
   if (!data.parishes.length)
     return (

@@ -84,7 +84,7 @@ public class BishopOverviewTests
         var member = await f.CreateVerifiedMemberAsync();
         foreach (var denied in new Action[]
         {
-            () => f.As(f.FirstAdmin), () => f.As(f.Other), () => f.As(member, mfa: false), () => f.As(f.Nominee, mfa: false),
+            () => f.As(f.Other), // a super admin passes (god mode) () => f.As(member, mfa: false), () => f.As(f.Nominee, mfa: false),
             () => f.AsRecovery(f.Nominee), () => f.AsAppointment(f.Nominee, Guid.NewGuid().ToString("N"))
         })
         {

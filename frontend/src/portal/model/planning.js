@@ -58,7 +58,13 @@ export function beginPlanDraft(id) {
   installGuard();
   return draft.value;
 }
-export const workingPlan = id => (draft?.id === id ? draft.value : beginPlanDraft(id));
+/* A draft with no edits follows the saved plan: after a step (submit, cancel, …) or a reload the screen shows what
+   the API now holds, not the copy taken before it (the owner, 28 November 2026: "Continue doesn't work" was the
+   cancelled plan still shown as a draft). A draft with edits is kept; saving it reports any conflict. */
+export const workingPlan = id => {
+  if (draft?.id === id && !planDirty() && JSON.stringify(planById(id)) !== JSON.stringify(draft.baseline)) draft = null;
+  return draft?.id === id ? draft.value : beginPlanDraft(id);
+};
 export const planDirty = () =>
   !!draft && JSON.stringify(draft.value) !== JSON.stringify(normalizePlanOrder(clone(draft.baseline)));
 export const discardPlanDraft = () => {

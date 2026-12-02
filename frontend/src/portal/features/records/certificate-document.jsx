@@ -335,7 +335,7 @@ export function docCard(s, lang) {
         </button>{' '}
         <div className="docmeta">
           <b>
-            {kindLabel(record.kind)} · {nameIn(p)}
+            {kindLabel(record.kind, record)} · {nameIn(p)}
           </b>{' '}
           <span className="t-caption dim">
             A4 · {docLangLabel(lang)} ·{' '}

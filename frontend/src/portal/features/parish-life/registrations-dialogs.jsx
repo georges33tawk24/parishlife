@@ -9,9 +9,13 @@ import { t, fmtDate } from '../../../lib/i18n.js';
 import { session } from '../../model/api.js';
 import { toast, openDrawer, openModal, closeOverlays, openMenu } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
+import { loadFailures } from '../../model/persist.js';
 import {
   act,
   availableEvents,
+  calendarUnreadable,
+  WINDOW_BEFORE,
+  WINDOW_AFTER,
   configureRegistration,
   reviseRegistrationForm,
   setRegistrationOpen
@@ -21,21 +25,41 @@ import { selectedRegistration, selectRegistration } from '../../model/event-work
 import { ok, refresh, val } from '../../shared/dialog-helpers.jsx';
 
 const L = (en, ar) => t(en, ar);
-const warn = (title, body = '') => toast(title, body, 'warning');
+const warn = (title, body = '', opts) => toast(title, body, 'warning', opts);
 const number = (el, sel) => {
   const v = val(el, sel);
   return v === '' ? null : Number(v);
 };
 
-export function formNew() {
-  if (!availableEvents.length)
+/* Why the event list is empty: the events could not be loaded, this account cannot read the calendar, or no
+   activity qualifies (and what qualifies), with the way to the Calendar. */
+function noEvents() {
+  const failure = loadFailures.get('registrations');
+  if (failure)
     return warn(
-      L('No calendar activity is waiting for a form', 'لا نشاط في الرزنامة ينتظر استمارة'),
+      L('The parish events could not be loaded', 'تعذّر تحميل أحداث الرعية'),
+      `${failure} ${L('Reload the page to try again.', 'أعد تحميل الصفحة للمحاولة مجدداً.')}`
+    );
+  if (calendarUnreadable)
+    return warn(
+      L('This account cannot read the parish calendar', 'لا يستطيع هذا الحساب قراءة رزنامة الرعية'),
       L(
-        'Create the parish activity in the Calendar first (Masses and private appointments cannot take registrations).',
-        'أنشئ نشاط الرعية في الرزنامة أولاً (القداديس والمواعيد الخاصة لا تقبل تسجيلاً).'
+        'Listing the events needs permission to see the calendar. Ask the parish priest or office.',
+        'عرض الأحداث يحتاج إلى صلاحية رؤية الرزنامة. اطلبها من كاهن الرعية أو الأمانة.'
       )
     );
+  warn(
+    L('No upcoming parish event without a form', 'لا حدث رعوي قادم بلا استمارة'),
+    L(
+      `Listed: parish activities that the parish or the public can see, not cancelled, from ${WINDOW_BEFORE} days ago to ${WINDOW_AFTER} days ahead, with no form yet. Create the event in the Calendar first (Masses and private appointments cannot take registrations).`,
+      `تظهر: نشاطات الرعية التي يراها أبناء الرعية أو العموم، غير الملغاة، من ${WINDOW_BEFORE} يوماً مضت إلى ${WINDOW_AFTER} يوماً قادمة، وبلا استمارة بعد. أنشئ الحدث في الرزنامة أولاً (القداديس والمواعيد الخاصة لا تقبل تسجيلاً).`
+    ),
+    { action: { label: L('Open Calendar', 'فتح الرزنامة'), fn: () => (location.hash = '#/calendar') } }
+  );
+}
+
+export function formNew() {
+  if (!availableEvents.length) return noEvents();
   openDrawer({
     title: L('New registration form', 'استمارة تسجيل جديدة'),
     sub: L(
@@ -190,9 +214,11 @@ export function registerParticipant() {
 /* Open or close registration (opening needs a confirmed future event). */
 export async function toggleOpen(form) {
   if (!form?.known) return;
-  if (await act(() => setRegistrationOpen(form, !form.open))) {
+  // decided before the action: the refresh after it already shows the new state on this same form (it said "closed" on opening)
+  const opening = !form.open;
+  if (await act(() => setRegistrationOpen(form, opening))) {
     refresh();
-    ok(form.open ? L('Registration closed', 'أُغلق التسجيل') : L('Registration is open', 'فُتح التسجيل'));
+    ok(opening ? L('Registration is open', 'فُتح التسجيل') : L('Registration closed', 'أُغلق التسجيل'));
   }
 }
 

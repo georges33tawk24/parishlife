@@ -161,7 +161,7 @@ const { sent } = mockApi((method, path, body) => {
   if (route === `parishes/P/ministries/${M1}/meetings` && method === 'GET') {
     const from = Date.parse(q.get('start')),
       to = Date.parse(q.get('end'));
-    assert.ok(to - from <= 31 * 86400000, 'a meeting window is at most 31 days');
+    assert.ok(to - from <= 366 * 86400000, 'a meeting list window is at most 366 days');
     return page(
       [
         meeting(MEETING, at(past, 17), 'Confirmed'),
@@ -447,6 +447,20 @@ assert.deepEqual(
   D.SIGNUP_SHEETS.map(s => [s.id, s.what, s.slots, s.taken, s.deadline]),
   [[OPP, 'Christmas readers', 9, 5, '2026-12-20']]
 );
+// who serves: each place keeps its time and every assignment not cancelled, with the person, answer and version
+assert.deepEqual(
+  D.SIGNUP_SHEETS.map(s => [s.startsAt, s.status, s.team]),
+  [
+    [
+      '2026-12-20T10:00:00Z',
+      'Open',
+      [
+        { id: 'as1', p: PERSON_A, status: 'Confirmed', version: 'v1' },
+        { id: 'as2', p: PERSON_B, status: 'Declined', version: 'v1' }
+      ]
+    ]
+  ]
+);
 assert.deepEqual(
   D.VOLUNTEERS.map(x => [x.p, x.assignments, x.hours, x.clearance, x.skills]),
   [[PERSON_A, 1, 1.5, '', []]],
@@ -464,6 +478,37 @@ assert.deepEqual(
   assert.deepEqual(requested.slice(before), ['me/capacities']);
   capacities = null;
   signedIn(session, { roles: ['priest'] });
+}
+
+// an action on one group reads that group again and takes the others as they were loaded (I-30: every group action read
+// nine lists for every group, about 55 requests with six groups, and a few actions in a row reached the rate limit)
+{
+  const fill = () => ({ GROUPS: [], GROUP_DETAIL: {}, VOLUNTEERS: [], SIGNUP_SHEETS: [], ATTENDANCE_SERIES: [] });
+  const shown = x => JSON.stringify([x.GROUPS, x.GROUP_DETAIL, x.VOLUNTEERS, x.SIGNUP_SHEETS, x.ATTENDANCE_SERIES]);
+  const full = fill();
+  await ministries.load(session.parishes[0], full);
+  let before = requested.length;
+  const other = fill();
+  await ministries.load(session.parishes[0], other, {}, { ministryId: 'another-group' });
+  const read = requested.slice(before);
+  assert.ok(read.includes('parishes/P/ministries'), 'the list of groups is read again');
+  assert.deepEqual(
+    read.filter(r => r.startsWith(`parishes/P/ministries/${M1}`) || r.includes('person-account-links')),
+    [],
+    'an action on another group reads none of this group’s lists, sheets, hours or leader links'
+  );
+  assert.equal(shown(other), shown(full), 'the groups not read again show what the full load showed');
+  assert.ok(full.ATTENDANCE_SERIES.length && full.GROUP_DETAIL[M1].meetings.length, 'the comparison covers meetings');
+  before = requested.length;
+  const same = fill();
+  await ministries.load(session.parishes[0], same, {}, { ministryId: M1 });
+  assert.ok(
+    [`${M1}/roster`, `${M1}/leadership`, `${M1}/volunteering/opportunities`].every(r =>
+      requested.slice(before).includes(`parishes/P/ministries/${r}`)
+    ),
+    'the group acted on is read again'
+  );
+  assert.equal(shown(same), shown(full));
 }
 
 // saving
@@ -643,6 +688,16 @@ await hydrate();
   });
   [[, p1, b1]] = writes();
   assert.deepEqual([b1.action, b1.reason], ['return', 'Needs consent form']);
+  // a super admin, here only through the platform (office role), decides as the priest: the API lets an operator through
+  signedIn(session, { roles: ['parish_admin'] });
+  const account = session.accountUser;
+  session.accountUser = { ...account, role: 'super_admin' };
+  await ministries.applicationAction(M1, { id: 'ap1', status: 'AwaitingPriest', version: 'av1' }, 'approve', {
+    reference: 'Office form 30 Nov'
+  });
+  [[, p1, b1]] = writes();
+  assert.equal(b1.action, 'approve');
+  session.accountUser = account;
   signedIn(session, { roles: ['priest'] });
 }
 
@@ -731,6 +786,48 @@ await hydrate();
   await ministries.loanAction(M1, g.resourceLoans[0], 'return', { condition: 'Fine' });
   [[, path, body]] = writes();
   assert.deepEqual([path.endsWith('/loans/ln1/actions'), body.action, body.version], [true, 'return', 'ln1v']);
+  // volunteering: an invitation names the person; a step carries the assignment's (or the place's) version
+  const place = D.SIGNUP_SHEETS[0],
+    vol = `parishes/P/ministries/${M1}/volunteering`;
+  await ministries.inviteVolunteer(place, PERSON_B);
+  [[, path, body]] = writes();
+  assert.deepEqual(
+    [path, body.personId, typeof body.operationId],
+    [`${vol}/opportunities/${OPP}/assignments`, PERSON_B, 'string']
+  );
+  await ministries.volunteerAction(place, place.team[0], 'cancel', '  Away that Sunday ');
+  [[, path, body]] = writes();
+  assert.deepEqual(
+    [path, body.action, body.version, body.reason],
+    [`${vol}/assignments/as1/actions`, 'cancel', 'v1', 'Away that Sunday']
+  );
+  await ministries.volunteerAction(place, place.team[0], 'confirm');
+  [[, path, body]] = writes();
+  assert.deepEqual([body.action, body.reason], ['confirm', null]);
+  await ministries.sheetAction(place, 'open');
+  [[, path, body]] = writes();
+  assert.deepEqual([path, body.action, body.version], [`${vol}/opportunities/${OPP}/actions`, 'open', 'ov']);
+  // a new place: the event, the role, when (as instants), how many, and whether members sign up themselves
+  await ministries
+    .createPlace(
+      M1,
+      {
+        title: 'Christmas Mass',
+        position: 'Reader',
+        date: '2026-12-25',
+        from: '10:00',
+        to: '11:30',
+        capacity: 3,
+        selfSignup: true
+      },
+      false
+    )
+    .catch(() => {});
+  [[, path, body]] = writes();
+  assert.deepEqual(
+    [path, body.title, body.titleAr, body.position, body.capacity, body.selfSignup, body.startsAt < body.endsAt],
+    [`${vol}/opportunities`, 'Christmas Mass', null, 'Reader', 3, true, true]
+  );
 }
 
 // ministry requests: the published catalogue, own applications, and what the account may review

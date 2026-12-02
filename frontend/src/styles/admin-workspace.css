@@ -45,3 +45,16 @@
 .setup-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .setup-step{padding:14px 16px;border:1px solid var(--border);border-radius:10px}
 .setup-step p{margin-block:4px 10px}
+
+/* Administration tabs with room between them (owner, 28 November 2026: "not cramped"), and the Registration cards. */
+.tabs-roomy .tabs{flex-wrap:wrap;gap:6px 4px;margin-block:4px 20px;padding-block-end:2px;overflow:visible}
+.tabs-roomy .tabs button{padding-inline:14px;border-radius:8px 8px 0 0}
+.tabs-roomy .tabs button[aria-selected=true]{background:var(--primary-subtle)}
+.reg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.reg-card{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid var(--border);border-radius:var(--r-card,12px);background:var(--surface)}
+.reg-card h3{margin:0;font-size:17px;font-weight:600}
+.reg-card p{flex:1;margin:0;color:var(--text-2)}
+.reg-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.reg-wide{max-width:720px}
+.perm-roles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.perm-roles button[aria-pressed=true]{border-color:var(--primary);background:var(--primary-subtle)}

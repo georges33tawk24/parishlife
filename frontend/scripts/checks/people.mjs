@@ -492,7 +492,14 @@ assert.deepEqual(
 
 // ---------- facts: only what changed is sent, the rest of the stored record is kept ----------
 D.PERSON_EXTRA[A].occupation = 'Retired accountant';
+const before = reads.length;
 assert.equal(await persist(), true);
+// a save reads again only what it changed (owner, 30 November 2026: every save reloaded every module and hit the rate limit)
+assert.ok(
+  reads.length > before &&
+    !reads.slice(before).some(path => /\/(finance|facilities|music|calendar|sacraments|ministries)\b/.test(path)),
+  'a person save does not reload finance, facilities, music, the calendar, sacraments or groups'
+); // groups need only the People list (loan borrowers): facts and households leave it as it was (I-29: ~55 group reads per role)
 let [method, path, body] = lastWrite();
 assert.equal(`${method} ${path}`, `PUT parishes/P/people/${A}/facts`);
 assert.equal(body.version, 'f1');
@@ -706,17 +713,17 @@ assert.deepEqual(
   [body.languages, body.preferredLanguage, body.sector, body.district, body.townAr],
   [['hy', 'fr', 'ar'], 'fr', 'Haret Sakhr', 'Keserwan', 'جونية']
 );
-const granted = sent
-  .filter(([mth, p]) => mth === 'POST' && p === `parishes/P/people/${rita.id}/consents`)
-  .map(x => x[2]);
 assert.deepEqual(
-  granted.map(c => [c.kind, c.givenBy, c.fields]),
-  [
-    ['Communications', 'Rita Abi Nader', []],
-    ['Directory', 'Rita Abi Nader', ['Name', 'Phone', 'Address', 'Household']]
-  ]
+  ritaPost.consents,
+  ['Communications', 'Directory'],
+  'the ticked consents go with the create (recorded in the same transaction)'
 );
-assert.equal(events.length, 0, 'every granted consent was recorded, so nothing is reported');
+assert.equal(
+  sent.filter(([mth, p]) => mth === 'POST' && p === `parishes/P/people/${rita.id}/consents`).length,
+  0,
+  'no separate consent posts after the create'
+);
+assert.equal(events.length, 0, 'nothing is reported');
 
 const b = D.PEOPLE.find(p => p.id === B);
 D.PEOPLE.splice(D.PEOPLE.indexOf(b), 1);
@@ -792,11 +799,17 @@ assert.equal(await persist(), true);
 assert.deepEqual([sent.at(-1)[2].action, sent.at(-1)[2].personId], ['set-contact', B]);
 
 // a member's role is kept on the membership (never on the person) and shown as their relationship
+// a version the page has not seen (another role saved while a list reload was under way): the role reads it first (I-29)
+await hydrate(); // the list fills the page's version cache
+households[H1].version = 'h-newer';
 await W.setHouseholdRole(H1, B, 'spouse');
 assert.deepEqual(
   [sent.at(-1)[1], sent.at(-1)[2].action, sent.at(-1)[2].personId, sent.at(-1)[2].role],
   [`parishes/P/households/${H1}/members`, 'set-role', B, 'Spouse']
 );
+const writesBefore = sent.length;
+await W.setHouseholdRole(H1, B, 'spouse');
+assert.equal(sent.length, writesBefore, 'the role a member already has sends nothing, so nothing is refused (I-33)');
 await hydrate();
 assert.equal(D.HOUSEHOLDS.find(h => h.id === H1).roles[B], 'spouse');
 assert.equal(D.PEOPLE.find(p => p.id === B).rel, 'spouse', 'the relationship shown is the membership role');

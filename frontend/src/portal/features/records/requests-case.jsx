@@ -216,7 +216,9 @@ export function RequestCase({ id, onChange }) {
     r = toOffice(dto, version),
     open = !TERMINAL.includes(dto.status),
     canAct = is('priest', 'secretary'),
-    priest = is('priest'),
+    // the priest, a super admin, or staff the priest gave clergy approval to (a grant allowing clergy.approve)
+    priest =
+      is('priest') || !!session.parishes.find(p => p.id === session.parishId)?.capabilities?.includes('clergy.approve'),
     status = STATUS[dto.status] || [dto.status, dto.status, ''],
     subject = person(dto.subjectPersonId);
 

@@ -1,5 +1,5 @@
-// Purpose: opens first communion or confirmation cases for several existing parish people at once, with the details they share
-// (requested date, celebrant, church, notes as facts). Baptism and the other sacraments stay one person per request.
+// Purpose: opens cases of one sacrament (any but marriage, which is one request for the couple) for several existing parish people at
+// once, with the details they share (requested date, celebrant, church, notes as facts).
 // Main members: OperationId (one per group; resending it returns the same results), Sacrament, SubjectPersonIds (1-90, distinct),
 // Facts (shared by every case) and TentativeDate.
 
@@ -14,7 +14,7 @@ public class CreateSacramentBatchDto
     public Guid OperationId { get; set; }
 
     [Required]
-    [RegularExpression("^(FirstCommunion|Confirmation)$")]
+    [RegularExpression("^(Baptism|FirstCommunion|Confirmation|Funeral|Anointing|Other)$")]
     public string Sacrament { get; set; } = string.Empty;
 
     [Required]
