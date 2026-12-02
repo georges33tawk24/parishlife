@@ -82,6 +82,31 @@ public class PayerTransferTests
         Assert.Equal(("Accepted", f.Nominee), (accepted.Status, accepted.ArchdioceseApprovedBy));
     }
 
+    // Owner, 2 December 2026: "Take over this parish's billing" was refused with "The field Direction must match the regular expression
+    // '^(ToArchdiocese|ToParish)$'": the screen sent ArchdioceseToParish. Taking over moves the payer to the archdiocese (ToArchdiocese),
+    // proposed from the archdiocese's side and accepted by the parish's owner; the old values stay refused by the input validation.
+    [Fact]
+    public async Task The_archdiocese_takes_over_a_parish_s_billing_with_the_ToArchdiocese_direction()
+    {
+        var valid = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        foreach (var (direction, ok) in new[] { ("ToArchdiocese", true), ("ToParish", true), ("ArchdioceseToParish", false), ("ParishToArchdiocese", false) })
+        {
+            var dto = new ProposePayerTransferDto { OperationId = Guid.NewGuid(), Direction = direction, Reason = "Isolated" };
+            Assert.Equal(ok, System.ComponentModel.DataAnnotations.Validator.TryValidateObject(dto, new(dto), valid, validateAllProperties: true));
+        }
+
+        await using var f = await StartAsync();
+        var s = await IndependentParishScenario.CreateAsync(f);
+        var now = f.Clock.Now;
+        await s.PayAsync(s.Parish, (await s.InvoiceAsync(now)).Id);
+        await s.ActivateAsync();
+        f.As(f.FirstAdmin); // the archdiocese's registering account acts for it until a representative is named
+        var proposed = await Transfers(f).ProposeForArchdioceseAsync(s.Archdiocese, s.Parish, Proposal(f, "ToArchdiocese", now.AddMonths(1)), default);
+        Assert.Equal(("AwaitingParish", s.Parish, s.Archdiocese), (proposed.Status, proposed.FromAccountId, proposed.ToAccountId));
+        var accepted = await DecideAsync(f, f.Other, s.Parish, proposed.Id, true);
+        Assert.Equal(("Accepted", f.Other), (accepted.Status, accepted.ParishApprovedBy));
+    }
+
     [Fact]
     public async Task Coverage_moves_to_the_archdiocese_and_back_for_future_periods_only_with_both_approvals()
     {

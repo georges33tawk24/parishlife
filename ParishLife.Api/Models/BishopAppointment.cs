@@ -21,6 +21,11 @@ public class BishopAppointment
 
     public string EvidenceReference { get; set; } = string.Empty;
 
+    // Verbal, Document or Both, and the private evidence file of a document (owner, 2 December 2026); null on older appointments.
+    public Enums.AppointmentEvidenceKind? EvidenceKind { get; set; }
+
+    public string? EvidenceFileId { get; set; }
+
     public string Reason { get; set; } = string.Empty;
 
     public string ProposedBy { get; set; } = string.Empty;

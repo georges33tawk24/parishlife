@@ -1,5 +1,7 @@
 // Purpose: manages staff appointments and head designations authorized by the bishop or, equally, a ParishLife super admin (owner decision,
 // 23 November 2026; both confirm with password and authenticator, and the issuer's authority must still be current at acceptance), with accepted dates, explicit duties, history and conditional scope fences.
+// Owner, 2 December 2026: the acceptance deadline defaults to 14 days, evidence is Verbal/Document/Both with an attached private file
+// (AppointmentEvidenceService), restrictions are one optional note, and lists name each appointee.
 // Main functions: InviteAsync, DecideAsync, ActAsync, DesignateHeadAsync, EndHeadAsync, GetAsync, ListAsync, OwnAsync, ScopeAsync, WorkspaceAsync; helpers enforce current authority and interval conflicts.
 
 using Microsoft.AspNetCore.Identity;
@@ -18,7 +20,7 @@ namespace ParishLife.Api.Services.Organizations;
 
 public class StaffAppointmentService(IRecordTransactions records, IParishRepository parishes, ICurrentActor actor,
     IAccountDirectory accounts, IArchdioceseAuthority bishops, StaffAppointmentAccess access, IStaffAppointmentDirectory directory,
-    MfaAccountAccess proof, TimeProvider clock, IPlatformAccess platform, UserManager<ParishUser> users)
+    MfaAccountAccess proof, TimeProvider clock, IPlatformAccess platform, UserManager<ParishUser> users, AppointmentEvidenceService evidenceFiles)
 {
     private class AppointmentScope
     {
@@ -34,7 +36,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
     public async Task<Versioned<AppointmentScopeDto>> ScopeAsync(string archdioceseId, string? parishId, CancellationToken ct)
     {
         await bishops.RequireBishopAsync(archdioceseId, ct);
-        var context = await ContextAsync(archdioceseId, parishId, ct);
+        var context = await ContextAsync(archdioceseId, parishId, ct, explain: true);
         return new Versioned<AppointmentScopeDto>
         {
             Value = new AppointmentScopeDto
@@ -51,14 +53,17 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
     public async Task<StaffAppointmentDto> InviteAsync(string archdioceseId, string? parishId, InviteStaffAppointmentDto request, CancellationToken ct)
     {
         var bishop = await FreshAuthorityAsync(archdioceseId, request.CurrentPassword, request.CurrentCode, ct);
-        var context = await ContextAsync(archdioceseId, parishId, ct);
+        var context = await ContextAsync(archdioceseId, parishId, ct, explain: true);
         var expectedRole = parishId is null ? StaffAppointmentRole.ArchdioceseAdmin : StaffAppointmentRole.Priest;
         if (request.Role != expectedRole || request.IsHead && expectedRole != StaffAppointmentRole.Priest)
             throw new DomainException("invalid_staff_role", "Choose the role appropriate to this exact organization scope.");
         if (context.Parish?.Status == ParishStatus.Closed)
             throw State("This parish is closed for new appointments.");
         StaffAppointmentRules.ValidateDuties(expectedRole, request.Allows, request.Denies);
-        StaffAppointmentRules.ValidateDates(request.StartsAt, request.EndsAt, request.AcceptBy, request.ReviewDueAt, clock.GetUtcNow());
+        // The form no longer asks for an acceptance deadline (owner, 2 December 2026); it is computed here, and fixed by the
+        // operation's first attempt (the fingerprint holds the request as sent, so a retry reads the saved appointment).
+        var acceptBy = request.AcceptBy ?? StaffAppointmentRules.DefaultAcceptBy(clock.GetUtcNow(), request.EndsAt);
+        StaffAppointmentRules.ValidateDates(request.StartsAt, request.EndsAt, acceptBy, request.ReviewDueAt, clock.GetUtcNow());
         var account = Guard.Id(request.AccountId);
         if (account == actor.AccountId || !await accounts.IsActiveVerifiedAsync(account, ct))
             throw new DomainException("nominee_unavailable", "Invite another existing active verified account.");
@@ -78,10 +83,14 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             request.ReviewDueAt,
             request.IsHead,
             request.Reason,
-            request.EvidenceReference
+            request.EvidenceReference,
+            request.EvidenceKind,
+            request.EvidenceFileId,
+            request.Restrictions
         }, clock, actingAppointmentId: bishop.Acting);
         if (await records.ReplayAsync<StaffAppointment>(context.Scope, operation, ct) is { } prior)
             return View((await ReadAsync(context.Scope, archdioceseId, parishId, prior.Id, ct)).Value, context.Name, true);
+        var evidenceText = await evidenceFiles.DescribeAsync(archdioceseId, request.EvidenceKind, request.EvidenceFileId, request.EvidenceReference, ct);
         var value = new StaffAppointment
         {
             Id = operation.Id,
@@ -94,13 +103,16 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             Denies = request.Denies.Order(StringComparer.Ordinal).ToArray(),
             StartsAt = request.StartsAt,
             EndsAt = request.EndsAt,
-            AcceptBy = request.AcceptBy,
+            AcceptBy = acceptBy,
             ReviewDueAt = request.ReviewDueAt,
             InvitedBy = actor.AccountId,
             InvitedAt = clock.GetUtcNow(),
             AuthorizingBishopAppointmentId = bishop.Authority,
             Reason = Guard.Text(request.Reason, "Appointment reason", 2000),
-            EvidenceReference = Guard.Text(request.EvidenceReference, "Actual appointment evidence", 500),
+            EvidenceReference = evidenceText,
+            EvidenceKind = request.EvidenceKind,
+            EvidenceFileId = request.EvidenceFileId is { } file ? Guard.Id(file) : null,
+            Restrictions = string.IsNullOrWhiteSpace(request.Restrictions) ? null : Guard.Text(request.Restrictions, "Restrictions", 1000),
             HeadStartsAt = request.IsHead ? request.StartsAt : null,
             HeadEndsAt = request.IsHead ? request.EndsAt : null
         };
@@ -215,7 +227,8 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         var bishop = await FreshAuthorityAsync(archdioceseId, request.CurrentPassword, request.CurrentCode, ct);
         var context = await ContextAsync(archdioceseId, parishId, ct);
         var operation = Operation.Create(request.OperationId, actor.AccountId,
-            new { Kind = "staff.head.designate", ArchdioceseId = archdioceseId, ParishId = parishId, Id = id, request.Version, request.StartsAt, request.EndsAt, request.Reason, request.EvidenceReference },
+            new { Kind = "staff.head.designate", ArchdioceseId = archdioceseId, ParishId = parishId, Id = id, request.Version, request.StartsAt, request.EndsAt, request.Reason, request.EvidenceReference,
+                request.EvidenceKind, request.EvidenceFileId },
             clock, actingAppointmentId: bishop.Acting);
         if (await records.ReplayAsync<StaffAppointment>(context.Scope, operation, ct) is { } prior)
             return View((await ReadAsync(context.Scope, archdioceseId, parishId, prior.Id, ct)).Value, context.Name, true);
@@ -229,7 +242,8 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             || request.EndsAt is { } end && Guard.Utc(end) <= start
             || value.EndsAt is { } last && (request.EndsAt is null || request.EndsAt > last))
             throw new DomainException("invalid_head_period", "Use a nonhistorical head period within the accepted priest appointment.");
-        var change = HeadChange(operation.Id, value, request.Reason, request.EvidenceReference);
+        var change = HeadChange(operation.Id, value, request.Reason,
+            await evidenceFiles.DescribeAsync(archdioceseId, request.EvidenceKind, request.EvidenceFileId, request.EvidenceReference, ct));
         value.HeadStartsAt = start;
         value.HeadEndsAt = request.EndsAt;
         change.NewStartsAt = start;
@@ -243,7 +257,8 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         var bishop = await FreshAuthorityAsync(archdioceseId, request.CurrentPassword, request.CurrentCode, ct);
         var context = await ContextAsync(archdioceseId, parishId, ct);
         var operation = Operation.Create(request.OperationId, actor.AccountId,
-            new { Kind = "staff.head.end", ArchdioceseId = archdioceseId, ParishId = parishId, Id = id, request.Version, request.EndsAt, request.Reason, request.EvidenceReference },
+            new { Kind = "staff.head.end", ArchdioceseId = archdioceseId, ParishId = parishId, Id = id, request.Version, request.EndsAt, request.Reason, request.EvidenceReference,
+                request.EvidenceKind, request.EvidenceFileId },
             clock, actingAppointmentId: bishop.Acting);
         if (await records.ReplayAsync<StaffAppointment>(context.Scope, operation, ct) is { } prior)
             return View((await ReadAsync(context.Scope, archdioceseId, parishId, prior.Id, ct)).Value, context.Name, true);
@@ -253,7 +268,8 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         if (!value.HasHeadPeriod || !value.ReservesPeriod || end < clock.GetUtcNow() || end < value.HeadStartsAt
             || value.HeadEndsAt is { } last && end > last || value.EndsAt is { } roleEnd && end > roleEnd)
             throw new DomainException("invalid_head_period", "Explicitly end or cancel the reserved head period without extending it or backdating changes.");
-        var change = HeadChange(operation.Id, value, request.Reason, request.EvidenceReference);
+        var change = HeadChange(operation.Id, value, request.Reason,
+            await evidenceFiles.DescribeAsync(archdioceseId, request.EvidenceKind, request.EvidenceFileId, request.EvidenceReference, ct));
         value.HeadEndsAt = end;
         change.NewStartsAt = value.HeadStartsAt;
         change.NewEndsAt = end;
@@ -272,19 +288,41 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         }
         else
             bishopView = await access.RequireReaderAsync(archdioceseId, parishId, ct);
-        return new Versioned<StaffAppointmentDto> { Value = View(row.Value, context.Name, bishopView), Version = row.Version };
+        var view = View(row.Value, context.Name, bishopView);
+        view.AccountName = (await NamesAsync([row.Value.AccountId], ct)).GetValueOrDefault(row.Value.AccountId);
+        return new Versioned<StaffAppointmentDto> { Value = view, Version = row.Version };
     }
 
     public async Task<Page<Versioned<StaffAppointmentDto>>> ListAsync(string archdioceseId, string? parishId, int size, string? cursor, CancellationToken ct)
     {
         var bishopView = await access.RequireReaderAsync(archdioceseId, parishId, ct);
-        var context = await ContextAsync(archdioceseId, parishId, ct);
+        var context = await ContextAsync(archdioceseId, parishId, ct, explain: true);
         var page = await records.PageAsync<StaffAppointment>(context.Scope, "staffAppointment", size, cursor, ct);
+        // Those who read the list see each appointee's name, not an account reference (owner, 2 December 2026).
+        var names = await NamesAsync(page.Items.Select(row => row.Value.AccountId), ct);
         return new Page<Versioned<StaffAppointmentDto>>
         {
-            Items = page.Items.Select(row => new Versioned<StaffAppointmentDto> { Value = View(row.Value, context.Name, bishopView), Version = row.Version }).ToArray(),
+            Items = page.Items.Select(row =>
+            {
+                var view = View(row.Value, context.Name, bishopView);
+                view.AccountName = names.GetValueOrDefault(row.Value.AccountId);
+                return new Versioned<StaffAppointmentDto> { Value = view, Version = row.Version };
+            }).ToArray(),
             ContinuationToken = page.ContinuationToken
         };
+    }
+
+    // Display name, else username, of each account on one bounded page; an account that no longer exists has no name.
+    private async Task<Dictionary<string, string>> NamesAsync(IEnumerable<string> ids, CancellationToken ct)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var id in ids.Distinct(StringComparer.Ordinal).Take(100))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (await users.FindByIdAsync(id) is { } user)
+                names[id] = string.IsNullOrWhiteSpace(user.DisplayName) ? user.UserName ?? string.Empty : user.DisplayName;
+        }
+        return names;
     }
 
     public async Task<AppointmentWorkspaceDto> WorkspaceAsync(string archdioceseId, string? parishId, string id, CancellationToken ct)
@@ -346,7 +384,9 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         return issuer;
     }
 
-    private async Task<AppointmentScope> ContextAsync(string archdioceseId, string? parishId, CancellationToken ct)
+    // explain: only after the caller's authority over the archdiocese is checked, a church that is not under this archdiocese is
+    // named as such (the owner saw only "The appointment is unavailable" when appointing a priest to a church of another archdiocese).
+    private async Task<AppointmentScope> ContextAsync(string archdioceseId, string? parishId, CancellationToken ct, bool explain = false)
     {
         var organization = await parishes.GetArchdioceseAsync(archdioceseId, ct) ?? throw Missing();
         if (!organization.Value.Verified)
@@ -362,7 +402,9 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             };
         var parish = await parishes.GetAsync(parishId, ct) ?? throw Missing();
         if (parish.Value.JurisdictionArchdioceseId != archdioceseId)
-            throw Missing();
+            throw explain
+                ? new DomainException("parish_not_in_archdiocese", "This church is not under this archdiocese. Place it under the archdiocese first (Organizations), then appoint its priest.", FailureKind.Conflict)
+                : Missing();
         return new AppointmentScope
         {
             Scope = StaffAppointmentAccess.Scope(archdioceseId, parishId),
@@ -478,8 +520,11 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             HeadStartsAt = value.HeadStartsAt,
             HeadEndsAt = value.HeadEndsAt,
             Reason = value.Reason,
+            Restrictions = value.Restrictions,
             LastActionReason = value.LastActionReason,
-            EvidenceReference = evidence ? value.EvidenceReference : null
+            EvidenceReference = evidence ? value.EvidenceReference : null,
+            EvidenceKind = evidence ? value.EvidenceKind : null,
+            EvidenceFileId = evidence ? value.EvidenceFileId : null
         };
     }
 

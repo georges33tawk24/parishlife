@@ -1,5 +1,6 @@
 // Purpose: requests a bishop-authorized staff invitation with explicitly scoped duties and private fresh proofs.
-// Main members: OperationId, ScopeVersion, AccountId, Role, Allows, Denies, StartsAt and related workflow state.
+// Main members: OperationId, ScopeVersion, AccountId, Role, Allows, Denies, Restrictions, StartsAt/EndsAt, optional AcceptBy/ReviewDueAt,
+// the evidence choice (EvidenceKind with EvidenceFileId, or a typed EvidenceReference) and the fresh proofs.
 
 using System.ComponentModel.DataAnnotations;
 using ParishLife.Api.Models.Enums;
@@ -32,11 +33,17 @@ public class InviteStaffAppointmentDto
     [MaxLength(64)]
     public string[] Denies { get; set; } = Array.Empty<string>();
 
+    // One optional note of what the appointee may not do (owner, 2 December 2026), in place of a list of denied duties.
+    [StringLength(1000)]
+    public string? Restrictions { get; set; } = null;
+
     public DateTimeOffset StartsAt { get; set; }
 
     public DateTimeOffset? EndsAt { get; set; }
 
-    public DateTimeOffset AcceptBy { get; set; }
+    // Optional (owner, 2 December 2026: no "accept by" or "review due" on the form): the nominee then has 14 days to answer
+    // (less when the appointment ends sooner), and without a review date the appointment is reviewed at its end.
+    public DateTimeOffset? AcceptBy { get; set; }
 
     public DateTimeOffset? ReviewDueAt { get; set; }
 
@@ -46,9 +53,14 @@ public class InviteStaffAppointmentDto
     [StringLength(2000)]
     public string Reason { get; set; } = string.Empty;
 
-    [Required]
+    // Older clients type a reference; the form chooses Verbal, Document or Both and attaches the document (EvidenceFileId).
     [StringLength(500)]
-    public string EvidenceReference { get; set; } = string.Empty;
+    public string? EvidenceReference { get; set; } = null;
+
+    [EnumDataType(typeof(AppointmentEvidenceKind))]
+    public AppointmentEvidenceKind? EvidenceKind { get; set; } = null;
+
+    public Guid? EvidenceFileId { get; set; } = null;
 
     [Required]
     [StringLength(200)]
