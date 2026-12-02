@@ -316,26 +316,47 @@ export function Auth({ enter, error = '', onLanguage }) {
   }, []);
   /* Ask for an email code. The reply is the same whether or not the address belongs to an account waiting for one. */
   const fresh = useRef(null); // { email, password } from this sign-up, in memory only, until the code is accepted
-  const sendCode = async () => {
-    const email = String(new FormData(form.current).get('email') || '').trim();
+  const sentNote = afterSignUp =>
+    afterSignUp
+      ? t(
+          'If this email is new, your account is created and a code is on its way to it. It works for 15 minutes. Already have an account with this email? Sign in, or reset your password.',
+          'إن كان هذا البريد جديداً فقد أُنشئ حسابك والرمز في الطريق إليه، ويصلح ١٥ دقيقة. لديك حساب بهذا البريد من قبل؟ ادخل، أو أعد تعيين كلمة المرور.'
+        )
+      : t(
+          'If an account with this email is waiting to be verified, a code is on its way. It works for 15 minutes. No email? Create the account first under “Sign up”. Already verified? Sign in, or reset your password.',
+          'إن كان حساب بهذا البريد ينتظر التحقّق فالرمز في الطريق، ويصلح ١٥ دقيقة. لم يصلك شيء؟ أنشئ الحساب أولاً من «حساب جديد». تحقّقت من قبل؟ ادخل، أو أعد تعيين كلمة المرور.'
+        );
+  const sendCode = async (typed = '', afterSignUp = false) => {
+    const email = String(typed || new FormData(form.current).get('email') || '').trim();
     if (!email) return setAlert(t('Enter the email address of your account.', 'أدخل البريد الإلكتروني لحسابك.'));
     if (pending()) return setAlert(notChecked());
-    setBusy({ ...busy, code: true });
+    setBusy(b => ({ ...b, code: true }));
     setAlert('');
     try {
       await requestVerificationCode(email, check.current?.token);
-      setVerify({ sent: true });
-      setNote(
-        t(
-          'If an account with this email is waiting to be verified, a code is on its way. It works for 15 minutes. No email? Create the account first under “Sign up”, then send the code. Already verified? Sign in, or reset your password.',
-          'إن كان حساب بهذا البريد ينتظر التحقّق فالرمز في الطريق، ويصلح ١٥ دقيقة. لم يصلك شيء؟ أنشئ الحساب أولاً من «حساب جديد» ثم أرسل الرمز. تحقّقت من قبل؟ ادخل، أو أعد تعيين كلمة المرور.'
-        )
-      );
+      setVerify(x => ({ ...(x || {}), sent: true }));
+      setNote(sentNote(afterSignUp));
     } catch (err) {
       setAlert(err.message);
     }
-    setBusy({ ...busy, code: false });
+    setBusy(b => ({ ...b, code: false }));
     check.current?.reset();
+  };
+  /* Right after "Create account" the first code is sent without a press (owner, 2 December 2026). The sign-up spent the
+     bot check's token, so with Turnstile on this waits for the check to pass again (usually on its own, in a second or
+     two); if it asks the person for something, the note says so and "Send a new code" sends it once the check is done. */
+  const sendFirstCode = async email => {
+    for (let waited = 0; pending() && waited < 30000; waited += 250) await new Promise(ok => setTimeout(ok, 250));
+    if (pending()) {
+      setNote(
+        t(
+          'Your account is created if this email is new. Complete the check below, then press “Send a new code” to get your code by email.',
+          'إن كان هذا البريد جديداً فقد أُنشئ حسابك. أكمل التحقّق أدناه، ثم اضغط «إرسال رمز جديد» ليصلك الرمز بالبريد.'
+        )
+      );
+      return;
+    }
+    await sendCode(email, true);
   };
   /* Forgotten password: the reply is the same whether or not the address belongs to an account. */
   const sendResetCode = async () => {
@@ -367,14 +388,14 @@ export function Auth({ enter, error = '', onLanguage }) {
     setBusy({ ...busy, submit: true });
     setAlert('');
     try {
-      if (up) {
+      if (up && !verify) {
         for (const input of f.querySelectorAll('[required]'))
           if (!String(input.value).trim()) {
             input.focus();
             throw new Error(t('Fill in every field marked as required.', 'املأ كل الحقول المطلوبة.'));
           }
-        if (q.password.length < 16)
-          throw new Error(t('Choose a password of at least 16 characters.', 'اختر كلمة مرور من ١٦ حرفاً على الأقل.'));
+        if (q.password.length < 8)
+          throw new Error(t('Choose a password of at least 8 characters.', 'اختر كلمة مرور من ٨ أحرف على الأقل.'));
         if (q.password !== q.confirmPassword)
           throw new Error(t('The passwords do not match.', 'كلمتا المرور غير متطابقتين.'));
         if (!q.ageConfirmed) throw new Error(ageNeeded());
@@ -389,28 +410,28 @@ export function Auth({ enter, error = '', onLanguage }) {
         setBusy({ ...busy, submit: false });
         check.current?.reset();
         if (features.verification) {
-          /* the code is asked for on the next screen, with a fresh bot check: a check token works once. The new password stays only
-             in this screen's memory, so the person is signed in once the code is accepted (never stored). */
-          fresh.current = { email: q.email.trim(), password: q.password };
-          setVerify({ sent: false });
-          setNote(
-            t(
-              'If this email is new, your account is created: press “Send code” to get a code by email, then enter it here. Already have an account with this email? Sign in, or use “Forgot password”.',
-              'إن كان هذا البريد جديداً فقد أُنشئ حسابك: اضغط «إرسال الرمز» ليصلك رمز بالبريد، ثم أدخله هنا. لديك حساب بهذا البريد من قبل؟ ادخل، أو استعمل «نسيت كلمة المرور».'
-            )
-          );
-        } else
-          setNote(
-            t(
-              'Thank you. Once this account is verified, sign in here with your email and password.',
-              'شكراً. بعد التحقّق من الحساب، ادخل هنا ببريدك وكلمة المرور.'
-            )
-          );
+          /* The code step opens here, on the sign-up tab, and the first code goes out by itself (owner, 2 December 2026). A check
+             token works once, so it waits for a fresh one. The new password stays only in this screen's memory, so the person is
+             signed in once the code is accepted (never stored). */
+          const email = q.email.trim();
+          fresh.current = { email, password: q.password };
+          state.values = { ...state.values, email };
+          setVerify({ sent: false, signUp: true });
+          setNote(t('Sending your code…', 'جارٍ إرسال الرمز…'));
+          sendFirstCode(email);
+          return;
+        }
+        setNote(
+          t(
+            'Thank you. Once this account is verified, sign in here with your email and password.',
+            'شكراً. بعد التحقّق من الحساب، ادخل هنا ببريدك وكلمة المرور.'
+          )
+        );
         return switchTab('login');
       }
       if (reset) {
-        if (String(q.password || '').length < 16)
-          throw new Error(t('Choose a password of at least 16 characters.', 'اختر كلمة مرور من ١٦ حرفاً على الأقل.'));
+        if (String(q.password || '').length < 8)
+          throw new Error(t('Choose a password of at least 8 characters.', 'اختر كلمة مرور من ٨ أحرف على الأقل.'));
         await confirmPasswordReset({
           email: q.email.trim(),
           code: q.code.trim(),
@@ -439,6 +460,7 @@ export function Auth({ enter, error = '', onLanguage }) {
             check.current?.reset();
             if (result.twoFactor) {
               setChallenge(result.twoFactor);
+              if (up) switchTab('login'); // the authenticator step is drawn on the sign-in tab
               return setBusy({ ...busy, submit: false });
             }
             leave();
@@ -454,6 +476,7 @@ export function Auth({ enter, error = '', onLanguage }) {
             'تم التحقّق من بريدك. ادخل ببريدك وكلمة المرور.'
           )
         );
+        if (up) switchTab('login');
         return setBusy({ ...busy, submit: false });
       }
       if (challenge) await completeTwoFactor(challenge, q.code);
@@ -485,6 +508,47 @@ export function Auth({ enter, error = '', onLanguage }) {
       check.current?.reset();
     }
   };
+
+  /* The email-code step, after "Create account" (on the sign-up tab) or from "Verify my email with a code" (sign-in tab):
+     what happened first, then the email with "Send a new code" beside it, the code, and the Verify button right under them. */
+  const verifyStep = () => (
+    <div className="af-verify">
+      {note ? (
+        <p className="af-help af-verify-note" role="status" data-verify-note>
+          {note}
+        </p>
+      ) : null}
+      <div className="af-with-link">
+        {field('email', t('Email', 'البريد الإلكتروني'), 'email', {
+          autoFocus: !verify.signUp,
+          required: true,
+          autoComplete: 'email',
+          maxLength: 254,
+          dir: 'ltr',
+          autoCapitalize: 'none',
+          spellCheck: 'false'
+        })}
+        <button
+          type="button"
+          className="af-link af-side"
+          data-send-code
+          disabled={busy.code}
+          onClick={() => sendCode('', !!verify.signUp)}
+        >
+          {verify.sent || verify.signUp ? t('Send a new code', 'إرسال رمز جديد') : t('Send code', 'إرسال الرمز')}
+        </button>
+      </div>
+      {field('code', t('Code from your email', 'الرمز الذي وصلك بالبريد'), 'text', {
+        autoFocus: !!verify.signUp,
+        required: true,
+        inputMode: 'numeric',
+        autoComplete: 'one-time-code',
+        minLength: 6,
+        maxLength: 12,
+        dir: 'ltr'
+      })}
+    </div>
+  );
 
   return (
     <div id="app" className={'account-auth' + (first ? ' is-first' : '')}>
@@ -520,7 +584,13 @@ export function Auth({ enter, error = '', onLanguage }) {
                 </button>
               </div>
             </div>
-            <h1>{up ? t('Create your account', 'إنشاء حساب') : t('Welcome back', 'أهلاً بعودتك')}</h1>
+            <h1>
+              {up && verify
+                ? t('Confirm your email', 'أكّد بريدك الإلكتروني')
+                : up
+                  ? t('Create your account', 'إنشاء حساب')
+                  : t('Welcome back', 'أهلاً بعودتك')}
+            </h1>
             <p className="auth-lede">
               {up
                 ? t(
@@ -539,7 +609,9 @@ export function Auth({ enter, error = '', onLanguage }) {
               <span className="auth-tabs-ink" aria-hidden="true" ref={ink}></span>
             </div>
             <form id="account-auth-form" className="auth-form" ref={form} onSubmit={submit} key={tab}>
-              {up ? (
+              {up && verify ? (
+                verifyStep()
+              ) : up ? (
                 <>
                   <div className="af-row">
                     {field('firstName', t('First name', 'الاسم'), 'text', {
@@ -566,23 +638,23 @@ export function Auth({ enter, error = '', onLanguage }) {
                   <div className="af-row">
                     {field('password', t('Create password', 'إنشاء كلمة مرور'), 'password', {
                       required: true,
-                      minLength: 16,
+                      minLength: 8,
                       maxLength: 200,
                       autoComplete: 'new-password',
                       'aria-describedby': 'af-rules'
                     })}
                     {field('confirmPassword', t('Confirm password', 'تأكيد كلمة المرور'), 'password', {
                       required: true,
-                      minLength: 16,
+                      minLength: 8,
                       maxLength: 200,
                       autoComplete: 'new-password'
                     })}
                   </div>
                   {/* The password rules tick themselves off as they are met. */}
                   <ul className="af-rules" id="af-rules" style={{ '--i': n++ }}>
-                    <li data-rule="length" className={pass.password.length >= 16 ? 'is-met' : undefined}>
+                    <li data-rule="length" className={pass.password.length >= 8 ? 'is-met' : undefined}>
                       <Tick />
-                      {t('At least 16 characters', '١٦ حرفاً على الأقل')}
+                      {t('At least 8 characters', '٨ أحرف على الأقل')}
                     </li>
                     <li data-rule="match" className={pass.again && pass.again === pass.password ? 'is-met' : undefined}>
                       <Tick />
@@ -636,7 +708,7 @@ export function Auth({ enter, error = '', onLanguage }) {
                       })}
                       {field('password', t('New password', 'كلمة المرور الجديدة'), 'password', {
                         required: true,
-                        minLength: 16,
+                        minLength: 8,
                         maxLength: 200,
                         autoComplete: 'new-password'
                       })}
@@ -654,41 +726,7 @@ export function Auth({ enter, error = '', onLanguage }) {
                       </p>
                     </>
                   ) : verify ? (
-                    <>
-                      {field('email', t('Email', 'البريد الإلكتروني'), 'email', {
-                        autoFocus: true,
-                        required: true,
-                        autoComplete: 'email',
-                        maxLength: 254,
-                        dir: 'ltr',
-                        autoCapitalize: 'none',
-                        spellCheck: 'false'
-                      })}
-                      <p className="af-help">
-                        <button
-                          type="button"
-                          className="af-link"
-                          data-send-code
-                          disabled={busy.code}
-                          onClick={sendCode}
-                        >
-                          {verify.sent ? t('Send a new code', 'إرسال رمز جديد') : t('Send code', 'إرسال الرمز')}
-                        </button>
-                      </p>
-                      {field('code', t('Code from your email', 'الرمز الذي وصلك بالبريد'), 'text', {
-                        required: true,
-                        inputMode: 'numeric',
-                        autoComplete: 'one-time-code',
-                        minLength: 6,
-                        maxLength: 12,
-                        dir: 'ltr'
-                      })}
-                      <p className="af-help">
-                        <button type="button" className="af-link" onClick={() => setVerify(null)}>
-                          {t('Back to sign in', 'العودة إلى الدخول')}
-                        </button>
-                      </p>
-                    </>
+                    verifyStep()
                   ) : challenge ? (
                     <>
                       {/* a step that replaces the form takes the focus with it, or the keyboard is left on the page */}
@@ -798,7 +836,7 @@ export function Auth({ enter, error = '', onLanguage }) {
                 </>
               )}
               <div className="af-turnstile" data-turnstile hidden ref={box}></div>
-              <p className="af-help" role="status" hidden={!note || up}>
+              <p className="af-help" role="status" hidden={!note || up || !!verify}>
                 {note}
               </p>
               <p className="auth-error" role="alert" data-error hidden={!alert}>
@@ -811,14 +849,21 @@ export function Auth({ enter, error = '', onLanguage }) {
                 disabled={busy.submit || busy.provider}
                 aria-busy={busy.submit || undefined}
               >
-                {up
-                  ? t('Create account', 'إنشاء الحساب')
-                  : reset
-                    ? t('Set new password', 'تعيين كلمة المرور الجديدة')
-                    : verify
-                      ? t('Verify email', 'تحقّق من البريد')
+                {verify
+                  ? t('Verify email', 'تحقّق من البريد')
+                  : up
+                    ? t('Create account', 'إنشاء الحساب')
+                    : reset
+                      ? t('Set new password', 'تعيين كلمة المرور الجديدة')
                       : t('Sign in', 'تسجيل الدخول')}
               </button>
+              {verify ? (
+                <p className="af-help af-verify-back">
+                  <button type="button" className="af-link" onClick={() => setVerify(null)}>
+                    {up ? t('Back to sign up', 'العودة إلى إنشاء الحساب') : t('Back to sign in', 'العودة إلى الدخول')}
+                  </button>
+                </p>
+              ) : null}
             </form>
             {!verify && !challenge && !reset && ((!up && passkeys) || features.external.length) ? (
               <>
@@ -882,10 +927,18 @@ export function Auth({ enter, error = '', onLanguage }) {
             </a>
             <p className="af-help auth-legal">
               {up ? t('By creating an account you accept the ', 'بإنشاء حساب توافق على ') : t('Read the ', 'اقرأ ')}
-              <a href={isAr() ? 'terms.html?lang=ar' : 'terms.html?lang=en'}>{t('terms of use', 'شروط الاستخدام')}</a>
+              {/* real links to the pages, opened beside the form so what was typed is not lost */}
+              <a href={isAr() ? 'terms.html?lang=ar' : 'terms.html?lang=en'} target="_blank" rel="noopener" data-terms>
+                {t('Terms of use', 'شروط الاستخدام')}
+              </a>
               {t(' and the ', ' و')}
-              <a href={isAr() ? 'privacy.html?lang=ar' : 'privacy.html?lang=en'}>
-                {t('privacy policy', 'سياسة الخصوصية')}
+              <a
+                href={isAr() ? 'privacy.html?lang=ar' : 'privacy.html?lang=en'}
+                target="_blank"
+                rel="noopener"
+                data-privacy
+              >
+                {t('Privacy policy', 'سياسة الخصوصية')}
               </a>
               .
             </p>
