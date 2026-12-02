@@ -1,7 +1,8 @@
 // Purpose: verifies the chat-app behaviour of the parish inbox through real local services and storage: one chat per person, the delivered
-// and read ticks, voice notes (checked by content, private to the conversation) and voice/video calls (one person, rung only where online).
+// and read ticks, voice notes (checked by content, private to the conversation) and voice/video calls (one person, rung only where online,
+// and only the kinds the parish allows).
 // Main tests: A_second_message_to_the_same_person_joins_their_chat, Ticks_follow_the_other_side, Voice_notes_are_checked_and_private,
-// Calls_ring_one_person_and_leave_a_missed_call.
+// Calls_ring_one_person_and_leave_a_missed_call, A_parish_can_turn_video_and_voice_calls_off.
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -204,7 +205,7 @@ public class InboxChatTests
         IConfiguration Settings(params (string Key, string Value)[] pairs) =>
             new ConfigurationBuilder().AddInMemoryCollection(pairs.ToDictionary(p => p.Key, p => (string?)p.Value)).Build();
         var turn = Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"), ("Calls:TurnSecret", "test-shared-secret"));
-        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, null!, null!, null!, NullLogger<CallService>.Instance);
+        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, null!, null!, null!, NullLogger<CallService>.Instance, null!);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turns:turn.example.org:5349"], server.Urls);
@@ -240,7 +241,7 @@ public class InboxChatTests
                 Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json")
             };
         });
-        var calls = new CallService(null!, null!, null!, clock, settings, null!, new OneClient(cloudflare), null!, null!, null!, NullLogger<CallService>.Instance);
+        var calls = new CallService(null!, null!, null!, clock, settings, null!, new OneClient(cloudflare), null!, null!, null!, NullLogger<CallService>.Instance, null!);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], server.Urls);
@@ -305,7 +306,8 @@ public class InboxChatTests
             }), f.Clock, NullLogger<WebPushSender>.Instance);
         var calls = new CallService(x.Inbox, x.Live, f.Services.GetRequiredService<ParishLife.Api.Interfaces.Services.Common.ICurrentActor>(), f.Clock,
             new ConfigurationBuilder().Build(), null!, null!, f.Services.GetRequiredService<DeliveryService>(), sender,
-            f.Services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserStore<ParishLife.Api.Identity.ParishUser>>(), NullLogger<CallService>.Instance);
+            f.Services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserStore<ParishLife.Api.Identity.ParishUser>>(), NullLogger<CallService>.Instance,
+            f.Services.GetRequiredService<ParishCallSettingsService>());
 
         Assert.False(x.Live.Online(member));
         var call = await calls.PlaceAsync(x.Parish, chat.Id, new PlaceCallDto { Sdp = "v=0 offer" }, default);
@@ -378,6 +380,56 @@ public class InboxChatTests
         Assert.Empty(x.Live.Calls);
         Assert.Equal("Missed voice call", (await x.Inbox.MessagesAsync(x.Parish, chat.Id, default)).Last().Body);
         x.Live.Unsubscribe(member, tab);
+    }
+
+    [Fact]
+    public async Task A_parish_can_turn_video_and_voice_calls_off()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var member = await LinkedMemberAsync(x);
+        var switches = f.Services.GetRequiredService<ParishCallSettingsService>();
+        SetParishCallSettingsDto Set(string version, bool video, bool voice) =>
+            new() { OperationId = Guid.NewGuid(), Version = version, VideoCalls = video, VoiceCalls = voice };
+
+        f.As(x.Office);
+        var chat = await x.Inbox.StartAsync(x.Parish, Start(null, "Hi", member), default);
+        var seen = await switches.ForConversationAsync(x.Parish, chat.Id, default);
+        Assert.True(seen.VideoCalls && seen.VoiceCalls); // never set: both allowed, as before
+        // the office manages communications, not the parish's settings
+        await Assert.ThrowsAsync<DomainException>(() => switches.GetAsync(x.Parish, default));
+        await Assert.ThrowsAsync<DomainException>(() => switches.SetAsync(x.Parish, Set("", false, true), default));
+
+        f.As(f.FirstAdmin);
+        var defaults = await switches.GetAsync(x.Parish, default);
+        Assert.Null(defaults.Value.UpdatedAt);
+        var videoOff = await switches.SetAsync(x.Parish, Set(defaults.Version, false, true), default);
+        Assert.False(videoOff.Value.VideoCalls);
+        Assert.True(videoOff.Value.VoiceCalls);
+
+        f.As(x.Office);
+        var refused = await Assert.ThrowsAsync<DomainException>(() =>
+            x.Calls.PlaceAsync(x.Parish, chat.Id, new PlaceCallDto { Video = true, Sdp = "v=0" }, default));
+        Assert.Equal("calls_disabled", refused.Code);
+        Assert.Equal("Video calls are turned off in this parish.", refused.Message);
+        Assert.Empty(x.Live.Calls); // nothing rang
+        Assert.False((await x.Calls.PlaceAsync(x.Parish, chat.Id, new PlaceCallDto { Sdp = "v=0" }, default)).Ringing); // voice still goes
+
+        f.As(f.FirstAdmin);
+        var bothOff = await switches.SetAsync(x.Parish, Set(videoOff.Version, false, false), default);
+        Assert.NotEqual(videoOff.Version, bothOff.Version);
+        var stale = await Assert.ThrowsAsync<DomainException>(() => switches.SetAsync(x.Parish, Set(videoOff.Version, true, true), default));
+        Assert.Equal("write_conflict", stale.Code);
+
+        f.As(x.Office);
+        var voice = await Assert.ThrowsAsync<DomainException>(() => x.Calls.PlaceAsync(x.Parish, chat.Id, new PlaceCallDto { Sdp = "v=0" }, default));
+        Assert.Equal("Voice calls are turned off in this parish.", voice.Message);
+        f.As(member, mfa: false);
+        Assert.False((await switches.ForConversationAsync(x.Parish, chat.Id, default)).VoiceCalls); // the member's call buttons follow them
+        var stranger = await f.CreateVerifiedMemberAsync();
+        f.As(stranger, mfa: false);
+        await Assert.ThrowsAsync<DomainException>(() => switches.ForConversationAsync(x.Parish, chat.Id, default));
     }
 
     private static async Task<Setup> CreateAsync(LocalBackendFixture f)

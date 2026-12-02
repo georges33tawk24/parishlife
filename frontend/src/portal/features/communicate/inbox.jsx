@@ -10,7 +10,7 @@
    are shown together in the list and in one thread (by parish and the other person), and a reply goes to the newest. One's own messages carry ticks: one when
    stored, two when the other side's inbox showed it, two in colour when they opened it. A microphone records a voice
    note (stored privately with the conversation). A chat with one person has voice and video call buttons
-   (features/communicate/calls.jsx). Office staff may write to one parishioner of the open parish from New message
+   (features/communicate/calls.jsx), each shown only while the parish allows that kind of call. Office staff may write to one parishioner of the open parish from New message
    (#/inbox/new opens it there), besides the person's own page.
    A conversation opens with the whole thread, both sides, and the reply box; #/inbox/{parish}/{conversation}
    (members: #/mymessages/...), the link a new-message notice carries, opens that conversation directly. The
@@ -45,7 +45,14 @@ import {
 import { useSubmit } from './messaging-dialogs.jsx';
 import { loadNames, nameOf } from '../../model/names.js';
 import { onLive, onPush } from '../../model/live.js';
-import { attachmentURL, can, postAttachment, postVoice, voiceURL } from '../../model/modules/communications.js';
+import {
+  attachmentURL,
+  can,
+  chatCallSettings,
+  postAttachment,
+  postVoice,
+  voiceURL
+} from '../../model/modules/communications.js';
 import { enablePush, loadChannels, pushSupported } from '../../model/notify.js';
 import { PEOPLE } from '../../model/data.js';
 import { matches } from '../../../lib/i18n.js';
@@ -717,7 +724,9 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
     // messages on their way (owner, 29 November 2026: like a chat app, a sent message shows at once with a clock; no popup)
     [outbox, setOutbox] = useState([]),
     // a photo, video or document chosen to send, shown above the box until sent or removed
-    [picked, setPicked] = useState(null);
+    [picked, setPicked] = useState(null),
+    // the parish's call switches for this chat (null until read: the buttons wait rather than flash)
+    [switches, setSwitches] = useState(null);
   const scroller = useRef(null),
     input = useRef(null);
   const shown = list ? [...list, ...outbox] : null; // the thread and the messages still on their way
@@ -869,6 +878,17 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
   /* a call is with one person: a direct chat, or staff with the member of an office chat */
   const others = (c.participantAccountIds || []).filter(id => id !== me);
   const callable = others.length === 1 && (c.kind === 'Direct' || !(c.participantAccountIds || []).includes(me));
+  /* the parish may turn video or voice calls off (Settings > Calls); a failed read leaves the buttons, and the API decides */
+  useEffect(() => {
+    if (!callable) return;
+    let live = true;
+    setSwitches(null);
+    chatCallSettings(c.parishId, c.id).then(
+      s => live && setSwitches(s),
+      () => live && setSwitches({ videoCalls: true, voiceCalls: true })
+    );
+    return () => void (live = false);
+  }, [c.parishId, c.id, callable]);
   const call = video =>
     startCall({ parishId: c.parishId, conversationId: c.id, name: who.name, peer: others[0], video });
   return (
@@ -892,28 +912,32 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
           </p>
         </div>
         <div className="mail-head-acts">
-          {callable ? (
+          {callable && switches ? (
             <>
-              <button
-                type="button"
-                className="btn btn-ghost btn-dense"
-                onClick={() => call(false)}
-                aria-label={L('Voice call', 'مكالمة صوتية')}
-                title={L('Voice call', 'مكالمة صوتية')}
-                data-call-voice=""
-              >
-                <Icon name="phone" size={16} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-dense"
-                onClick={() => call(true)}
-                aria-label={L('Video call', 'مكالمة فيديو')}
-                title={L('Video call', 'مكالمة فيديو')}
-                data-call-video=""
-              >
-                <Icon name="video" size={16} />
-              </button>
+              {switches.voiceCalls ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-dense"
+                  onClick={() => call(false)}
+                  aria-label={L('Voice call', 'مكالمة صوتية')}
+                  title={L('Voice call', 'مكالمة صوتية')}
+                  data-call-voice=""
+                >
+                  <Icon name="phone" size={16} />
+                </button>
+              ) : null}
+              {switches.videoCalls ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-dense"
+                  onClick={() => call(true)}
+                  aria-label={L('Video call', 'مكالمة فيديو')}
+                  title={L('Video call', 'مكالمة فيديو')}
+                  data-call-video=""
+                >
+                  <Icon name="video" size={16} />
+                </button>
+              ) : null}
             </>
           ) : null}
           <button type="button" className="btn btn-ghost btn-dense" onClick={status}>
