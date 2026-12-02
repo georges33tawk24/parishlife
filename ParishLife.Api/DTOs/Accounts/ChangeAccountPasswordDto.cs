@@ -2,6 +2,7 @@
 // Main members: OperationId, CurrentPassword, NewPassword and CurrentCode; credentials are never included in operation metadata.
 
 using System.ComponentModel.DataAnnotations;
+using ParishLife.Api.Identity;
 using ParishLife.Api.Validation;
 
 namespace ParishLife.Api.DTOs.Accounts;
@@ -14,7 +15,7 @@ public class ChangeAccountPasswordDto
     [Required, StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 
-    [Required, StringLength(200, MinimumLength = 16)]
+    [Required, StringLength(200, MinimumLength = PasswordRules.MinimumLength)]
     public string NewPassword { get; set; } = string.Empty;
 
     [StringLength(12, MinimumLength = 6)]

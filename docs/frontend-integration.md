@@ -16,7 +16,7 @@ The frontend was written for the earlier Python server. It loads a whole parish 
 | --- | --- | --- |
 | Transport | Same-origin requests through the Vite proxy; anti-forgery token on every write, fetched again after sign-in and sign-out and retried once on `csrf_invalid`; ProblemDetails shown as readable messages | `GET /api/auth/csrf` |
 | Sign-in | Email or username and password; authenticator-code step when the account has two-factor | `POST /api/auth/login`, `POST /api/auth/login/mfa` |
-| Sign-up | Name, email and a password of at least 16 characters (the API's rule) | `POST /api/auth/register` |
+| Sign-up | Name, email and a password of at least 8 characters (the API's rule, owner 2 December 2026) | `POST /api/auth/register` |
 | Bot check | When the API has Turnstile on, the widget shows on sign-in and sign-up and its token goes in `X-Turnstile-Token` | `GET /api/auth/capabilities` |
 | Session | Account, parishes followed or joined, and a role per parish from the account's capacities; sign-out | `GET /api/auth/me`, `GET /api/me/parishes`, `GET /api/me/capacities`, `POST /api/auth/logout` |
 | People | List (all pages), add (form and CSV import), archive, archived list | `GET/POST /api/parishes/{id}/people`, `POST .../people/{personId}/archive` |

@@ -123,8 +123,8 @@ function AddPasswordForm({ mfa }) {
     <form data-account-add-password="" onSubmit={submit}>
       <p className="help">
         {t(
-          'Your account was made with Google or Microsoft and has no password yet. Use 16–200 characters. Every session is signed out afterwards, this one included.',
-          'أُنشئ حسابك عبر Google أو Microsoft ولا كلمة مرور له بعد. استخدم من ١٦ إلى ٢٠٠ حرف. تنتهي كل الجلسات بعد ذلك، ومنها هذه.'
+          'Your account was made with Google or Microsoft and has no password yet. Use 8–200 characters. Every session is signed out afterwards, this one included.',
+          'أُنشئ حسابك عبر Google أو Microsoft ولا كلمة مرور له بعد. استخدم من ٨ إلى ٢٠٠ حرف. تنتهي كل الجلسات بعد ذلك، ومنها هذه.'
         )}
       </p>
       {mfa?.enabled ? (
@@ -149,7 +149,7 @@ function AddPasswordForm({ mfa }) {
           name="newPassword"
           type="password"
           required
-          minLength="16"
+          minLength="8"
           maxLength="200"
           autoComplete="new-password"
         />
@@ -161,7 +161,7 @@ function AddPasswordForm({ mfa }) {
           name="confirmPassword"
           type="password"
           required
-          minLength="16"
+          minLength="8"
           maxLength="200"
           autoComplete="new-password"
         />

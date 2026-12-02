@@ -217,7 +217,8 @@ export function AccountPage() {
             </button>
           </div>
         ) : null}
-        <div className="account-grid">
+        {/* My profile takes the full width; My appearance comes near the end of the page (owner, 2 December 2026) */}
+        <div className="account-profile">
           <Panel title={t('My profile', 'ملفي')}>
             <p className="help">
               {t(
@@ -279,66 +280,76 @@ export function AccountPage() {
               <button className="btn btn-primary">{t('Save profile', 'حفظ الملف')}</button>
             </form>
           </Panel>
-          <Appearance profile={profile} store={store} />
         </div>
-        <Panel title={t('Sign-in and security', 'الدخول والأمان')}>
-          <p>
-            {t('Username', 'اسم المستخدم')}: <b>{account.username || '—'}</b>
-          </p>
-          <p>
-            {t('Email', 'البريد الإلكتروني')}: <b dir="ltr">{account.email || '—'}</b>{' '}
-            <span className="help">
-              {account.emailConfirmed ? t('Verified', 'مُتحقّق') : t('Not confirmed by a code', 'غير مؤكّد برمز')}
-            </span>
-          </p>
-          <div className="account-actions">
-            {account.hasPassword === false ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                data-add-password=""
-                onClick={() => addAccountPassword(mfa)}
-              >
-                {t('Add a password', 'إضافة كلمة مرور')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                data-change-password=""
-                onClick={() => changeAccountPassword(mfa)}
-              >
-                {t('Change password', 'تغيير كلمة المرور')}
-              </button>
-            )}
-            {features.verification ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                data-change-email=""
-                onClick={() => changeAccountEmail(mfa)}
-              >
-                {t('Change email', 'تغيير البريد الإلكتروني')}
-              </button>
-            ) : null}
-          </div>
-          {features.verification ? null : (
-            <p className="help">
-              {t(
-                'Changing the sign-in email needs a code sent by email, and this deployment has no email delivery set up yet.',
-                'يحتاج تغيير بريد الدخول إلى رمز يُرسل بالبريد، ولم يُجهَّز إرسال البريد في هذه النسخة بعد.'
+        {/* Sign-in and security: one section per subject, its heading on the side and its content beside it, divided by
+            thin lines instead of nested boxes (owner, 2 December 2026: clearer, better spaced, same content) */}
+        <div className="account-security" data-security="">
+          <Panel title={t('Sign-in and security', 'الدخول والأمان')}>
+            <div className="account-sec" data-sign-in-details="">
+              <h3>{t('Sign-in details', 'بيانات الدخول')}</h3>
+              <dl className="account-facts">
+                <dt>{t('Username', 'اسم المستخدم')}</dt>
+                <dd>
+                  <b>{account.username || '—'}</b>
+                </dd>
+                <dt>{t('Email', 'البريد الإلكتروني')}</dt>
+                <dd>
+                  <b dir="ltr">{account.email || '—'}</b>{' '}
+                  <span className="help">
+                    {account.emailConfirmed ? t('Verified', 'مُتحقّق') : t('Not confirmed by a code', 'غير مؤكّد برمز')}
+                  </span>
+                </dd>
+              </dl>
+              <div className="account-actions">
+                {account.hasPassword === false ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    data-add-password=""
+                    onClick={() => addAccountPassword(mfa)}
+                  >
+                    {t('Add a password', 'إضافة كلمة مرور')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    data-change-password=""
+                    onClick={() => changeAccountPassword(mfa)}
+                  >
+                    {t('Change password', 'تغيير كلمة المرور')}
+                  </button>
+                )}
+                {features.verification ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    data-change-email=""
+                    onClick={() => changeAccountEmail(mfa)}
+                  >
+                    {t('Change email', 'تغيير البريد الإلكتروني')}
+                  </button>
+                ) : null}
+              </div>
+              {features.verification ? null : (
+                <p className="help">
+                  {t(
+                    'Changing the sign-in email needs a code sent by email, and this deployment has no email delivery set up yet.',
+                    'يحتاج تغيير بريد الدخول إلى رمز يُرسل بالبريد، ولم يُجهَّز إرسال البريد في هذه النسخة بعد.'
+                  )}
+                </p>
               )}
-            </p>
-          )}
-          <Mfa mfa={mfa} />
-          {features.passkeys ? <Passkeys mfa={mfa} key={signature} /> : null}
-          {features.external.length ? (
-            <Providers mfa={mfa} available={features.external} hasPassword={account.hasPassword !== false} />
-          ) : null}
-          <Reach />
-          <Sessions />
-          <AccountData mfa={mfa} hasPassword={account.hasPassword !== false} />
-        </Panel>
+            </div>
+            <Mfa mfa={mfa} />
+            {features.passkeys ? <Passkeys mfa={mfa} key={signature} /> : null}
+            {features.external.length ? (
+              <Providers mfa={mfa} available={features.external} hasPassword={account.hasPassword !== false} />
+            ) : null}
+            <Reach />
+            <Sessions />
+            <AccountData mfa={mfa} hasPassword={account.hasPassword !== false} />
+          </Panel>
+        </div>
         <div data-signature="">
           <MySignature key={signature} />
           <SignerProfilePanel />
@@ -427,6 +438,7 @@ export function AccountPage() {
             })}
           </Paged>
         </Panel>
+        <Appearance profile={profile} store={store} />
       </div>
     </>
   );
