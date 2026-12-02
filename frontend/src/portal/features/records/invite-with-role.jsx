@@ -1,9 +1,11 @@
 /* Purpose: one step to invite a person to complete their account and, for the parish's controller, give them a role at the same time
    (owner decision, 23 November 2026). The person opens the private link, signs up or signs in with their own password, and the role
    applies when they accept. Priests and ministry leaders are appointed elsewhere (the bishop; the priest).
-   Main members: ROLE_PRESETS, inviteWithRole (opens the form, then shows the link), unlinkAccount (the office undoes a wrong link). */
-import { useRef, useState } from 'react';
+   Main members: ROLE_PRESETS, InvitationLink (the link, copied to the clipboard when shown, with short instructions),
+   inviteWithRole (opens the form, then shows the link), unlinkAccount (the office undoes a wrong link). */
+import { useEffect, useRef, useState } from 'react';
 import { openDrawer, openModal, toast } from '../../ui/ui.jsx';
+import { Icon } from '../../ui/icons.jsx';
 import { bus } from '../../model/store.js';
 import { DrawerForm } from '../../ui/forms.jsx';
 import { t } from '../../../lib/i18n.js';
@@ -33,39 +35,101 @@ const showLink = (p, result) => {
   link.hash = 'invite=' + new URLSearchParams({ p: session.parishId, i: result.id, t: result.token });
   openModal({
     title: t('Account invitation', 'دعوة الحساب'),
-    body: (
-      <>
-        <p>{p.lat}</p>
-        <p>
-          {t(
-            'Send this private link to the person (WhatsApp or email). They open it, sign up or sign in with their own password, and are linked to this record. The link expires after seven days.',
-            'أرسل هذا الرابط الخاص إلى الشخص (واتساب أو بريد). يفتحه ويسجّل أو يدخل بكلمة مروره الخاصة فيُربط بهذا السجل. تنتهي الدعوة بعد سبعة أيام.'
-          )}
-        </p>
-        {result.roleAllows?.length ? (
-          <p className="help">
-            {t(
-              'Their role applies when they accept. Staff must also turn on the authenticator in My account.',
-              'يُطبَّق دوره عند القبول. على الموظفين أيضاً تفعيل المصادِق في حسابي.'
-            )}
-          </p>
-        ) : null}
-        <label className="formrow">
-          <span className="label">{t('Private invitation link', 'رابط الدعوة الخاص')}</span>
-          <input className="input" readOnly defaultValue={link.href} />
-        </label>
-      </>
-    ),
+    body: <InvitationLink p={p} href={link.href} withRole={!!result.roleAllows?.length} />,
+    // "Done" sits at the end of the footer (the right in English, the left in Arabic).
     foot: (
-      <button className="btn btn-primary" data-close="">
+      <button className="btn btn-primary" data-close="" style={{ marginInlineStart: 'auto' }}>
         {t('Done', 'تم')}
       </button>
-    ),
-    onMount(el) {
-      el.querySelector('input').onclick = e => e.target.select();
-    }
+    )
   });
 };
+
+/* The link the office sends. It is copied to the clipboard as soon as it is shown; a browser that refuses (no permission,
+   or the press that created it was too long ago) leaves the link selected and the copy button at the end of the field. */
+function InvitationLink({ p, href, withRole }) {
+  const [copied, setCopied] = useState(null);
+  const field = useRef(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(href);
+      setCopied(true);
+    } catch {
+      field.current?.select();
+      setCopied(false);
+    }
+  };
+  useEffect(() => {
+    copy();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <p>
+        <b>{p.lat}</b>
+      </p>
+      <ul style={{ margin: '0 0 16px', paddingInlineStart: 20, display: 'grid', gap: 4 }}>
+        <li>
+          {t('Send', 'أرسل')} <b>{t('this private link', 'هذا الرابط الخاص')}</b>{' '}
+          {t('to the person by WhatsApp or email.', 'إلى الشخص عبر واتساب أو البريد.')}
+        </li>
+        <li>
+          {t('They open it and', 'يفتحه ثم')} <b>{t('sign up or sign in', 'يسجّل أو يدخل')}</b>{' '}
+          {t('with their own password.', 'بكلمة مروره الخاصة.')}
+        </li>
+        <li>
+          {t('Their account is then', 'يُربط حسابه عندها')} <b>{t('linked to this record', 'بهذا السجل')}</b>.
+        </li>
+        <li>
+          {t('The link', 'ينتهي الرابط')} <b>{t('expires after seven days', 'بعد سبعة أيام')}</b>.
+        </li>
+        {withRole ? (
+          <li>
+            {t('Their', 'يُطبَّق')} <b>{t('role applies when they accept', 'دوره عند القبول')}</b>
+            {t('; staff also turn on the', '، وعلى الموظفين تفعيل')} <b>{t('authenticator', 'المصادِق')}</b>{' '}
+            {t('in My account.', 'في حسابي.')}
+          </li>
+        ) : null}
+      </ul>
+      <div className="formrow">
+        <label className="label" htmlFor="invite-link">
+          {t('Private invitation link', 'رابط الدعوة الخاص')}
+        </label>
+        <div className="field">
+          <input
+            ref={field}
+            id="invite-link"
+            className="value"
+            readOnly
+            dir="ltr"
+            value={href}
+            onClick={e => e.target.select()}
+            style={{ border: 0, background: 'none', minWidth: 0, font: '400 13px/1 var(--mono)' }}
+          />
+          <button
+            type="button"
+            className="iconbtn"
+            style={{ alignSelf: 'center', marginInlineEnd: 4 }}
+            aria-label={t('Copy the link', 'نسخ الرابط')}
+            title={t('Copy the link', 'نسخ الرابط')}
+            onClick={copy}
+          >
+            <Icon name={copied ? 'check' : 'copy'} size={16} />
+          </button>
+        </div>
+        <span className="help" role="status" aria-live="polite">
+          {copied === true
+            ? t('Copied to the clipboard.', 'نُسخ إلى الحافظة.')
+            : copied === false
+              ? t(
+                  'The browser did not allow copying: press the copy button, or copy the selected link.',
+                  'لم يسمح المتصفح بالنسخ: اضغط زر النسخ، أو انسخ الرابط المحدَّد.'
+                )
+              : null}
+        </span>
+      </div>
+    </>
+  );
+}
 
 function InviteForm({ p }) {
   const [kind, setKind] = useState('none');
