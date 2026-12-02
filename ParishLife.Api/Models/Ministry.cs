@@ -1,5 +1,5 @@
 // Purpose: stores parish-owned ministry lifecycle facts; approval, publication and application intake remain distinct.
-// Main members: Id, ParishId, Name/NameAr, Kind, Purpose/PurposeAr, PublicInformation/PublicInformationAr, MeetingTimes/MeetingTimesAr, ApplicationsOpen, Status, PublicListed, EligibilityPolicyReference, PolicyRevision, CreatedBy, CreatedAt, ApprovedBy, ApprovedAt, PublishedBy, PublishedAt.
+// Main members: Id, ParishId, Name/NameAr, Kind, Purpose/PurposeAr, PublicInformation/PublicInformationAr, MeetingTimes/MeetingTimesAr with MeetingSchedule, ApplicationsOpen, Status, PublicListed, EligibilityPolicyReference, PolicyRevision, CreatedBy, CreatedAt, ApprovedBy, ApprovedAt, PublishedBy, PublishedAt.
 
 namespace ParishLife.Api.Models;
 
@@ -28,6 +28,9 @@ public class Ministry
     public string? MeetingTimes { get; set; }
 
     public string? MeetingTimesAr { get; set; }
+
+    // The structured schedule the two texts above are written from, when the office entered one (null for older free text).
+    public MinistryMeetingSchedule? MeetingSchedule { get; set; } = null;
 
     public bool ApplicationsOpen { get; set; }
 
