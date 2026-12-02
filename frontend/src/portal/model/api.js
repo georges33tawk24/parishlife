@@ -262,7 +262,7 @@ export async function signOut() {
 /* Browser storage that names an account or a parish's finance work is removed at sign-out, so a shared computer
    does not show who used it (language, text size and the sidebar choice stay). */
 export function forgetAccountStorage() {
-  // each store on its own: one that cannot be read (blocked, or absent) must not keep the other's keys
+  // each store on its own, so one that is unavailable (private mode) does not keep the other
   try {
     sessionStorage.removeItem('pl-admin-opened');
     sessionStorage.removeItem(PARISH_KEY);
