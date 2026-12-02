@@ -1,7 +1,7 @@
 // Purpose: reads how far a church's setup has come (owner, 29 November 2026: "the things done in green, the things not done in red;
 // when all is done the setup is green"), for the church's managers and super admins.
 // Main functions: GetAsync (one bounded read per step: the parish root, coverage, location, public profile, staff appointments,
-// ministries and people; nothing is written).
+// office grants, ministries and people; nothing is written).
 
 using ParishLife.Api.DTOs.Organizations;
 using ParishLife.Api.Interfaces.Repositories.Common;
@@ -29,6 +29,9 @@ public class ParishSetupService(IParishAccess access, IParishRepository parishes
         // one row is enough to know there are some (CollectAsync refuses more than its maximum: a church with two parishioners got a 400)
         var ministries = (await records.PageAsync<Ministry>(scope, "ministry", 1, null, ct)).Items;
         var people = (await records.PageAsync<Person>(scope, "person", 1, null, ct)).Items;
+        // office helpers: a current grant held by anyone but the controlling owner (the first page is plenty to know)
+        var helpers = (await records.PageAsync<AccessGrant>(scope, "grant", 50, null, ct)).Items.Select(row => row.Value)
+            .Any(g => !g.Revoked && g.AccountId != parish.OwnerAccountId && g.StartsAt <= now && (g.EndsAt is null || g.EndsAt > now) && g.Allows.Length > 0);
         var setup = new ParishSetupDto
         {
             Verified = parish.Status == ParishStatus.Verified,
@@ -38,6 +41,7 @@ public class ParishSetupService(IParishAccess access, IParishRepository parishes
             Published = profile?.Value.Published is not null,
             Priest = priests.Count > 0,
             PriestInCharge = priests.Any(a => a.AccountId == parish.OwnerAccountId),
+            OfficeAccess = helpers,
             Ministries = ministries.Count > 0,
             Parishioners = people.Count > 0
         };
