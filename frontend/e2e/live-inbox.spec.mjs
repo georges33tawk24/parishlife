@@ -160,11 +160,14 @@ test("the operator's Administration page shows the parish follow-up and the site
   await signIn(page, state, M.accounts.operator, M.totpSecret, M.password, M.turnstile);
   // each on its own Administration tab now (owner, 28 November 2026)
   // each Administration page is its own rail item (owner, 29 November 2026)
+  // the follow-up is a column of the Organizations parish table, each row opening its CRM record (owner, 2 December 2026)
   await page.evaluate(() => (location.hash = '#/workspace'));
-  await page.locator('nav.rail-nav a[href="#/workspace/followup"]').click();
-  await expect(
-    page.locator('[data-platform-overview]').getByRole('heading', { name: 'Parish follow-up' })
-  ).toBeVisible();
+  await page.locator(`[data-crm-open="${M.parishId}"]`).click();
+  await expect(page.locator('#crm-form')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // a super admin's Administration pages are flat in the rail, with no group heading (owner, 2 December 2026)
+  await expect(page.locator('nav.rail-nav [data-nav-flat="admin"] a[href="#/workspace/platform"]')).toBeVisible();
+  await expect(page.locator('nav.rail-nav a[href="#/workspace/followup"]')).toHaveCount(0);
   await page.locator('nav.rail-nav a[href="#/workspace/analytics"]').click();
   const analytics = page.locator('[data-platform-overview]');
   await expect(analytics.getByRole('heading', { name: 'Site analytics' })).toBeVisible();

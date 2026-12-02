@@ -2,8 +2,9 @@
    screens in features/administration and features/oversight never build a URL themselves.
    Main members: listAll (every page of a list that pages with size and cursor), myScopes (the
    organizations and parishes the signed-in account has a capacity in), organization and parish calls,
-   appointments, billing, reporting, workflows, the platform homepage, platform lists and account status,
-   clergy titles and the parish audit trail.
+   appointments, billing, reporting, workflows, the platform homepage, platform lists and account status
+   (suspend, reinstate, delete a never-verified account), clergy titles and the parish audit trail. Reasons
+   are optional: a blank one is sent as null and the API records a default.
 
    Routes, DTOs and permissions are those of ParishLife.Api/Controllers (Organizations, Administration,
    Billing, Reporting, Workflows, Publishing/HomepageController). Property names are camelCase and enums
@@ -14,6 +15,8 @@ import { api, newOperationId, notConnected } from '../api.js';
 
 const e = encodeURIComponent;
 const op = body => ({ operationId: newOperationId(), ...body });
+/* an optional reason (owner, 2 December 2026): left blank, none is sent and the API records a default one */
+const why = reason => (typeof reason === 'string' && reason.trim()) || null;
 const query = params =>
   Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -105,14 +108,17 @@ export const verifyArchdiocese = (id, version, evidenceReference) =>
   api(`archdioceses/${e(id)}/verify`, 'POST', op({ version, evidenceReference }));
 /* a super admin corrects the details, or deletes a registration that was never verified (owner, 29 November 2026) */
 export const updateParish = (id, version, details) => api(`parishes/${e(id)}`, 'PUT', op({ version, ...details }));
-export const removeParish = (id, version, reason) => api(`parishes/${e(id)}/remove`, 'POST', op({ version, reason }));
+export const removeParish = (id, version, reason) =>
+  api(`parishes/${e(id)}/remove`, 'POST', op({ version, reason: why(reason) }));
 export const updateArchdiocese = (id, version, details) =>
   api(`archdioceses/${e(id)}`, 'PUT', op({ version, ...details }));
 export const removeArchdiocese = (id, version, reason) =>
-  api(`archdioceses/${e(id)}/remove`, 'POST', op({ version, reason }));
+  api(`archdioceses/${e(id)}/remove`, 'POST', op({ version, reason: why(reason) }));
 /* action: suspend | reinstate | close (the jurisdiction bishop) */
 export const changeParishStatus = (id, version, action, reason) =>
-  api(`parishes/${e(id)}/status`, 'POST', op({ version, action, reason }));
+  api(`parishes/${e(id)}/status`, 'POST', op({ version, action, reason: why(reason) }));
+/* the parish and its version for its bishop or a super admin, before a status change (the ordinary parish read refuses them) */
+export const parishStatus = id => api(`parishes/${e(id)}/status`); // Versioned<ParishDto>
 export const parishStatusHistory = id => api(`parishes/${e(id)}/status/history`);
 export const parishOfficeCoverage = id => api(`parishes/${e(id)}/office/coverage`);
 export const getParishLocation = id => api(`parishes/${e(id)}/location`);
@@ -123,7 +129,7 @@ export const getAssociation = (id, requestId) => api(`parishes/${e(id)}/associat
 export const decideAssociation = (id, requestId, version, accept) =>
   api(`parishes/${e(id)}/association-requests/${e(requestId)}/decision`, 'POST', op({ version, accept }));
 export const endAssociation = (id, version, reason) =>
-  api(`parishes/${e(id)}/association/end`, 'POST', op({ version, reason }));
+  api(`parishes/${e(id)}/association/end`, 'POST', op({ version, reason: why(reason) }));
 export const proposeJurisdiction = (id, body) => api(`parishes/${e(id)}/jurisdiction-proposals`, 'POST', op(body));
 /* the proposals still waiting (Versioned list); 404 when none is addressed to this account */
 export const pendingJurisdiction = id =>
@@ -253,13 +259,16 @@ export const platformAccount = accountId => api(`administration/accounts/${e(acc
 /* Suspension keeps every record; it ends the account's sessions and stops sign-in until reinstated. */
 /* Another verified account with an authenticator becomes a super admin, or stops being one (never one's own). */
 export const makeSuperAdmin = (accountId, version, reason) =>
-  api(`administration/accounts/${e(accountId)}/super-admin`, 'POST', op({ version, reason }));
+  api(`administration/accounts/${e(accountId)}/super-admin`, 'POST', op({ version, reason: why(reason) }));
 export const removeSuperAdmin = (accountId, version, reason) =>
-  api(`administration/accounts/${e(accountId)}/super-admin/remove`, 'POST', op({ version, reason }));
+  api(`administration/accounts/${e(accountId)}/super-admin/remove`, 'POST', op({ version, reason: why(reason) }));
 export const suspendAccount = (accountId, version, reason) =>
-  api(`administration/accounts/${e(accountId)}/suspend`, 'POST', op({ version, reason }));
+  api(`administration/accounts/${e(accountId)}/suspend`, 'POST', op({ version, reason: why(reason) }));
 export const reinstateAccount = (accountId, version, reason) =>
-  api(`administration/accounts/${e(accountId)}/reinstate`, 'POST', op({ version, reason }));
+  api(`administration/accounts/${e(accountId)}/reinstate`, 'POST', op({ version, reason: why(reason) }));
+/* Only an account that never verified is deleted (nothing in a parish can refer to it); a verified one is suspended instead. */
+export const deleteAccount = (accountId, version, reason) =>
+  api(`administration/accounts/${e(accountId)}/delete`, 'POST', op({ version, reason: why(reason) }));
 export const accountStatusHistory = accountId =>
   listAll(`administration/accounts/${e(accountId)}/status-history`, { limit: 200, size: 25 });
 

@@ -4,8 +4,8 @@
    (counts only, no names or emails). The CRM lists every church (GET /api/administration/parishes) with
    its follow-up record when it has one (stage, next action, follow-up date, notes and history), from
    /api/administration/parish-crm/worklist and .../parishes/{id}/crm; a church without one can be started.
-   Main members: InsightsPage; Visits, Crm and Follow are also shown on the operator's Administration overview
-   (workspace-overview.jsx). */
+   Main members: InsightsPage; Visits is also shown on the operator's Administration Analytics tab (workspace-overview.jsx), and
+   openCrm and stageWord serve the Follow-up column of the Organizations parish table; Crm and Follow. */
 import { useRef, useState } from 'react';
 import { t, fmtDate, matches } from '../../../lib/i18n.js';
 import { PageHead, TabBar, Stat, Empty, Panel, Pill, openDrawer, toast, ListSkeleton } from '../../ui/ui.jsx';
@@ -285,6 +285,17 @@ function CrmDetail({ id, name, done }) {
     </div>
   );
 }
+
+/* One church's follow-up record in a drawer (also opened from the Organizations parish table's Follow-up column). */
+export const openCrm = (parish, done) =>
+  openDrawer({
+    large: true,
+    title: parish.name || parish.id,
+    body: <CrmDetail id={parish.id} name={parish.name} done={done} />
+  });
+
+/* The words for a follow-up stage, for the Organizations Follow-up column. */
+export const stageWord = key => word(STAGES, key);
 
 /* Every church, with its follow-up record when it has one: stage, next action and follow-up date. A church
    with no record shows "Not followed yet" and opens the same drawer to start one. */

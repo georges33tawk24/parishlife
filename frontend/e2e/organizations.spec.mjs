@@ -1,7 +1,8 @@
 /* Purpose: a super admin removes a duplicate archdiocese through the Organizations page (owner, 30 November 2026: "one cannot
    delete an archdiocese, there are 2 similar and identical ones").
    Main checks: deleting an archdiocese that still holds a church says to move it first; "Move to another archdiocese" moves the
-   church with the password and authenticator code; the emptied archdiocese, though verified, is then deleted. */
+   church with the password and authenticator code; the super admin suspends and reinstates the church (no reason, after
+   "Are you sure…?"); the emptied archdiocese, though verified, is then deleted after its own confirmation. */
 import { expect } from '@playwright/test';
 import { client, manifest, settle, signIn, test, totp, watch } from './support.mjs';
 
@@ -77,12 +78,29 @@ test('a super admin moves a church out of a duplicate archdiocese, then deletes 
   await drawer.getByRole('button', { name: 'Move' }).click();
   await expect(page.locator('tr', { hasText: names.church })).toContainText(names.original);
 
+  // the super admin suspends the church and reinstates it from its Operating status, with no reason and after "Are you sure…?"
+  // (owner, 2 December 2026: this said "The requested resource is unavailable")
+  for (const [choice, yes, shown] of [
+    ['Suspend', 'Yes, suspend', 'Suspended'],
+    ['Reinstate', 'Yes, reinstate', 'Active']
+  ]) {
+    await more(names.church).click();
+    await pick('Operating status').click();
+    const status = page.locator('form', { has: page.locator('[name="action"]') });
+    await status.getByRole('radio', { name: new RegExp('^' + choice) }).check();
+    await status.getByRole('button', { name: 'Save' }).click();
+    await status.getByRole('button', { name: yes }).click();
+    await expect(page.locator('tr', { hasText: names.church })).toContainText(shown);
+  }
+
   // now empty: the verified duplicate is deleted
   await more(names.duplicate).click();
   await pick('Delete archdiocese').click();
+  // the reason is optional and the form asks "Are you sure…?" before deleting (owner, 2 December 2026)
   const remove = page.locator('form', { has: page.locator('[name="reason"]') });
-  await remove.locator('[name="reason"]').fill('Registered twice');
   await remove.getByRole('button', { name: 'Delete' }).click();
+  await expect(remove.locator('[data-confirm-question]')).toContainText('Are you sure');
+  await remove.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(more(names.duplicate)).toHaveCount(0);
   await expect(more(names.original)).toBeVisible();
   await settle(page, state);
