@@ -262,9 +262,12 @@ export async function signOut() {
 /* Browser storage that names an account or a parish's finance work is removed at sign-out, so a shared computer
    does not show who used it (language, text size and the sidebar choice stay). */
 export function forgetAccountStorage() {
+  // each store on its own: one that is missing or refused (a private window, Node without localStorage) must not keep the other
   try {
     for (const key of Object.keys(localStorage))
       if (key.startsWith('pl-anniversaries-') || key.startsWith('pl-finance-session:')) localStorage.removeItem(key);
+  } catch {}
+  try {
     sessionStorage.removeItem('pl-admin-opened');
     sessionStorage.removeItem(PARISH_KEY);
   } catch {}
