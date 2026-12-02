@@ -31,7 +31,8 @@ public class BishopAppointmentTests
         fixture.As(fixture.FirstAdmin);
         Assert.Equal("PendingReview", proposed.Status);
         Assert.False(proposed.IsEffective(fixture.Clock.Now));
-        await Assert.ThrowsAsync<DomainException>(() => authority.RequireBishopAsync(organization, default));
+        // god mode (owner, 29 November 2026): a current super admin passes even before a bishop is seated; others do not (below)
+        await authority.RequireBishopAsync(organization, default);
 
         var row = await service.GetAsync(organization, proposed.Id, default);
         Assert.NotNull(row.Value.EvidenceReference);

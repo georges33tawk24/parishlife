@@ -16,10 +16,20 @@ main{max-width:34rem}h1,h2{font:400 30px/1.25 Georgia,serif;margin:0 0 12px}p{ma
 <p>تحقّق من اتصالك ثم <a href="">أعد تحميل هذه الصفحة</a>. ويبقى دليل الرعايا الذي فتحته آخر مرة متاحاً على <a href="/public.html">public.html</a>.</p></section></main></body></html>`;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.add('/public.html')).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then(cache => cache.add('/public.html'))
+      .then(() => self.skipWaiting())
+  );
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(
+    caches
+      .keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
 });
 
 /* Which API reads may be kept is the API's own list (GET /api/public/app/offline-policy: its cacheable
@@ -30,7 +40,10 @@ let routes = null;
 const compile = policy =>
   (policy.cacheableReads || [])
     .filter(route => route.method === 'GET' && typeof route.template === 'string')
-    .map(route => new RegExp('^' + route.template.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]*\}/g, '[^/]+') + '/?$'));
+    .map(
+      route =>
+        new RegExp('^' + route.template.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]*\}/g, '[^/]+') + '/?$')
+    );
 async function readableRoutes() {
   if (routes) return routes;
   const cache = await caches.open(CACHE);
@@ -47,8 +60,11 @@ async function readableRoutes() {
   return last ? (routes = compile(await last.json())) : [];
 }
 
-const kept = url => url.pathname === '/' || url.pathname === '/public.html' || url.pathname === '/site.webmanifest'
-  || (url.pathname.startsWith('/assets/') && !url.pathname.startsWith('/assets/app/portal-'));
+const kept = url =>
+  url.pathname === '/' ||
+  url.pathname === '/public.html' ||
+  url.pathname === '/site.webmanifest' ||
+  (url.pathname.startsWith('/assets/') && !url.pathname.startsWith('/assets/app/portal-'));
 const portalPage = url => url.pathname === '/index.html'; // '/' is the public home since 23 November 2026
 
 async function load(event, request, page) {
@@ -65,20 +81,26 @@ async function load(event, request, page) {
 }
 
 self.addEventListener('fetch', event => {
-  const request = event.request, url = new URL(request.url);
+  const request = event.request,
+    url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/public/')) {
     if (url.pathname === POLICY) return;
-    event.respondWith((async () => {
-      if ((await readableRoutes()).some(route => route.test(url.pathname))) return load(event, request, false);
-      return fetch(request);
-    })());
+    event.respondWith(
+      (async () => {
+        if ((await readableRoutes()).some(route => route.test(url.pathname))) return load(event, request, false);
+        return fetch(request);
+      })()
+    );
     return;
   }
   if (request.mode === 'navigate' && portalPage(url)) {
     // past the browser's own cache too: an old copy of the page whose scripts cannot load would draw a blank screen
-    event.respondWith(fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
-      .catch(() => new Response(OFFLINE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+    event.respondWith(
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' }).catch(
+        () => new Response(OFFLINE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+      )
+    );
     return;
   }
   if (url.pathname.startsWith('/api/') || !kept(url)) return;
@@ -95,26 +117,43 @@ self.addEventListener('push', event => {
   } catch {
     /* not ours to read: show a plain notice */
   }
-  const url = typeof data.url === 'string' && new URL(data.url, self.location.origin).origin === self.location.origin ? data.url : '/index.html';
-  event.waitUntil(self.registration.showNotification(String(data.title || 'ParishLife').slice(0, 120), {
-    body: typeof data.body === 'string' ? data.body.slice(0, 200) : undefined,
-    icon: '/assets/images/icons/apple-touch-icon.png',
-    badge: '/assets/images/icons/apple-touch-icon.png',
-    data: { url },
-    lang: /[؀-ۿ]/.test(String(data.title || '')) ? 'ar' : 'en'
-  }));
+  const url =
+    typeof data.url === 'string' && new URL(data.url, self.location.origin).origin === self.location.origin
+      ? data.url
+      : '/index.html';
+  // a call (owner, 29 November 2026): it rings like a phone and stays until tapped; unanswered, the same notice turns quietly into
+  // "missed call" (same tag); a tap opens ParishLife, where the call is still ringing
+  const ringing = data.kind === 'call',
+    missed = data.kind === 'call-end',
+    tag = (ringing || missed) && /^call-[0-9a-f]{32}$/.test(String(data.tag)) ? data.tag : undefined;
+  event.waitUntil(
+    self.registration.showNotification(String(data.title || 'ParishLife').slice(0, 120), {
+      body: typeof data.body === 'string' ? data.body.slice(0, 200) : undefined,
+      icon: '/assets/images/icons/apple-touch-icon.png',
+      badge: '/assets/images/icons/apple-touch-icon.png',
+      data: { url },
+      lang: /[؀-ۿ]/.test(String(data.title || '')) ? 'ar' : 'en',
+      ...(tag ? { tag, renotify: ringing } : {}),
+      ...(ringing ? { requireInteraction: true, vibrate: [500, 250, 500, 250, 500, 250, 500] } : {}),
+      ...(missed ? { silent: true } : {})
+    })
+  );
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || '/index.html', self.location.origin);
   if (target.origin !== self.location.origin) return;
-  event.waitUntil((async () => {
-    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const tab = open.find(client => new URL(client.url).origin === self.location.origin);
-    if (tab) {
-      await tab.focus();
-      return tab.navigate ? tab.navigate(target.href).catch(() => undefined) : undefined;
-    }
-    return self.clients.openWindow(target.href);
-  })());
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const tab = open.find(client => new URL(client.url).origin === self.location.origin);
+      if (tab) {
+        await tab.focus();
+        // a call rings in that tab: bringing it back is enough, and a reload would drop the call
+        if (event.notification.data?.focusOnly) return undefined;
+        return tab.navigate ? tab.navigate(target.href).catch(() => undefined) : undefined;
+      }
+      return self.clients.openWindow(target.href);
+    })()
+  );
 });

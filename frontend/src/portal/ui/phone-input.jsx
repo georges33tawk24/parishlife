@@ -24,7 +24,9 @@ export const COUNTRIES = [
   ['GB', '44', 'United Kingdom', 'المملكة المتحدة', [10]],
   ['US', '1', 'United States / Canada', 'الولايات المتحدة / كندا', [10]],
   ['BR', '55', 'Brazil', 'البرازيل', [10, 11]],
-  ['AU', '61', 'Australia', 'أستراليا', [9]]
+  ['AU', '61', 'Australia', 'أستراليا', [9]],
+  // any other country: the number is typed with its own code ("+33 6 12 34 56 78"), 8 to 15 digits in all (owner, 28 November 2026)
+  ['XX', '', 'Other country (type the code)', 'بلد آخر (اكتب الرمز)', null]
 ];
 
 const digitsOf = text => String(text || '').replace(/\D/g, '');
@@ -36,9 +38,11 @@ export function splitPhone(stored) {
     String(stored || '')
       .trim()
       .startsWith('+')
-  )
-    for (const c of [...COUNTRIES].sort((a, b) => b[1].length - a[1].length))
+  ) {
+    for (const c of [...COUNTRIES].filter(c => c[1]).sort((a, b) => b[1].length - a[1].length))
       if (all.startsWith(c[1])) return { country: c[0], number: all.slice(c[1].length) };
+    return { country: 'XX', number: all };
+  }
   return { country: 'LB', number: all.replace(/^0/, '') };
 }
 
@@ -51,6 +55,13 @@ export function lebaneseKind(national) {
 /* Why the national number (digits, leading 0 dropped) is not valid for the country, or '' when it is. */
 export function phoneProblem(country, national) {
   const c = COUNTRIES.find(x => x[0] === country) || COUNTRIES[0];
+  if (country === 'XX')
+    return national.length >= 8 && national.length <= 15
+      ? ''
+      : t(
+          'Type the whole number with its country code, e.g. 33 6 12 34 56 78 (8 to 15 digits).',
+          'اكتب الرقم كاملاً مع رمز البلد، مثل 33 6 12 34 56 78 (من ٨ إلى ١٥ رقماً).'
+        );
   if (country === 'LB')
     return lebaneseKind(national)
       ? ''

@@ -154,7 +154,8 @@ public class MinistryApplicationTests
         Assert.Equal(request.Reason, (await service.SaveAsync(s.Parish, group.Id, leave.Id, request, default)).Reason);
         s.Use(); Assert.True(Assert.Single((await s.Applications.RosterAsync(s.Parish, group.Id, 25, null, default)).Items).Current);
         Assert.True((await f.Services.GetRequiredService<MinistryLeadershipService>().GetAsync(s.Parish, group.Id, member.AccountId, default)).Value.Effective);
-        f.As(f.FirstAdmin);
+        // A current super admin passes this too (owner, 28 November 2026: "god mode"); an ordinary account is still refused.
+        f.As(await f.CreateVerifiedStaffAsync());
         await Assert.ThrowsAsync<DomainException>(() => service.GetAsync(s.Parish, group.Id, leave.Id, default));
         await Assert.ThrowsAsync<DomainException>(() => s.Applications.ListAsync(s.Parish, group.Id, "Leave", 25, null, default));
         await s.ApplicationActionAsync(group.Id, leave.Id, "approve"); s.Use();
@@ -170,6 +171,24 @@ public class MinistryApplicationTests
         await Assert.ThrowsAsync<DomainException>(() => service.SaveAsync(s.Parish, group.Id, leave.Id, new PrivateDepartureReasonDto
         { OperationId = Guid.NewGuid(), Reason = "Attempt to rewrite finalized history" }, default));
         await Assert.ThrowsAsync<DomainException>(() => s.Applications.RosterAsync(s.Parish, group.Id, 25, null, default));
+    }
+
+    // The office adds a person who asked it to an approved ministry that is closed to public applications; people applying for
+    // themselves still need open applications, and the priest still approves (owner, 30 November 2026).
+    [Fact]
+    public async Task The_office_adds_a_person_to_an_approved_ministry_closed_to_public_applications()
+    {
+        await using var f = new LocalBackendFixture(); await f.InitializeAsync();
+        var s = await MinistryScenario.CreateAsync(f); var group = await s.MinistryAsync(open: false); var member = await s.LinkedApplicantAsync();
+        f.As(member.AccountId, mfa: false);
+        await Assert.ThrowsAsync<DomainException>(() => s.Applications.ApplyAsync(s.Parish, group.Id,
+            new ApplyMinistryDto { OperationId = Guid.NewGuid(), Kind = "Join" }, default));
+        f.As(f.FirstAdmin);
+        var app = await s.Applications.ApplyAsync(s.Parish, group.Id,
+            new ApplyMinistryDto { OperationId = Guid.NewGuid(), Kind = "Join", PersonId = Guid.Parse(member.PersonId), RepresentationEvidence = "Asked at the office" }, default);
+        Assert.Equal("Approved", (await s.ApplicationActionAsync(group.Id, app.Id, "approve")).Status);
+        s.Use();
+        Assert.True(Assert.Single((await s.Applications.RosterAsync(s.Parish, group.Id, 25, null, default)).Items).Current);
     }
 
     [Fact]

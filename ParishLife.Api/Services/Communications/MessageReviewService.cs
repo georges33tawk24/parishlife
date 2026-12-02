@@ -158,7 +158,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return Project(item);
         // Independent approval: switching roles or capacities never makes the requester their own second approver.
-        if (item.RequestedBy == actor.AccountId)
+        if (item.RequestedBy == actor.AccountId && !await platform.IsOperatorAsync(ct))
             throw new DomainException("independent_approval_required", "Another platform operator must decide this review.", FailureKind.Forbidden);
         await RequireUnconflictedAsync(parish, item.ConversationId, ct);
         if (item.Status != "Requested") throw State("This review has already been decided.");

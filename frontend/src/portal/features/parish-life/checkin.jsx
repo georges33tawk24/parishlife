@@ -4,7 +4,8 @@
    restricted reports (and lists them for incident handlers); Evacuation runs roll calls with the muster point. */
 import { Select } from '../../ui/components.jsx';
 import { t, fmtDate } from '../../../lib/i18n.js';
-import { S, bus } from '../../model/store.js';
+import { S, bus, canSee } from '../../model/store.js';
+import { calendarUnreadable } from '../../model/modules/registrations.js';
 import { Icon, PageHead, Panel, Who, Pill, Table, Empty, Stat, TabBar } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import {
@@ -88,11 +89,36 @@ export function checkin(tab = '') {
       <>
         {head}
         <div className="tabbody">
-          <Empty
-            glyph="registr"
-            title={L('Select an event to check in', 'اختر حدثاً لتسجيل الوصول')}
-            body={L('Only events with a registration form appear above.', 'تظهر فقط الأحداث التي لها استمارة تسجيل.')}
-          />
+          {selectableCheckinEvents().length ? (
+            <Empty
+              glyph="registr"
+              title={L('Select an event to check in', 'اختر حدثاً لتسجيل الوصول')}
+              body={L('Only events with a registration form appear above.', 'تظهر فقط الأحداث التي لها استمارة تسجيل.')}
+            />
+          ) : (
+            <Empty
+              glyph="registr"
+              title={L('No event to check in yet', 'لا حدث لتسجيل الوصول بعد')}
+              body={
+                calendarUnreadable
+                  ? L(
+                      'This account cannot read the parish calendar, so no event can be listed. Ask the parish priest or office.',
+                      'لا يستطيع هذا الحساب قراءة رزنامة الرعية، فلا يمكن عرض أي حدث. اطلب ذلك من كاهن الرعية أو الأمانة.'
+                    )
+                  : L(
+                      'Check-in lists the events that have a registration form; a door operator sees the events they are assigned to. Create the form under Registrations first.',
+                      'يعرض التسجيل عند الباب الأحداث التي لها استمارة تسجيل؛ ويرى مشغّل الباب الأحداث المكلّف بها. أنشئ الاستمارة في التسجيلات أولاً.'
+                    )
+              }
+              action={
+                canSee('registrations') ? (
+                  <a className="btn btn-primary btn-dense" href="#/registrations">
+                    {L('Open Registrations', 'فتح التسجيلات')}
+                  </a>
+                ) : null
+              }
+            />
+          )}
         </div>
       </>
     );

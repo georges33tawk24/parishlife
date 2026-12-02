@@ -48,7 +48,8 @@ public class CareStatusNotificationOutcomeTests
         Assert.Null(Assert.Single(await status.HistoryAsync(staff.Parish, default)).NotificationOutcome);
         AssertNoIdentifiers(changed);
 
-        foreach (var outsider in new[] { f.Other, f.FirstAdmin })
+        // A current super admin passes this too (owner, 28 November 2026: "god mode"); an ordinary account is still refused.
+        foreach (var outsider in new[] { f.Other, await f.CreateVerifiedStaffAsync() })
         {
             f.As(outsider);
             await Assert.ThrowsAsync<DomainException>(() => status.NotificationOutcomeAsync(staff.Parish, changed.Id, default));

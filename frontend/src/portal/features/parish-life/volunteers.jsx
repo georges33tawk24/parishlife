@@ -1,5 +1,11 @@
-/* Volunteers: the rota board for each Mass, the volunteer list, sign-up sheets and hours; for a
-   group leader, the members and attendance of the groups they lead. */
+/* Purpose: the Volunteers screen. "Who serves" lists the upcoming volunteer places the API holds (an event, a role
+   and how many people) by date and event, with each person's answer; Assign invites a member of the place's
+   ministry (found by search), and a coordinator confirms, releases or removes people. Also the volunteer list,
+   sign-up sheets and hours; for a group leader, the members and attendance of the groups they lead.
+   Main members: volunteers (the page), volunteers.mount (the leader's and the list's buttons), assignForm,
+   removeForm, ministryRoleForm, volDrawer.
+   Not offered here: creating a volunteer place (the API has it, this screen not yet), reminders sent outside
+   ParishLife and swap requests (neither is in the API). */
 import { Select } from '../../ui/components.jsx';
 import { css, nodesOr } from '../../ui/html.js';
 import { t, isAr, fmtDate, fmtLong } from '../../../lib/i18n.js';
@@ -14,17 +20,26 @@ import {
   Table,
   Empty,
   openDrawer,
+  openModal,
   closeOverlays,
   toast,
   Stat,
-  Avatar,
   TabBar
 } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as CR from '../../shared/record-editor.jsx';
+import { PeopleSearch, selectedIds, searchList } from '../../shared/people-search.jsx';
 import { memberAdd } from './groups-dialogs.jsx';
-import { rotaDrop } from './rota-dialogs.jsx';
-import { GROUPS, groupInfo, ROTA, VOLUNTEERS, SIGNUP_SHEETS, person, group } from '../../model/data.js';
+import { GROUPS, groupInfo, VOLUNTEERS, SIGNUP_SHEETS, person, group } from '../../model/data.js';
+import {
+  inviteVolunteer,
+  volunteerAction,
+  sheetAction,
+  createPlace,
+  coordinates
+} from '../../model/modules/ministries.js';
+import { reload as readAgain } from '../../model/persist.js';
+import { keys as GROUP_KEYS } from '../../model/modules/ministries.js';
 import { memberAttendancePct } from './parish-life-shared.jsx';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
@@ -47,7 +62,7 @@ const MINISTRY_ROLES = [
 ];
 
 const VTABS = () => [
-  ['', 'Rota', 'المناوبات'],
+  ['', 'Who serves', 'من يخدم'],
   ['people', 'Volunteers', 'المتطوّعون', VOLUNTEERS.length],
   ['sheets', 'Sign-up sheets', 'لوائح التطوّع', SIGNUP_SHEETS.length],
   ['hours', 'Hours', 'الساعات']
@@ -137,27 +152,24 @@ export function volunteers(tab = '') {
       </>
     );
   }
-  const teams = is('leader') ? ROTA.teams.filter(tm => tm.leader === 'p3') : ROTA.teams;
   const head = (
     <>
       <PageHead
         crumbs={[{ label: L('Parish life', 'حياة الرعية') }, { label: L('Volunteers', 'المتطوّعون') }]}
-        title={
-          is('leader') ? L('My teams — Sunday Mass 10:30', 'فرقي — قدّاس الأحد ١٠:٣٠') : L('Volunteers', 'المتطوّعون')
-        }
+        title={L('Volunteers', 'المتطوّعون')}
         sub={L(
-          'Plan volunteer assignments here. Anyone who needs personal access signs in as a member, with or without a ministry group.',
-          'نظّم مناوبات المتطوعين هنا. من يحتاج إلى دخول شخصي يسجّل كعضو، سواء انضم إلى خدمة أم لا.'
+          'Who serves at each upcoming event. Volunteers answer in their member portal.',
+          'من يخدم في كل حدث قادم. يجيب المتطوّعون من بوابة العضو.'
         )}
         actions={
           <>
-            <button className="btn btn-secondary" data-act="remind:rota">
-              <Icon name="msg" size={17} />
-              {L('Remind everyone', 'تذكير الجميع')}
-            </button>{' '}
-            <button className="btn btn-primary" data-act="vol-add">
+            <button className="btn btn-secondary" data-vol-place="" onClick={() => placeForm()}>
               <Icon name="plus" size={17} />
-              {L('Add volunteer', 'إضافة متطوّع')}
+              {L('New place', 'مركز جديد')}
+            </button>{' '}
+            <button className="btn btn-primary" data-vol-assign="" onClick={() => assignForm()}>
+              <Icon name="plus" size={17} />
+              {L('Assign a volunteer', 'إسناد متطوّع')}
             </button>
           </>
         }
@@ -233,14 +245,9 @@ export function volunteers(tab = '') {
                   glyph="vol"
                   title={L('No volunteers yet', 'لا متطوّعين بعد')}
                   body={L(
-                    'Add parishioners who serve. A member account is optional.',
-                    'أضف المؤمنين الذين يخدمون. حساب العضو اختياري.'
+                    'People appear here once they are assigned to a volunteer place.',
+                    'يظهر الأشخاص هنا بعد إسنادهم إلى مركز تطوّع.'
                   )}
-                  action={
-                    <button className="btn btn-primary btn-dense" data-act="vol-add">
-                      {L('Add volunteer', 'إضافة متطوّع')}
-                    </button>
-                  }
                 />
               }
             />
@@ -344,217 +351,479 @@ export function volunteers(tab = '') {
               <button className="btn btn-secondary btn-dense" style={{ marginTop: '12px' }} data-act="print">
                 {L('Print thank-you cards', 'طباعة بطاقات شكر')}
               </button>
-            </Panel>{' '}
-            <Panel title={L('Workload flags', 'تنبيهات العبء')}>
-              <div className="listrow" style={{ paddingInline: 0 }}>
-                <Who p={person('p12')} />
-                <span className="grow" />
-                <Pill label={L('3 teams this week', '٣ فرق هذا الأسبوع')} tone="warning" />
-              </div>{' '}
-              <p className="t-caption dim" style={{ marginTop: '10px' }}>
-                {L(
-                  'Shown to the leader for a conversation, not acted on by the system.',
-                  'تُعرَض على المسؤول للحوار، ولا يتصرّف النظام بناءً عليها.'
-                )}
-              </p>
             </Panel>
           </div>
         </div>
       </>
     );
 
-  /* rota board — sheet 04: drag a person onto a role. Green dot confirmed, amber awaiting
-     reply, red border a double-booking; a swap request is a pending badge on the card. */
-  const onTeams = id => ROTA.teams.filter(tm => tm.filled.some(f => f.p === id && f.s !== 'declined'));
-  const cols = teams.map((tm, i) => {
-    const ti = ROTA.teams.indexOf(tm);
-    const cards = tm.filled.map((f, si) => {
-      const at = `${ti}|${si}`;
-      if (!f.p)
-        return (
-          <button key={si} className="rota-slot" data-accept="any" data-slot={at} data-act={`rota-fill:${at}`}>
-            <span className="idle">{L(`Assign ${tm.one}`, `إسناد ${tm.oneAr}`)}</span>
-            <span className="rel">{L('Release here', 'أفلت هنا')}</span>
-          </button>
-        );
-      const p = person(f.p),
-        also = onTeams(f.p).filter(x => x !== tm)[0];
-      const dbl = f.s !== 'declined' && !!also;
-      const sub =
-        f.s === 'declined'
-          ? L('Declined', 'اعتذر')
-          : dbl
-            ? L(`Also on ${also.team}`, `أيضاً في ${also.teamAr}`)
-            : f.s === 'pending'
-              ? L('Awaiting confirmation', 'بانتظار التأكيد')
-              : L(p.town, p.townAr);
-      return (
-        <div
-          key={si}
-          className={`rota-card ${f.s}${dbl ? ' dbl' : ''}`}
-          draggable="true"
-          data-slot={at}
-          data-accept={f.s === 'declined' ? 'any' : 'card'}
-        >
-          <Avatar p={p} cls="avatar-sm" />{' '}
-          <span className="rc-t">
-            <b title={isAr() ? p.ar : p.lat}>{isAr() ? p.ar : p.lat}</b>
-            <small>{sub}</small>
-          </span>{' '}
-          {f.swap ? (
-            <button className="rota-swap" data-act={`rota-swap:${at}`}>
-              {L('Swap', 'تبديل')}
-            </button>
-          ) : (
-            ''
-          )}{' '}
-          {f.s === 'declined' ? (
-            ''
-          ) : (
-            <span
-              className={`rdot ${f.s}`}
-              role="img"
-              aria-label={f.s === 'accepted' ? L('Confirmed', 'مؤكَّد') : L('Awaiting reply', 'بانتظار الردّ')}
-            />
-          )}{' '}
-          {f.s === 'declined' ? (
-            <button className="rota-sub" data-sub={p.id}>
-              {L('Shortlist substitutes', 'اقتراح بدلاء')}
-            </button>
-          ) : (
-            ''
-          )}{' '}
-          <span className="rc-acts">
-            <button className="btn btn-secondary btn-dense" data-act={`rota-fill:${at}`}>
-              {L('Replace', 'استبدال')}
-            </button>{' '}
-            <button className="btn btn-ghost btn-dense" data-act={`rota-remove:${at}`}>
-              {L('Remove', 'إزالة')}
-            </button>
-          </span>
-        </div>
-      );
-    });
-    const ok = tm.filled.filter(f => f.p && f.s === 'accepted').length;
-    return (
-      <section key={i} className="rota-col">
-        <header>
-          <b>{L(tm.team, tm.teamAr)}</b>
-          <small>{L(tm.one, tm.oneAr)}</small>{' '}
-          <small className={ok < tm.need ? 'short' : ''}>
-            {L(`${ok} of ${tm.need} confirmed`, `${ok} من ${tm.need} مؤكَّد`)}
-          </small>
-        </header>{' '}
-        <div className="rota-list">{cards}</div>
-      </section>
-    );
-  });
-  const tray = VOLUNTEERS.map(v => person(v.p)).map((p, i) => (
-    <span key={i} className="rota-chip" draggable="true" data-p={p.id}>
-      <Avatar p={p} cls="avatar-xs" />
-      {isAr() ? p.ar : p.lat}
-    </span>
-  ));
-  const places = teams.flatMap(tm => tm.filled);
-  const open = places.filter(f => !f.p || f.s === 'declined');
+  /* Who serves: the upcoming places by date, then by event; each place with its people and what is next. */
+  const places = upcoming();
+  const days = [];
+  for (const s of places) {
+    const key = new Date(s.startsAt).toLocaleDateString('sv-SE');
+    let d = days.at(-1);
+    if (!d || d.key !== key) days.push((d = { key, at: s.startsAt, events: [] }));
+    const ek = `${s.what}|${s.startsAt}|${s.location}`;
+    let e = d.events.at(-1);
+    if (!e || e.key !== ek) d.events.push((e = { key: ek, s, places: [] }));
+    e.places.push(s);
+  }
+  const team = places.flatMap(s => s.team);
+  const confirmed = s => s.team.filter(a => a.status === 'Confirmed').length;
   return (
     <>
       {head}
       <div className="stats" style={{ margin: '20px 0 24px' }}>
-        <Stat
-          k={L('Places', 'المراكز')}
-          v={places.length}
-          d={
-            teams.length === 1
-              ? L('in one team', 'في فريق واحد')
-              : L(`across ${teams.length} teams`, `في ${teams.length} فرق`)
-          }
-        />{' '}
+        <Stat k={L('Upcoming places', 'المراكز القادمة')} v={places.length} d={L('roles to fill', 'أدوار للتغطية')} />{' '}
         <Stat
           k={L('Confirmed', 'مؤكَّد')}
-          v={places.filter(f => f.p && f.s === 'accepted').length}
-          d={L('accepted the invitation', 'قبلوا الدعوة')}
+          v={team.filter(a => a.status === 'Confirmed').length}
+          d={L('people serving', 'أشخاص يخدمون')}
         />{' '}
         <Stat
-          k={L('Still open', 'ما زال شاغراً')}
-          v={open.length}
-          d={
-            !open.length ? (
-              L('every place is covered', 'كل المراكز مغطّاة')
-            ) : open.some(f => f.s === 'declined') ? (
-              <span className="down">{L('one declined late', 'اعتذار متأخر واحد')}</span>
-            ) : (
-              L('tap a place to invite someone', 'اضغط مركزاً لدعوة أحد')
-            )
-          }
+          k={L('Still needed', 'ما زال مطلوباً')}
+          v={places.reduce((n, s) => n + Math.max(0, s.slots - confirmed(s)), 0)}
+          d={L('places without a confirmed person', 'مراكز بلا شخص مؤكَّد')}
         />{' '}
         <Stat
-          k={L('Swap requests', 'طلبات التبديل')}
-          v={places.filter(f => f.swap).length}
-          d={L('waiting on the leader', 'بانتظار المسؤول')}
+          k={L('Waiting for you', 'بانتظارك')}
+          v={team.filter(a => ['AwaitingConfirmation', 'CancellationRequested'].includes(a.status)).length}
+          d={L('to confirm or release', 'للتأكيد أو الإعفاء')}
         />
       </div>{' '}
-      <Panel
-        title={`${fmtLong(ROTA.date)} · ${L(ROTA.service, ROTA.serviceAr)}`}
-        more={
-          teams.length > 2 ? (
-            <span className="row rota-nav" style={{ gap: '6px' }}>
-              <C.IconBtn ico="chevL" label={L('Scroll to earlier teams', 'الفرق السابقة')} data-rota-scroll="-1" />
-              <C.IconBtn ico="chevR" label={L('Scroll to more teams', 'المزيد من الفرق')} data-rota-scroll="1" />
-            </span>
-          ) : (
-            ''
-          )
-        }
-      >
-        <div className="rota-wrap">
-          <div className="rota-tray">
-            <span className="overline">{L('Drag onto a place', 'اسحب إلى مركز')}</span>
-            {tray}
-          </div>{' '}
-          <div
-            className={`rota-board${teams.length < 3 ? ' few' : ''}`}
-            tabIndex="0"
-            role="region"
-            aria-label={L('Teams — scroll sideways for more', 'الفرق — مرّر جانبياً للمزيد')}
-          >
-            {cols}
-          </div>
-        </div>{' '}
-        <p className="rota-legend">
-          <span>
-            <i className="rdot accepted" />
-            {L('confirmed', 'مؤكَّد')}
-          </span>{' '}
-          <span>
-            <i className="rdot pending" />
-            {L('awaiting reply', 'بانتظار الردّ')}
-          </span>{' '}
-          <span>
-            <i className="rdbl" />
-            {L('double-booked', 'حجز مزدوج')}
-          </span>{' '}
-          <span>
-            <i className="rota-swap" aria-hidden="true">
-              {L('Swap', 'تبديل')}
-            </i>
-            {L('swap request', 'طلب تبديل')}
-          </span>{' '}
-          <span className="dim rota-hint">
-            {L('On a phone, tap an empty place to invite someone.', 'على الهاتف، اضغط مركزاً شاغراً لدعوة أحد.')}
-          </span>
-        </p>
-      </Panel>{' '}
+      {days.length ? (
+        days.map(d => (
+          <Panel key={d.key} title={fmtLong(d.at)} tight={true}>
+            {d.events.map(e => (
+              <div key={e.key} className="vol-event">
+                <div className="vol-event-h">
+                  <b>{L(e.s.what, e.s.whatAr)}</b>
+                  <span className="t-caption dim">
+                    {[clock(e.s.startsAt), e.s.location].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+                {e.places.map(s => (
+                  <div key={s.id} className="listrow vol-place" data-place={s.id}>
+                    <span className="vol-place-what">
+                      <b>{s.position}</b>
+                      <small>
+                        {ministryName(s)} ·{' '}
+                        {L(`${confirmed(s)} of ${s.slots} confirmed`, `${confirmed(s)} من ${s.slots} مؤكَّد`)}
+                      </small>
+                    </span>
+                    <span className="vol-team">
+                      {s.team.length ? (
+                        s.team.map(a => <Serving key={a.id} s={s} a={a} />)
+                      ) : (
+                        <span className="t-caption dim">{L('No one assigned yet', 'لم يُسند أحد بعد')}</span>
+                      )}
+                    </span>
+                    <span className="vol-place-act">
+                      {s.status === 'Open' ? (
+                        <button
+                          className="btn btn-primary btn-dense"
+                          data-vol-assign={s.id}
+                          onClick={() => assignForm(s.id)}
+                        >
+                          <Icon name="plus" size={15} />
+                          {L('Assign', 'إسناد')}
+                        </button>
+                      ) : s.status === 'Draft' ? (
+                        <button
+                          className="btn btn-secondary btn-dense"
+                          onClick={e =>
+                            step(
+                              e.currentTarget,
+                              () => sheetAction(s, 'open'),
+                              L('Opened for volunteers', 'فُتح للمتطوّعين'),
+                              s.ministryId
+                            )
+                          }
+                        >
+                          {L('Open for volunteers', 'فتحه للمتطوّعين')}
+                        </button>
+                      ) : (
+                        <span className="t-caption dim">{L('Closed to new volunteers', 'مغلق أمام متطوّعين جدد')}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </Panel>
+        ))
+      ) : (
+        <Empty
+          glyph="vol"
+          title={L('No upcoming volunteer places', 'لا مراكز تطوّع قادمة')}
+          body={L(
+            'A volunteer place is an event, a role and how many people it needs. None is coming up in the ministries you coordinate.',
+            'مركز التطوّع هو حدث ودور وعدد الأشخاص المطلوبين. لا شيء قادم في الخدمات التي تنسّقها.'
+          )}
+        />
+      )}{' '}
       <C.InlineAlert
         tone="info"
-        title={L('Late cancellations trigger a shortlist', 'الاعتذار المتأخر يُطلق لائحة بدلاء')}
+        title={L('How assigning works', 'كيف يتمّ الإسناد')}
         body={L(
-          'ParishLife proposes volunteers who are free, trained for that team and not already serving twice that week. A human always picks.',
-          'يقترح «حياة الرعية» متطوّعين متفرّغين ومدرَّبين لهذا الفريق وغير مناوبين مرّتين في الأسبوع نفسه. والاختيار دائماً بشري.'
+          'New place adds an event, a role and how many people it needs. Assign invites a current member of that place’s ministry; they answer in their member portal, and once they accept, confirm them here. No reminder is sent outside ParishLife.',
+          '«مركز جديد» يضيف حدثاً ودوراً وعدد الأشخاص المطلوبين. الإسناد يدعو عضواً حالياً في خدمة ذلك المركز؛ يجيب من بوابة العضو، وبعد قبوله أكّده هنا. لا يُرسَل أي تذكير خارج ParishLife.'
         )}
       />
     </>
   );
+}
+
+/* ---------- who serves: helpers, a person on a place, and the forms ---------- */
+
+/* The places still to come, in time order (a place without a time sorts last). */
+const upcoming = () =>
+  SIGNUP_SHEETS.filter(s => s.startsAt && Date.parse(s.endsAt || s.startsAt) >= Date.now()).sort(
+    (a, b) =>
+      a.startsAt.localeCompare(b.startsAt) ||
+      String(a.what).localeCompare(String(b.what)) ||
+      String(a.position).localeCompare(String(b.position))
+  );
+const clock = at => new Date(at).toLocaleTimeString(isAr() ? 'ar' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+const ministryName = s => L(group(s.ministryId)?.name || '', group(s.ministryId)?.ar || '');
+const nameOf = id =>
+  person(id) ? L(person(id).lat, person(id).ar) : L('Someone not listed in People', 'شخص غير مدرج في السجل');
+const placeLabel = s =>
+  `${fmtDate(s.startsAt)} ${clock(s.startsAt)} · ${L(s.what, s.whatAr)} · ${s.position} (${ministryName(s)})`;
+
+/* each answer the API records, in plain words, with its tone */
+const SERVING = {
+  Invited: ['Invited, waiting for their answer', 'مدعوّ، بانتظار ردّه', 'warning'],
+  AwaitingConfirmation: ['Accepted, confirm it', 'قَبِل، أكّد الإسناد', 'warning'],
+  Confirmed: ['Confirmed', 'مؤكَّد', 'success'],
+  CancellationRequested: ['Asked to step down', 'طلب الانسحاب', 'warning'],
+  Declined: ['Declined', 'اعتذر', 'danger'],
+  Completed: ['Served', 'خدم', 'success']
+};
+
+/* After a change the API accepted: read the place's group again (not the whole parish, about 130 requests: I-30), so the
+   page shows what is stored. */
+async function reload(done, ministryId) {
+  await readAgain(GROUP_KEYS, { ministryId }).catch(e =>
+    toast(L('The page could not reload', 'تعذّر تحديث الصفحة'), e.message, 'warning')
+  );
+  bus.refresh();
+  toast(done, '', 'success');
+}
+/* One call from a button on the page; the button waits, and a refusal is shown with the API's words. */
+async function step(button, call, done, ministryId) {
+  button.disabled = true;
+  try {
+    await call();
+  } catch (e) {
+    button.disabled = false;
+    return toast(L('Not done', 'لم يتم'), e.message, 'danger');
+  }
+  await reload(done, ministryId);
+}
+
+function Serving({ s, a }) {
+  const [en, ar, tone] = SERVING[a.status] || [a.status, a.status, ''];
+  return (
+    <span className="vol-person" data-assignment={a.id}>
+      <span className="grow">{nameOf(a.p)}</span>
+      <Pill label={L(en, ar)} tone={tone} />
+      {a.status === 'AwaitingConfirmation' ? (
+        <button
+          className="btn btn-secondary btn-dense"
+          onClick={e =>
+            step(e.currentTarget, () => volunteerAction(s, a, 'confirm'), L('Confirmed', 'أُكّد'), s.ministryId)
+          }
+        >
+          {L('Confirm', 'تأكيد')}
+        </button>
+      ) : null}
+      {a.status === 'CancellationRequested' ? (
+        <button
+          className="btn btn-secondary btn-dense"
+          onClick={e =>
+            step(e.currentTarget, () => volunteerAction(s, a, 'approve-cancel'), L('Released', 'أُعفي'), s.ministryId)
+          }
+        >
+          {L('Release', 'إعفاء')}
+        </button>
+      ) : null}
+      {['Invited', 'AwaitingConfirmation', 'Confirmed'].includes(a.status) ? (
+        <button className="btn btn-ghost btn-dense" onClick={() => removeForm(s, a)}>
+          {L('Remove', 'إزالة')}
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+/* Assign: choose the place, then search that ministry's current members (the API accepts no one else). Each person
+   chosen is invited; they answer in their member portal. */
+/* A new volunteer place (owner, 28 November 2026): a ministry the account coordinates, the event, the role, when, where and how
+   many people; opened for volunteers at once unless kept as a draft. */
+function placeForm() {
+  const mine = GROUPS.filter(g => coordinates(g.id));
+  if (!mine.length)
+    return toast(
+      L('No ministry to add a place to', 'لا خدمة لإضافة مركز إليها'),
+      L(
+        'You add places in the ministries whose volunteers you coordinate.',
+        'تُضيف المراكز في الخدمات التي تنسّق متطوّعيها.'
+      ),
+      'warning'
+    );
+  const today = new Date().toISOString().slice(0, 10);
+  openDrawer({
+    title: L('New volunteer place', 'مركز تطوّع جديد'),
+    sub: L(
+      'An event, a role and how many people it needs. Then assign people, or let members sign up.',
+      'حدث ودور وعدد الأشخاص المطلوبين. ثم أسنِد أشخاصاً، أو دع الأعضاء يسجّلون.'
+    ),
+    body: (
+      <>
+        <div className="formrow">
+          <label className="label" htmlFor="vp_ministry">
+            {L('Ministry', 'الخدمة')}
+          </label>
+          <Select id="vp_ministry">
+            {mine.map(g => (
+              <option key={g.id} value={g.id}>
+                {L(g.name, g.ar || g.name)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <C.Field label={L('Event', 'الحدث')} id="vp_title" req={true} max={300} />
+        <C.Field
+          label={L('Event in Arabic (optional)', 'الحدث بالعربية (اختياري)')}
+          id="vp_titleAr"
+          dir="rtl"
+          max={300}
+        />
+        <C.Field
+          label={L('Role (for example Reader, Usher, Choir)', 'الدور (مثلاً قارئ، مُرشد، جوقة)')}
+          id="vp_position"
+          req={true}
+          max={200}
+        />
+        <div className="formgrid">
+          <C.Field label={L('Date', 'التاريخ')} id="vp_date" type="date" req={true} value={today} />
+          <C.Field label={L('People needed', 'عدد الأشخاص')} id="vp_capacity" type="number" req={true} value="2" />
+          <C.Field label={L('From', 'من')} id="vp_from" type="time" req={true} value="10:00" />
+          <C.Field label={L('To', 'إلى')} id="vp_to" type="time" req={true} value="11:30" />
+        </div>
+        <C.Field label={L('Where (optional)', 'المكان (اختياري)')} id="vp_location" max={300} />
+        <C.Textarea
+          label={L('What they need to know (optional)', 'ما يجب أن يعرفوه (اختياري)')}
+          id="vp_requirements"
+          max={2000}
+        />
+        <label className="check">
+          <input type="checkbox" id="vp_self" />
+          <span>{L('Members of the ministry may sign up themselves', 'يمكن لأعضاء الخدمة التسجيل بأنفسهم')}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" id="vp_open" defaultChecked />
+          <span>{L('Open it for volunteers now', 'افتحه للمتطوّعين الآن')}</span>
+        </label>
+        <p className="help-error" role="alert" id="vp_error" hidden></p>
+      </>
+    ),
+    foot: (
+      <>
+        <button className="btn btn-secondary" data-close="">
+          {L('Cancel', 'إلغاء')}
+        </button>
+        <button className="btn btn-primary" id="vp_go" style={{ marginInlineStart: 'auto' }}>
+          {L('Add the place', 'إضافة المركز')}
+        </button>
+      </>
+    ),
+    onMount(el) {
+      const value = id => el.querySelector('#' + id).value.trim(),
+        error = el.querySelector('#vp_error'),
+        go = el.querySelector('#vp_go');
+      const say = text => {
+        error.textContent = text;
+        error.hidden = !text;
+      };
+      go.addEventListener('click', async () => {
+        const capacity = Number(value('vp_capacity'));
+        if (!value('vp_title') || !value('vp_position') || !value('vp_date') || !value('vp_from') || !value('vp_to'))
+          return say(L('Fill in the event, the role, the date and the times.', 'املأ الحدث والدور والتاريخ والأوقات.'));
+        if (value('vp_to') <= value('vp_from'))
+          return say(L('The end time comes after the start.', 'وقت الانتهاء بعد وقت البدء.'));
+        if (!(capacity >= 1 && capacity <= 500)) return say(L('Between 1 and 500 people.', 'بين ١ و٥٠٠ شخص.'));
+        say('');
+        go.disabled = true;
+        const ministryId = value('vp_ministry');
+        try {
+          await createPlace(
+            ministryId,
+            {
+              title: value('vp_title'),
+              titleAr: value('vp_titleAr'),
+              position: value('vp_position'),
+              date: value('vp_date'),
+              from: value('vp_from'),
+              to: value('vp_to'),
+              location: value('vp_location'),
+              capacity,
+              selfSignup: el.querySelector('#vp_self').checked,
+              requirements: value('vp_requirements')
+            },
+            el.querySelector('#vp_open').checked
+          );
+        } catch (e) {
+          go.disabled = false;
+          return say(e.message);
+        }
+        closeOverlays();
+        await reload(L('Place added', 'أُضيف المركز'), ministryId);
+      });
+    }
+  });
+}
+
+function assignForm(placeId = '') {
+  const open = upcoming().filter(s => s.status === 'Open');
+  if (!open.length)
+    return toast(
+      L('No place is open for volunteers', 'لا مركز مفتوح للمتطوّعين'),
+      L('Open a place first, on its row.', 'افتح مركزاً أولاً، من سطره.'),
+      'warning'
+    );
+  const chosenPlace = () => open.find(s => s.id === document.getElementById('va_place')?.value) || open[0];
+  const candidates = s => {
+    const there = new Set(s.team.filter(a => a.status !== 'Declined').map(a => a.p));
+    return groupInfo(s.ministryId)
+      .roster.filter(r => !there.has(r.p))
+      .map(r => person(r.p) || { id: r.p, lat: r.p, ar: r.p });
+  };
+  openDrawer({
+    title: L('Assign a volunteer', 'إسناد متطوّع'),
+    sub: L(
+      'Each person chosen is invited and answers in their member portal; then you confirm them.',
+      'كل شخص يُختار يُدعى ويجيب من بوابة العضو؛ ثم تؤكّده أنت.'
+    ),
+    body: (
+      <>
+        <div className="formrow">
+          <label className="label" htmlFor="va_place">
+            {L('Place (event and role)', 'المركز (الحدث والدور)')}
+          </label>
+          <Select id="va_place" defaultValue={open.some(s => s.id === placeId) ? placeId : open[0].id}>
+            {open.map(s => (
+              <option key={s.id} value={s.id}>
+                {placeLabel(s)}
+              </option>
+            ))}
+          </Select>
+        </div>{' '}
+        <PeopleSearch
+          id="va_people"
+          label={L('Who serves', 'من يخدم')}
+          req
+          help={L(
+            'Only current members of that place’s ministry can serve there.',
+            'وحدهم الأعضاء الحاليون في خدمة ذلك المركز يمكنهم الخدمة فيه.'
+          )}
+          search={(q, cursor) => searchList(candidates(chosenPlace()))(q, cursor)}
+        />
+        <p className="help-error" role="alert" id="va_error" hidden></p>
+      </>
+    ),
+    foot: (
+      <>
+        <button className="btn btn-secondary" data-close="">
+          {L('Cancel', 'إلغاء')}
+        </button>
+        <button className="btn btn-primary" id="va_go" style={{ marginInlineStart: 'auto' }}>
+          {L('Assign', 'إسناد')}
+        </button>
+      </>
+    ),
+    onMount(el) {
+      const go = el.querySelector('#va_go'),
+        error = el.querySelector('#va_error');
+      const say = text => {
+        error.textContent = text;
+        error.hidden = !text;
+      };
+      go.addEventListener('click', async () => {
+        const s = chosenPlace(),
+          ids = selectedIds(el.querySelector('#va_people'));
+        if (!ids.length) return say(L('Search and choose at least one person.', 'ابحث واختر شخصاً واحداً على الأقل.'));
+        say('');
+        go.disabled = true;
+        let invited = 0;
+        try {
+          for (const id of ids) {
+            await inviteVolunteer(s, id);
+            invited += 1;
+          }
+        } catch (e) {
+          go.disabled = false;
+          say((invited ? L(`${invited} invited. Then: `, `دُعي ${invited}. ثم: `) : '') + e.message);
+          if (invited)
+            readAgain(GROUP_KEYS, { ministryId: s.ministryId }).then(
+              () => bus.refresh(),
+              () => {}
+            );
+          return;
+        }
+        closeOverlays();
+        await reload(L(`${invited} invited`, `دُعي ${invited}`), s.ministryId);
+      });
+    }
+  });
+}
+
+/* Remove someone from a place: the API needs the reason. */
+function removeForm(s, a) {
+  openModal({
+    title: L('Remove from this place?', 'إزالة من هذا المركز؟'),
+    body: (
+      <>
+        <p>
+          <b>{nameOf(a.p)}</b> · {s.position} · {fmtLong(s.startsAt)}
+        </p>
+        <C.Textarea label={L('Reason', 'السبب')} id="vr_reason" max={400} />
+        <p className="help-error" role="alert" id="vr_error" hidden></p>
+      </>
+    ),
+    foot: (
+      <>
+        <button className="btn btn-secondary" data-close="">
+          {L('Keep them', 'إبقاؤه')}
+        </button>
+        <button className="btn btn-danger" id="vr_go" style={{ marginInlineStart: 'auto' }}>
+          {L('Remove', 'إزالة')}
+        </button>
+      </>
+    ),
+    onMount(el) {
+      const go = el.querySelector('#vr_go'),
+        error = el.querySelector('#vr_error');
+      go.addEventListener('click', async () => {
+        const reason = el.querySelector('#vr_reason').value.trim();
+        error.hidden = !!reason;
+        if (!reason) return (error.textContent = L('Write the reason first.', 'اكتب السبب أولاً.'));
+        go.disabled = true;
+        try {
+          await volunteerAction(s, a, 'cancel', reason);
+        } catch (e) {
+          go.disabled = false;
+          error.textContent = e.message;
+          error.hidden = false;
+          return;
+        }
+        closeOverlays();
+        await reload(L('Removed from the place', 'أُزيل من المركز'), s.ministryId);
+      });
+    }
+  });
 }
 
 volunteers.mount = host => {
@@ -575,96 +844,7 @@ volunteers.mount = host => {
     );
     return;
   }
-  /* HTML drag and drop: a tray chip or a board card onto an open place (or a card onto a card to swap). */
-  const board = host.querySelector('.rota-board')?.closest('.panel');
-  if (board) {
-    let from = null;
-    const clear = () => board.querySelectorAll('.over,.dragging').forEach(x => x.classList.remove('over', 'dragging'));
-    const target = e => {
-      const tg = e.target.closest?.('[data-accept]');
-      return tg && from && tg.dataset.slot !== from.at && (tg.dataset.accept === 'any' || from.at) ? tg : null;
-    };
-    board.addEventListener('dragstart', e => {
-      const el = e.target.closest?.('[draggable=true]');
-      if (!el) return;
-      from = el.dataset.p ? { p: el.dataset.p } : { at: el.dataset.slot };
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', el.dataset.p || el.dataset.slot);
-      el.classList.add('dragging');
-    });
-    board.addEventListener('dragover', e => {
-      const tg = target(e);
-      if (!tg) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      if (!tg.classList.contains('over')) {
-        clear();
-        tg.classList.add('over');
-      }
-    });
-    board.addEventListener('dragleave', e => {
-      const tg = target(e);
-      if (tg && !tg.contains(e.relatedTarget)) tg.classList.remove('over');
-    });
-    board.addEventListener('drop', e => {
-      const tg = target(e);
-      if (!tg) return;
-      e.preventDefault();
-      clear();
-      rotaDrop(from, tg.dataset.slot);
-      from = null;
-    });
-    board.addEventListener('dragend', () => {
-      clear();
-      from = null;
-    });
-  }
-  host.querySelectorAll('[data-sub]').forEach(b =>
-    b.addEventListener('click', () =>
-      openDrawer({
-        title: L('Available substitutes', 'بدلاء متاحون'),
-        sub: L(
-          'Free at that hour, trained for this team, clearance valid, and not already serving twice this week.',
-          'متفرّغون في تلك الساعة، مدرَّبون، إفادتهم سارية، وغير مناوبين مرّتين هذا الأسبوع.'
-        ),
-        body: ['p16', 'p9', 'p5'].map((id, i) => (
-          <div key={i} className="listrow">
-            <Who p={person(id)} />
-            <span className="grow" /> <Pill label={L('Clearance valid', 'إفادة سارية')} tone="success" />{' '}
-            <button className="btn btn-secondary btn-dense" data-act={`sub-invite:${id}`}>
-              {L('Invite', 'دعوة')}
-            </button>
-          </div>
-        )),
-        foot: (
-          <button className="btn btn-secondary" data-close="">
-            {L('Close', 'إغلاق')}
-          </button>
-        )
-      })
-    )
-  );
   host.querySelectorAll('[data-vol]').forEach(b => b.addEventListener('click', () => volDrawer(b.dataset.vol)));
-  const rb = host.querySelector('.rota-board'),
-    back = host.querySelector('[data-rota-scroll="-1"]'),
-    more = host.querySelector('[data-rota-scroll="1"]');
-  host.querySelectorAll('[data-rota-scroll]').forEach(b =>
-    b.addEventListener('click', () => {
-      const step = (rb.querySelector('.rota-col')?.offsetWidth || 280) + 14,
-        way = document.documentElement.dir === 'rtl' ? -1 : 1;
-      rb.scrollBy({ left: +b.dataset.rotaScroll * step * way, behavior: 'smooth' });
-    })
-  );
-  /* the arrows rest at either end of the row (scrollLeft runs negative in Arabic) */
-  const ends = () => {
-    if (!rb || !back) return;
-    const x = Math.abs(rb.scrollLeft),
-      max = rb.scrollWidth - rb.clientWidth;
-    back.disabled = x <= 2;
-    more.disabled = x >= max - 2;
-  };
-  rb?.addEventListener('scroll', ends, { passive: true });
-  ends();
 };
 
 function ministryRoleForm(gid) {

@@ -41,11 +41,15 @@ export function watch(page) {
     if (message.type() === 'error' && !/Failed to load resource/.test(message.text()))
       state.problems.push(label('console error: ' + message.text().slice(0, 400)));
   });
-  page.on('request', () => {
+  // the live channel (server-sent events) stays open for the whole visit, so it never counts as a request in flight
+  const live = request => new URL(request.url()).pathname === '/api/me/live';
+  page.on('request', request => {
+    if (live(request)) return;
     state.inflight++;
     state.last = Date.now();
   });
-  const done = () => {
+  const done = request => {
+    if (live(request)) return;
     state.inflight = Math.max(0, state.inflight - 1);
     state.last = Date.now();
   };
@@ -71,9 +75,21 @@ export async function settle(page, state, quiet = 400, max = 6000) {
   }
 }
 
-/* The 30-second authenticator step each account last signed in with: a second sign-in by the same
-   account (the sign-out test) waits for a fresh code instead of replaying one. */
-const usedStep = new Map();
+/* The API refuses an authenticator code that already signed in (per account), so each sign-in takes a 30-second step not
+   yet used: now, then the next one, then the previous one while it still has 10 seconds left (the API's window is one step
+   either side, so two ahead, or one behind as it rolls over, is refused). Only when those are spent does it wait for the
+   next step, instead of up to 30 seconds whenever an account signed in twice in a row. */
+const usedSteps = new Map();
+const freshCode = (account, secret) => {
+  const used = usedSteps.get(account.username) || new Set();
+  usedSteps.set(account.username, used);
+  const now = Math.floor(Date.now() / 30000),
+    late = 30000 - (Date.now() % 30000) < 10000;
+  const step = [now, now + 1, ...(late ? [] : [now - 1])].find(s => !used.has(s));
+  if (step === undefined) return null;
+  used.add(step);
+  return totp(secret, step * 30000);
+};
 
 /* With Turnstile on, the widget's token must be there before the form is sent, as for a person. */
 export async function turnstileToken(page) {
@@ -92,9 +108,9 @@ export async function signIn(page, state, account, secret, password, turnstile =
   const shell = page.locator('nav.rail-nav');
   await code.or(shell).first().waitFor({ timeout: 30000 });
   if (await code.isVisible()) {
-    while (usedStep.get(account.username) === Math.floor(Date.now() / 30000)) await page.waitForTimeout(1000);
-    usedStep.set(account.username, Math.floor(Date.now() / 30000));
-    await code.fill(totp(secret));
+    let fresh;
+    while (!(fresh = freshCode(account, secret))) await page.waitForTimeout(1000);
+    await code.fill(fresh);
     await page.locator('button.auth-submit').click();
   }
   await shell.waitFor({ timeout: 30000 });

@@ -2,6 +2,7 @@
 // conditional/idempotent writes.
 // Main functions: P, A, GetAsync, GrantId, GetGrantAsync, RegisterAsync, VerifyAsync, GrantAsync, RevokeAsync,
 // GetCoveragesAsync, ActivateCoverageAsync, GrantFreeCoverageAsync, GetArchdioceseAsync, RegisterArchdioceseAsync, VerifyArchdioceseAsync,
+// UpdateDetailsAsync, RemoveUnverifiedAsync, UpdateArchdioceseAsync, RemoveArchdioceseAsync,
 // ProposeAssociationAsync, GetAssociationAsync, DecideAssociationAsync, EndAssociationAsync, GetPayerScheduleAsync, CommitOrReplay,
 // Missing.
 
@@ -168,6 +169,58 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         return await CommitOrReplay(documents.Batch(C, key).ReplaceItem("organization", Row("organization", key, "organization", verified), PartitionDocuments.Match(version)).CreateItem(Receipt(key, operation, verified)).CreateItem(Audit(key, operation, "archdiocese.verify", id, evidence)), key, operation, verified, ct);
     }
 
+    // A church's corrected name, place and contact: one conditional replace with its receipt and audit row.
+    public async Task<Parish> UpdateDetailsAsync(string parishId, string version, string name, string locality, string contact, Operation operation, CancellationToken ct)
+    {
+        var key = P(parishId);
+        if (await documents.ReplayAsync<Parish>(C, key, operation, ct) is { } prior)
+            return prior;
+        var parish = (await GetAsync(parishId, ct) ?? throw Missing()).Value;
+        parish.Name = name;
+        parish.Locality = locality;
+        parish.Contact = contact;
+        return await CommitOrReplay(documents.Batch(C, key).ReplaceItem("parish", Row("parish", key, "parish", parish), PartitionDocuments.Match(version)).CreateItem(Receipt(key, operation, parish)).CreateItem(Audit(key, operation, "parish.details", parishId)), key, operation, parish, ct);
+    }
+
+    // A registration that was never verified holds nothing yet (every module needs verification): the church and its grants go
+    // in one batch; its receipts and audit rows stay, with the reason.
+    public async Task<Parish> RemoveUnverifiedAsync(string parishId, string version, string reason, Operation operation, CancellationToken ct)
+    {
+        var key = P(parishId);
+        if (await documents.ReplayAsync<Parish>(C, key, operation, ct) is { } prior)
+            return prior;
+        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        if (parish.Value.Status != ParishStatus.PendingVerification)
+            throw new DomainException("verified_parish", "Only a registration that was never verified can be deleted; close a verified church instead.", FailureKind.Conflict);
+        var batch = documents.Batch(C, key).DeleteItem("parish", version);
+        foreach (var grant in await documents.QueryAsync<AccessGrant>(C, key, StorageQuery.Type("grant"), ct, 50))
+            if (await documents.ReadAsync<AccessGrant>(C, key, GrantId(grant), ct) is { } row)
+                batch.DeleteItem(GrantId(grant), row.Version);
+        return await CommitOrReplay(batch.CreateItem(Receipt(key, operation, parish.Value)).CreateItem(Audit(key, operation, "parish.remove_unverified", parishId, reason)), key, operation, parish.Value, ct);
+    }
+
+    public async Task<Archdiocese> UpdateArchdioceseAsync(string id, string version, string name, string locality, Operation operation, CancellationToken ct)
+    {
+        var key = A(id);
+        if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
+            return prior;
+        var organization = (await GetArchdioceseAsync(id, ct) ?? throw Missing()).Value;
+        organization.Name = name;
+        organization.Locality = locality;
+        return await CommitOrReplay(documents.Batch(C, key).ReplaceItem("organization", Row("organization", key, "organization", organization), PartitionDocuments.Match(version)).CreateItem(Receipt(key, operation, organization)).CreateItem(Audit(key, operation, "archdiocese.details", id)), key, operation, organization, ct);
+    }
+
+    // An archdiocese never verified has no bishop, staff or churches (all need verification): it goes, its receipts and audit stay.
+    // Deletes the archdiocese row, verified or not; ParishService first checks that no church, bishop or staff appointment depends on it.
+    public async Task<Archdiocese> RemoveArchdioceseAsync(string id, string version, string reason, Operation operation, CancellationToken ct)
+    {
+        var key = A(id);
+        if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
+            return prior;
+        var organization = await GetArchdioceseAsync(id, ct) ?? throw Missing();
+        return await CommitOrReplay(documents.Batch(C, key).DeleteItem("organization", version).CreateItem(Receipt(key, operation, organization.Value)).CreateItem(Audit(key, operation, organization.Value.Verified ? "archdiocese.remove" : "archdiocese.remove_unverified", id, reason)), key, operation, organization.Value, ct);
+    }
+
     // Names the archdiocese's billing representative: one conditional replace with its receipt and audit row (who named whom, never secrets).
     public async Task<Archdiocese> SetBillingRepresentativeAsync(string id, string version, string accountId, Operation operation, CancellationToken ct)
     {
@@ -205,6 +258,8 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
     }
 
     public Task<Versioned<AssociationRequest>?> GetAssociationAsync(string parishId, string requestId, CancellationToken ct) => documents.ReadAsync<AssociationRequest>(C, P(parishId), "association:" + requestId, ct);
+    public Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string parishId, CancellationToken ct) =>
+        documents.QueryAsync<AssociationRequest>(C, P(parishId), StorageQuery.Type("association").Where(StorageFilter.Eq("data.status", "PendingArchdioceseApproval")), ct, 20);
     public async Task<AssociationRequest> DecideAssociationAsync(string parishId, string requestId, string version, bool accept, Operation operation, CancellationToken ct)
     {
         var key = P(parishId);

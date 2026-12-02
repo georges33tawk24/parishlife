@@ -6,10 +6,13 @@
 // Main functions: RegisterAsync, GetAsync, VerifyAsync, GrantAsync, RevokeAsync,
 // RegisterArchdioceseAsync, VerifyArchdioceseAsync, ProposeAssociationAsync, DecideAssociationAsync,
 // GetAssociationAsync, GetArchdioceseAsync, InspectVerificationAsync, InspectArchdioceseVerificationAsync,
-// EndAssociationAsync.
+// EndAssociationAsync, UpdateAsync, RemoveAsync, UpdateArchdioceseAsync (a super admin corrects details or deletes a church registration
+// that was never verified), RemoveArchdioceseAsync (a super admin deletes an archdiocese, verified or not, once no church, bishop or staff
+// appointment depends on it).
 
 using ParishLife.Api.Authorization;
 using ParishLife.Api.DTOs.Organizations;
+using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Repositories.Organizations;
 using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Interfaces.Services.Organizations;
@@ -19,7 +22,7 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Organizations;
 
 public sealed class ParishService(IParishRepository repository, IParishAccess access, ICurrentActor actor, IPlatformAccess platform, IAccountDirectory accounts,
-    ChurchAdministrationAuthority church, TimeProvider clock)
+    ChurchAdministrationAuthority church, TimeProvider clock, IParishDirectory directory, IRecordTransactions records)
 {
     public async Task<Parish> RegisterAsync(RegisterParishDto request, CancellationToken ct)
     {
@@ -77,17 +80,20 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         return await repository.VerifyAsync(id, Versions.Require(request.Version), Guard.Text(request.EvidenceReference, "Evidence", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
+    // The controlling owner grants within their own grant, and may pass the priest's approval (clergy.approve) to office staff;
+    // a current super admin grants anything in any parish (owner, 28 November 2026: "god mode").
     public async Task GrantAsync(string id, GrantAccessDto request, CancellationToken ct)
     {
         var parish = await access.RequireAsync(id, Permissions.AccessManage, ct);
-        if (actor.AccountId != parish.Value.OwnerAccountId)
+        var god = actor.ActingAppointmentId is null && await IsOperatorAsync(ct);
+        if (!god && actor.AccountId != parish.Value.OwnerAccountId)
             throw new DomainException("owner_authority_required", "The controlling parish owner manages grants in this implementation stage.", FailureKind.Forbidden);
         if (request.Allows is null || request.Denies is null || request.Allows.Length + request.Denies.Length > Permissions.All.Count * 2 || request.Allows.Concat(request.Denies).Any(p => !Permissions.All.Contains(p)) || request.Allows.Distinct().Count() != request.Allows.Length || request.Denies.Distinct().Count() != request.Denies.Length)
             throw new DomainException("invalid_permissions", "Specify distinct supported permissions.");
-        if (request.Allows.Contains(Permissions.AccessManage, StringComparer.Ordinal))
+        if (!god && request.Allows.Contains(Permissions.AccessManage, StringComparer.Ordinal))
             throw new DomainException("grant_administration_not_delegable", "Grant administration requires the separate bounded authority/succession workflow.");
         var mine = await repository.GetGrantAsync(id, actor.AccountId, ct);
-        if (request.Allows.Concat(request.Denies).Any(p => mine?.Permits(p, clock.GetUtcNow()) != true))
+        if (!god && request.Allows.Concat(request.Denies).Any(p => p != Permissions.ClergyApprove && mine?.Permits(p, clock.GetUtcNow()) != true))
             throw new DomainException("delegation_forbidden", "Cannot delegate authority outside your current grant.", FailureKind.Forbidden);
         var target = await TargetAsync(request.AccountId, request.Account, ct);
         if (!await accounts.IsActiveVerifiedAsync(target, ct))
@@ -105,12 +111,56 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
     public async Task RevokeAsync(string id, RevokeAccessDto request, CancellationToken ct)
     {
         var parish = await access.RequireAsync(id, Permissions.AccessManage, ct);
-        if (actor.AccountId != parish.Value.OwnerAccountId)
+        if (actor.AccountId != parish.Value.OwnerAccountId && !(actor.ActingAppointmentId is null && await IsOperatorAsync(ct)))
             throw new DomainException("owner_authority_required", "The controlling parish owner manages grants in this implementation stage.", FailureKind.Forbidden);
         var target = await TargetAsync(request.AccountId, request.Account, ct);
         if (target == parish.Value.OwnerAccountId)
             throw new DomainException("owner_change_requires_review", "Use the separate controlling-owner recovery/succession procedure.", FailureKind.Conflict);
         await repository.RevokeAsync(id, Versions.Require(request.Version), target, Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    // A super admin corrects a church's or an archdiocese's details, or deletes a registration that was never verified (owner,
+    // 29 November 2026: "CRUD for archdiocese and parishes"). A verified one is closed or suspended instead, never deleted.
+    public async Task<Parish> UpdateAsync(string id, UpdateOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        return await repository.UpdateDetailsAsync(id, Versions.Require(request.Version), Guard.Text(request.Name, "Name"), Guard.Text(request.Locality, "Locality"),
+            Guard.Text(request.Contact, "Contact", 320), actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    public async Task RemoveAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        await repository.RemoveUnverifiedAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    public async Task<Archdiocese> UpdateArchdioceseAsync(string id, UpdateOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        return await repository.UpdateArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Name, "Name"), Guard.Text(request.Locality, "Locality"),
+            actor.CreateOperation(request.OperationId, request, clock), ct);
+    }
+
+    // A duplicate archdiocese is deleted even once verified (owner, 30 November 2026: "one cannot delete an archdiocese, there are 2
+    // identical ones"), but only when nothing depends on it: no church placed under or billed to it (move them first), no bishop and no
+    // current or pending appointment. The record of who deleted it and why is kept.
+    public async Task RemoveArchdioceseAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
+    {
+        await platform.RequireOperatorAsync(ct);
+        var churches = (await directory.AllAsync(ct)).Count(p => p.JurisdictionArchdioceseId == id || p.RegisteredArchdioceseId == id);
+        if (churches > 0)
+            throw new DomainException("archdiocese_in_use", churches == 1
+                ? "A church is under or billed to this archdiocese. Move it to another archdiocese first."
+                : $"{churches} churches are under or billed to this archdiocese. Move them to another archdiocese first.", FailureKind.Conflict);
+        var scope = new RecordScope { Area = RecordArea.Archdiocese, OwnerId = id };
+        var now = clock.GetUtcNow();
+        if (await records.ReadAsync<BishopSeat>(scope, "bishopSeat", ct) is not null
+            || (await records.CollectAsync<BishopAppointment>(scope, "bishopAppointment", ct, 200))
+                .Any(a => a.Value.Status is "PendingReview" or "Invited" && a.Value.AcceptBy > now)
+            || (await records.CollectAsync<StaffAppointment>(scope, "staffAppointment", ct, 500))
+                .Any(a => a.Value.Status is "Invited" or "Accepted" or "Suspended" && (a.Value.EndsAt is null || a.Value.EndsAt > now)))
+            throw new DomainException("archdiocese_in_use", "This archdiocese still has a bishop or staff appointments. End them first.", FailureKind.Conflict);
+        await repository.RemoveArchdioceseAsync(id, Versions.Require(request.Version), Guard.Text(request.Reason, "Reason", 500), actor.CreateOperation(request.OperationId, request, clock), ct);
     }
 
     public async Task<Archdiocese> RegisterArchdioceseAsync(RegisterArchdioceseDto request, CancellationToken ct)
@@ -142,9 +192,27 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         RequirePersonalCapacity();
         var association = await repository.GetAssociationAsync(id, requestId, ct);
         var org = association is null ? null : await repository.GetArchdioceseAsync(association.Value.ArchdioceseId, ct);
-        if (org?.Value.Verified != true || org.Value.OwnerAccountId != actor.AccountId)
+        // the archdiocese's own representative, or a super admin (owner, 29 November 2026: "god mode")
+        if (org?.Value.Verified != true || org.Value.OwnerAccountId != actor.AccountId && !await IsOperatorAsync(ct))
             throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
         return await repository.DecideAssociationAsync(id, requestId, Versions.Require(request.Version), request.Accept, actor.CreateOperation(request.OperationId, request, clock, "association:" + requestId), ct);
+    }
+
+    // The billing requests of this parish still waiting, for the parish's managers, a super admin, or the archdiocese they are sent to.
+    public async Task<IReadOnlyList<AssociationRequest>> PendingAssociationsAsync(string id, CancellationToken ct)
+    {
+        var pending = await repository.PendingAssociationsAsync(id, ct);
+        if (await IsOperatorAsync(ct))
+            return pending;
+        var grant = await repository.GetGrantAsync(id, actor.AccountId, ct);
+        if (grant?.Permits(Permissions.ParishManage, clock.GetUtcNow()) == true)
+            return pending;
+        var mine = new List<AssociationRequest>();
+        foreach (var item in pending)
+            if ((await repository.GetArchdioceseAsync(item.ArchdioceseId, ct))?.Value.OwnerAccountId == actor.AccountId)
+                mine.Add(item);
+        // nothing addressed to this account: as for a stranger, the parish's requests do not exist for it
+        return mine.Count > 0 ? mine : throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
     }
 
     public async Task<Versioned<AssociationRequest>> GetAssociationAsync(string id, string requestId, CancellationToken ct)
@@ -164,6 +232,11 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
 
         return association;
     }
+
+    // The name of the archdiocese a church is under, for the church's own pages; an archdiocese's name is not private (owner,
+    // 30 November 2026: Parish settings showed "—" for a church registered under one).
+    public async Task<string?> ArchdioceseNameAsync(string? id, CancellationToken ct)
+        => id is null ? null : (await repository.GetArchdioceseAsync(id, ct))?.Value.Name;
 
     public async Task<Versioned<Archdiocese>> GetArchdioceseAsync(string id, CancellationToken ct)
     {

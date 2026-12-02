@@ -2,7 +2,7 @@
    descriptions, opened in a drawer and sent through DrawerForm, plus helpers for the values the
    API wants (comma lists, UTC dates) and a plain list row.
    Main members: openForm, Fields, csv, startOfDay, Row, Section, ReferenceBox. */
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { openDrawer, Panel } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
@@ -91,18 +91,65 @@ export function openForm({ title, sub, intro, fields, save, done, label, saved }
 }
 
 /* One record: a heading, small lines, and the actions that apply to it. */
-export const Row = ({ title, lines = [], actions = null, ...attrs }) => (
-  <article {...attrs}>
-    <div>
-      <h3>{title}</h3>
-      {lines.filter(Boolean).map((line, i) => (
-        <p key={i} className={i ? 'help' : undefined}>
-          {line}
-        </p>
-      ))}
+/* Inside Rows, a Row is a table row: the name with its first line, the other lines, then its actions (owner, 29 November
+   2026: "I want it all to be a table"); elsewhere it stays a card. */
+const InTable = createContext(false);
+export const Row = ({ title, lines = [], actions = null, ...attrs }) => {
+  const shown = lines.filter(Boolean);
+  return useContext(InTable) ? (
+    <tr {...attrs}>
+      <td>
+        <b>{title}</b>
+        {shown[0] ? (
+          <small className="dim" style={{ display: 'block' }}>
+            {shown[0]}
+          </small>
+        ) : null}
+      </td>
+      <td className="dim">
+        {shown.slice(1).map((line, i) => (
+          <span key={i} style={{ display: 'block' }}>
+            {line}
+          </span>
+        ))}
+      </td>
+      <td className="shrink">{actions ? <span className="row rows-actions">{actions}</span> : null}</td>
+    </tr>
+  ) : (
+    <article {...attrs}>
+      <div>
+        <h3>{title}</h3>
+        {shown.map((line, i) => (
+          <p key={i} className={i ? 'help' : undefined}>
+            {line}
+          </p>
+        ))}
+      </div>
+      {actions ? <div className="account-actions">{actions}</div> : null}
+    </article>
+  );
+};
+
+/* A list of Rows as a table with its column names (default: name, details, actions). */
+export const Rows = ({ head, children }) => (
+  <div className="tablewrap">
+    <div className="tablescroll">
+      <table className="tbl rows-table">
+        <thead>
+          <tr>
+            {(head || [t('Name', 'الاسم'), t('Details', 'التفاصيل'), '']).map((h, i) => (
+              <th key={i} className={i === 2 ? 'shrink' : undefined}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <InTable.Provider value={true}>{children}</InTable.Provider>
+        </tbody>
+      </table>
     </div>
-    {actions ? <div className="account-actions">{actions}</div> : null}
-  </article>
+  </div>
 );
 
 export const Section = ({ title, actions, children }) => (

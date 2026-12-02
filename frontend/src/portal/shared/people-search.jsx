@@ -1,14 +1,15 @@
 /* Purpose: a search-as-you-type picker for choosing several people without listing everyone: nothing is
    shown until a minimum number of characters is typed, results come a page at a time ("Show more"), and the
    chosen people stay above the field as removable chips.
-   Main members: PeopleSearch (the component), selectedIds (reads the chosen ids from the field's element).
+   Main members: PeopleSearch (the component), selectedIds (reads the chosen ids from the field's element),
+   searchList (a search over people already loaded on the page).
 
    The caller supplies search(query, cursor) → { items: [{ id, name, alt, note, disabled }], next }, so the
    same picker serves the households member search (server-side, paged) and the sacrament candidates. The
    chosen ids are kept on the root element (data-selected, JSON) and a bubbling "change" event is sent on
    every change, so the imperative forms around it can read and react to them. */
 import { useEffect, useRef, useState } from 'react';
-import { t } from '../../lib/i18n.js';
+import { t, matches } from '../../lib/i18n.js';
 import { Icon } from '../ui/ui.jsx';
 
 const WAIT_MS = 250;
@@ -20,6 +21,23 @@ export const selectedIds = node => {
   } catch {
     return [];
   }
+};
+
+/** A search over people already loaded on the page ({ id, lat, ar, town }), 20 at a time, for PeopleSearch. */
+export const searchList = people => async (q, cursor) => {
+  const hits = people.filter(p => matches(`${p.lat} ${p.ar}`, q)),
+    start = Number(cursor || 0);
+  return {
+    items: hits
+      .slice(start, start + 20)
+      .map(p => ({
+        id: p.id,
+        name: t(p.lat || p.ar, p.ar || p.lat),
+        alt: p.ar && p.ar !== p.lat ? t(p.ar, p.lat) : '',
+        note: p.town || ''
+      })),
+    next: start + 20 < hits.length ? String(start + 20) : null
+  };
 };
 
 export function PeopleSearch({

@@ -120,7 +120,8 @@ test('Send pressed again after a time-out stores the message once (audit N2)', a
   await page.goto(M.baseUrl + '/index.html');
   await signIn(page, state, M.accounts.member, M.totpSecret, M.password, M.turnstile);
   const inbox = `/api/parishes/${M.parishId}/inbox`;
-  const subject = 'Time-out check ' + Date.now();
+  // one chat per person (owner, 28 November 2026): no subject; the message is found by its own text
+  const asked = 'Is the hall free on Saturday? ' + Date.now();
 
   // The first message is held past the portal's 30-second wait; only once the page has given up does the server
   // receive it and store it, as on a connection that answers too late.
@@ -145,8 +146,7 @@ test('Send pressed again after a time-out stores the message once (audit N2)', a
   await settle(page, state);
   await page.locator('[data-compose]').first().click();
   const form = page.locator('form[data-compose-form]');
-  await form.locator('input[name="subject"]').fill(subject);
-  await form.locator('textarea[name="body"]').fill('Is the hall free on Saturday?');
+  await form.locator('textarea[name="body"]').fill(asked);
   const send = form.locator('button.btn-primary');
   await send.click();
   await expect(form.getByText(/did not answer in time/)).toBeVisible({ timeout: 45000 });
@@ -158,8 +158,11 @@ test('Send pressed again after a time-out stores the message once (audit N2)', a
   expect((await second).status()).toBeLessThan(300);
   await settle(page, state);
 
-  const list = await page.evaluate(async path => (await fetch(path)).json(), inbox);
-  const items = Array.isArray(list) ? list : list.items;
-  expect(items.filter(c => (c.value || c).subject === subject)).toHaveLength(1);
+  const bodies = await page.evaluate(async path => {
+    const chats = await (await fetch(path)).json();
+    const threads = await Promise.all(chats.map(async c => (await fetch(path + '/' + c.id)).json()));
+    return threads.flat().map(m => m.body);
+  }, inbox);
+  expect(bodies.filter(b => b === asked)).toHaveLength(1);
   expect(state.problems, state.problems.join('\n')).toEqual([]);
 });
