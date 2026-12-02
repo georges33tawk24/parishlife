@@ -1,6 +1,7 @@
 // Purpose: verifies request cases (S11–S12 intake) through real local services, storage, cookies and CSRF.
 // Main tests: member lifecycle with distinct received/accepted/priest-approved/date-confirmed facts, needs-information and edits;
-// representation review; office telephone entry and subject matching; internal versus applicant messages; guest token tracking; HTTP.
+// representation review; office telephone entry and subject matching; internal versus applicant messages; guest token tracking; HTTP;
+// the progress steps with who took each one (RequestProgressService).
 
 using System.Net;
 using System.Net.Http.Json;
@@ -113,6 +114,21 @@ public class RequestTests
         var history = await x.Service.HistoryAsync(x.Parish, created.Id, default);
         Assert.Contains(history, h => h.Action == "edit" && h.Previous!.Summary == "Isolated request");
         Assert.Equal(12, history.Count);
+
+        // The progress bar: applicant-visible steps only (no edit, triage or checklist), each with who took it by role.
+        var progress = f.Services.GetRequiredService<RequestProgressService>();
+        f.As(member.Account, mfa: false);
+        var steps = await progress.ListAsync(x.Parish, created.Id, default);
+        // (the fixture clock is frozen, so every step has the same moment: compare the steps, not their order)
+        string[] expected = ["accept:ParishOffice", "cancel:ParishOffice", "clergy-approve:Priest", "confirm-date:ParishOffice", "request-cancel:Applicant",
+            "respond:Applicant", "return:ParishOffice", "submit:Applicant"];
+        Assert.Equal(expected, steps.Select(s => s.Action + ":" + s.ActorRole).Order(StringComparer.Ordinal).ToArray());
+        Assert.True(steps.Zip(steps.Skip(1)).All(p => p.First.At <= p.Second.At));
+        f.As(x.Clerk);
+        Assert.Equal(steps.Count, (await progress.ListAsync(x.Parish, created.Id, default)).Count); // the office reads the same steps
+        var stranger = await f.CreateVerifiedMemberAsync();
+        f.As(stranger, mfa: false);
+        await Assert.ThrowsAsync<DomainException>(() => progress.ListAsync(x.Parish, created.Id, default));
     }
 
     [Fact]

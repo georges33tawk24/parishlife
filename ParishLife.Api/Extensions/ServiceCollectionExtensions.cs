@@ -118,6 +118,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PeopleImportService>();
         services.AddScoped<PersonDataService>();
         services.AddScoped<RequestService>();
+        services.AddScoped<RequestProgressService>();
         services.AddScoped<RequestClaimService>();
         services.AddScoped<RequestRecordService>();
         services.AddScoped<SacramentService>();
