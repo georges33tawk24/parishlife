@@ -13,8 +13,9 @@ import { bareId, session } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, Fields, openForm, startOfDay, shortDay } from './workspace-forms.jsx';
-import { PermissionPicker, PRIEST_DUTY_GROUPS, PRIEST_ROLES, ARCHDIOCESE_DUTY_GROUPS } from './permission-picker.jsx';
-import { AccountSearch, EvidenceField, evidenceBody, pickedAccount, PROOF } from './appointment-fields.jsx';
+import { proofFields } from '../../ui/proof-box.jsx';
+import { PRIEST_DUTY_GROUPS, ARCHDIOCESE_DUTY_GROUPS } from './permission-picker.jsx';
+import { AccountSearch, EvidenceField, evidenceBody, pickedAccount } from './appointment-fields.jsx';
 import { OfficeAccess } from './office-access.jsx';
 
 const yesNo = [
@@ -112,13 +113,14 @@ function List({ archdioceseId, parishId, canInvite }) {
             )}
           </p>
           <AccountSearch archdioceseId={archdioceseId} />
-          <PermissionPicker
-            groups={parishId ? PRIEST_DUTY_GROUPS : ARCHDIOCESE_DUTY_GROUPS}
-            roles={parishId ? PRIEST_ROLES : []}
-            legend={L('Duties', 'المهام')}
-          />
           <Fields
             fields={[
+              {
+                name: 'allow',
+                label: L('Duties', 'المهام'),
+                type: 'checks',
+                groups: parishId ? PRIEST_DUTY_GROUPS : ARCHDIOCESE_DUTY_GROUPS
+              },
               {
                 name: 'restrictions',
                 label: L('Restrictions, if any', 'القيود، إن وُجدت'),
@@ -138,7 +140,7 @@ function List({ archdioceseId, parishId, canInvite }) {
             ]}
           />
           <EvidenceField />
-          <Fields fields={PROOF} />
+          <Fields fields={proofFields()} />
         </DrawerForm>
       )
     });
@@ -174,7 +176,7 @@ function List({ archdioceseId, parishId, canInvite }) {
           ]
         },
         { name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' },
-        ...PROOF
+        ...proofFields()
       ],
       save: v =>
         A.actAppointment(archdioceseId, parishId, a.id, {
@@ -225,7 +227,7 @@ function List({ archdioceseId, parishId, canInvite }) {
             ]}
           />
           <EvidenceField />
-          <Fields fields={PROOF} />
+          <Fields fields={proofFields()} />
         </DrawerForm>
       )
     });
@@ -280,7 +282,7 @@ function List({ archdioceseId, parishId, canInvite }) {
                         openForm({
                           title: L('Withdraw the invitation', 'سحب الدعوة'),
                           sub: a.accountName || '',
-                          fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }, ...PROOF],
+                          fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }, ...proofFields()],
                           save: v =>
                             A.actAppointment(archdioceseId, parishId, a.id, {
                               version: row.version,

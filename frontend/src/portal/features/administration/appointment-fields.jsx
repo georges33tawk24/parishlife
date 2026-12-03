@@ -2,17 +2,11 @@
    finds the person by typing part of a name, username or email (at least 2 characters; only the archdiocese's bishop or a
    super admin may search) and keeps the picked account in a hidden field. EvidenceField asks how the appointment was made
    (verbally, by a document, or both) and takes the document file; evidenceBody uploads it and returns what the API wants.
-   PROOF is the password and authenticator code the bishop's acts need (a local version: the shared password-and-code box
-   was not on this branch yet).
-   Main members: AccountSearch, EvidenceField, evidenceBody, PROOF. */
+   The password-and-code confirmation and the duty tick boxes come from the shared ui/proof-box.jsx and ui/check-list.jsx.
+   Main members: AccountSearch, EvidenceField, evidenceBody, pickedAccount. */
 import { useEffect, useState } from 'react';
 import * as A from '../../model/modules/administration-api.js';
 import { L } from './workspace-forms.jsx';
-
-export const PROOF = [
-  { name: 'currentPassword', label: L('Your password', 'كلمة مرورك'), type: 'password' },
-  { name: 'currentCode', label: L('Authenticator code', 'رمز المصادقة') }
-];
 
 const MAX_BYTES = 10 * 1024 * 1024;
 

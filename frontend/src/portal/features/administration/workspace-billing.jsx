@@ -95,19 +95,18 @@ function PlanForm({ done }) {
       <Fields
         fields={[{ name: 'termMonths', label: L('Term in months', 'المدة بالأشهر'), type: 'number', value: 12 }]}
       />
-      <fieldset className="formrow" data-plan-modules="">
-        <legend className="label">{L('Modules', 'الوحدات')}</legend>
-        <label className="check">
-          <input type="checkbox" checked disabled readOnly />
-          {L('Core (always included)', 'الأساس (مشمول دائماً)')}
-        </label>
-        {MODULES.map(([key, label]) => (
-          <label key={key} className="check">
-            <input type="checkbox" name="module" value={key} defaultChecked />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <Fields
+        fields={[
+          {
+            name: 'module',
+            label: L('Modules', 'الوحدات'),
+            type: 'checks',
+            options: MODULES,
+            value: MODULES.map(([key]) => key),
+            help: L('Core is always included.', 'الأساس مشمول دائماً.')
+          }
+        ]}
+      />
     </DrawerForm>
   );
 }
@@ -161,7 +160,13 @@ function Billing({ parish, archdioceses, operator, plans }) {
         'مجاناً: بلا فاتورة أو إيصال أو دفع. تُسجَّل باسمك وسببك، ولا يمكن أن تتداخل مع تغطية أخرى.'
       ),
       fields: [
-        ...MODULES.map(([name, label]) => ({ name: 'module-' + name, label, type: 'check', value: true })),
+        {
+          name: 'modules',
+          label: L('Modules', 'الوحدات'),
+          type: 'checks',
+          options: MODULES,
+          value: MODULES.map(([key]) => key)
+        },
         { name: 'startsAt', label: L('Starts', 'تبدأ'), type: 'date', value: today() },
         {
           name: 'endsAt',
@@ -173,7 +178,7 @@ function Billing({ parish, archdioceses, operator, plans }) {
       ],
       save: v =>
         A.grantFreeCoverage(parish.id, {
-          modules: MODULES.map(([name]) => name).filter(name => v['module-' + name]),
+          modules: v.modules || [],
           startsAt: startOfDay(v.startsAt),
           endsAt: startOfDay(v.endsAt),
           reason: v.reason

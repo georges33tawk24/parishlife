@@ -60,12 +60,16 @@ function Holders({ parish }) {
             ]}
           />
           <PermissionPicker />
-          <PermissionPicker
-            name="deny"
-            roles={[]}
-            groups={PERMISSION_GROUPS}
-            legend={L('Refused, even if another role allows it (optional)', 'ممنوع حتى لو سمح به دور آخر (اختياري)')}
-            help={L('Usually leave these unticked.', 'اتركها عادةً بلا اختيار.')}
+          <Fields
+            fields={[
+              {
+                name: 'deny',
+                label: L('Refused, even if another role allows it (optional)', 'ممنوع حتى لو سمح به دور آخر (اختياري)'),
+                type: 'checks',
+                groups: PERMISSION_GROUPS,
+                help: L('Usually leave these unticked.', 'اتركها عادةً بلا اختيار.')
+              }
+            ]}
           />
           <Fields
             fields={[
