@@ -458,7 +458,7 @@ function Churches({ churches, selected, onSelect }) {
   }, [churches, q]);
   return (
     <Section title={L('Churches', 'الكنائس')}>
-      <div className="toolbar">
+      <div className="toolbar ws-bar">
         <input
           className="input"
           type="search"

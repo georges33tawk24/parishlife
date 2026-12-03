@@ -63,3 +63,4 @@
 .plain-list .btn{justify-content:flex-start;text-align:start;inline-size:100%}
 [data-billing-churches] tr[aria-current=true]{background:var(--primary-subtle)}
 .perm-roles[hidden]{display:none}
+.toolbar.ws-bar{margin-block-end:12px}

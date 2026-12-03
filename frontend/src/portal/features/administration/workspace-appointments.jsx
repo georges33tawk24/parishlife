@@ -232,7 +232,7 @@ function List({ archdioceseId, parishId, canInvite }) {
   return (
     <>
       {canInvite ? (
-        <div className="toolbar">
+        <div className="toolbar ws-bar">
           <button className="btn btn-primary" data-appoint="" onClick={invite}>
             {parishId ? L('Appoint a priest', 'تعيين كاهن') : L('Appoint staff', 'تعيين موظف')}
           </button>
@@ -490,7 +490,7 @@ export function Appointments({ data, parishId: routeParish = '' }) {
           ) : null}
           <Section title={L('Parish priests', 'كهنة الرعايا')}>
             {placed.length ? (
-              <div className="toolbar">
+              <div className="toolbar ws-bar">
                 <Select
                   data-appointments-parish=""
                   value={parishId}

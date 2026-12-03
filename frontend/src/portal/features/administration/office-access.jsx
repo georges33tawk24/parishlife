@@ -97,7 +97,7 @@ function Holders({ parish }) {
     });
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar ws-bar">
         <button className="btn btn-primary btn-dense" data-grant="" onClick={grant}>
           {L('Grant office access', 'منح صلاحية مكتب')}
         </button>
@@ -149,7 +149,7 @@ export function OfficeAccess({ parishes, parishId = '' }) {
     <Section title={L('Office access', 'صلاحيات المكتب')}>
       {parishes.length ? (
         <>
-          <div className="toolbar">
+          <div className="toolbar ws-bar">
             <Select
               data-office-parish=""
               value={id}
