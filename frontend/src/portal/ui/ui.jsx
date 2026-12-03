@@ -592,7 +592,7 @@ export function Table({ cols, rows, foot, pick = false, empty: emptyMsg, id = 't
 /* ---------- overlays ----------
    One drawer, one modal, one anchored menu or popover, and the toasts. Flows open them from
    anywhere with the functions below; OverlayHost draws them. */
-const overlay = { drawer: null, modal: null, layer: null, toasts: [], open: false, created: false };
+const overlay = { drawer: null, modal: null, layer: null, toasts: [], open: false, created: false, full: false };
 const overlayListeners = new Set();
 let snapshot = { ...overlay };
 const emit = () => {
@@ -634,8 +634,15 @@ export function openDrawer(opts) {
   gen++;
   overlay.drawer = { ...opts, gen };
   overlay.modal = null;
+  overlay.full = false; // every drawer opens at its own width; the button beside the X widens it
   overlay.open = true;
   overlay.created = true;
+  emit();
+}
+/** Widen the open drawer to the whole window, or bring it back to its own width. */
+export function toggleDrawerFull() {
+  if (!overlay.drawer) return;
+  overlay.full = !overlay.full;
   emit();
 }
 /** opts: {title, sub, body, foot, wide, onMount(el)} */
@@ -716,7 +723,8 @@ const trapTab = e => {
     first.focus();
   }
 };
-function Sheet({ kind, opts }) {
+function Sheet({ kind, opts, full = false }) {
+  const fullLabel = full ? t('Exit full screen', 'الخروج من ملء الشاشة') : t('Full screen', 'ملء الشاشة');
   return (
     <>
       <div className={`${kind}-head`}>
@@ -728,6 +736,18 @@ function Sheet({ kind, opts }) {
             </p>
           ) : null}
         </div>
+        {kind === 'drawer' ? (
+          <button
+            type="button"
+            className="iconbtn drawer-full-toggle"
+            aria-pressed={full}
+            aria-label={fullLabel}
+            title={fullLabel}
+            onClick={toggleDrawerFull}
+          >
+            <Icon name={full ? 'shrink' : 'expand'} size={18} />
+          </button>
+        ) : null}
         <button className="iconbtn" data-close aria-label={t('Close', 'إغلاق')}>
           <Icon name="close" size={18} />
         </button>
@@ -945,7 +965,12 @@ export function OverlayHost() {
         <>
           <div className={'scrim' + (open ? ' open' : '')} onClick={closeOverlays}></div>
           <div
-            className={'drawer' + (open && o.drawer ? ' open' : '') + (o.drawer?.large ? ' drawer-lg' : '')}
+            className={
+              'drawer' +
+              (open && o.drawer ? ' open' : '') +
+              (o.drawer?.large ? ' drawer-lg' : '') +
+              (o.drawer && o.full ? ' drawer-full' : '')
+            }
             role="dialog"
             aria-modal="true"
             aria-labelledby="drawer-title"
@@ -953,7 +978,7 @@ export function OverlayHost() {
             onClick={closeOnMark}
             onKeyDown={trapTab}
           >
-            {o.drawer ? <Sheet key={o.drawer.gen} kind="drawer" opts={o.drawer} /> : null}
+            {o.drawer ? <Sheet key={o.drawer.gen} kind="drawer" opts={o.drawer} full={o.full} /> : null}
           </div>
           <div
             className={'modal' + (open && o.modal ? ' open' : '')}

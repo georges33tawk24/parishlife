@@ -3,6 +3,7 @@
 // 21 November 2026; no birth date is collected).
 
 using System.ComponentModel.DataAnnotations;
+using ParishLife.Api.Identity;
 using ParishLife.Api.Validation;
 
 namespace ParishLife.Api.DTOs.Accounts;
@@ -18,7 +19,7 @@ public class RegisterAccountDto
     public string Email { get; set; } = string.Empty;
 
     [Required]
-    [StringLength(200, MinimumLength = 16)]
+    [StringLength(200, MinimumLength = PasswordRules.MinimumLength)]
     public string Password { get; set; } = string.Empty;
 
     [Required]

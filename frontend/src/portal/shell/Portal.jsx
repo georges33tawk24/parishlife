@@ -49,6 +49,20 @@ if (location.hash.startsWith('#invite='))
     /* private mode: the link must be opened again after signing in */
   }
 
+/* A Mac writes the search shortcut ⌘K; every other keyboard Ctrl K (both open the search). */
+const onMac = () => /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+
+/* The line under the rail's parish name: the parish's locality inside a parish (no stray separator when a
+   part is missing), or a few words saying where the person is when no parish is open. */
+function railSubtitle() {
+  if (session.parishId)
+    return [t(PARISH.town, PARISH.townAr), t(PARISH.rite, PARISH.riteAr)].filter(Boolean).join(' · ');
+  const who = session.accountUser?.role || session.user?.role;
+  if (who === 'super_admin') return t('Platform administration', 'إدارة المنصّة');
+  if (who === 'bishop') return t('Archdiocese oversight', 'الإشراف على الأبرشية');
+  return t('No parish chosen yet', 'لم تُختر رعية بعد');
+}
+
 /* ---------------- delegated controls ----------------
    The screens mark their controls the way the design system does: data-go navigates, data-act runs
    a verb from shell/actions.jsx, data-pref saves a preference, data-find narrows a page's rows, data-tip
@@ -273,7 +287,7 @@ export function rateDialog() {
   });
 }
 
-/* ---------------- command palette (⌘K) ---------------- */
+/* ---------------- command palette (Ctrl K, or ⌘K on a Mac) ---------------- */
 const ACTIONS = [
   ['Start a counting session', 'فتح جلسة عدّ', 'give', '#/giving'],
   ['New parishioner', 'مؤمن جديد', 'people', '#/people'],
@@ -875,6 +889,23 @@ export function Portal() {
   };
 
   /* ---------------- parish / archdiocese switcher ---------------- */
+  /* Where a switch lands (owner, 2 December 2026): always the start of the menu of the place just opened —
+     a parish's dashboard when the role has one, otherwise the first page of its menu — never the screen
+     that happened to be open in the previous parish. */
+  const homeRoute = () => {
+    const nav = role()
+      .nav.filter(n => n[0] === 'l')
+      .map(n => n[1]);
+    if (session.parishId && nav.includes('dashboard') && allowed('dashboard')) return 'dashboard';
+    if (S.role === 'member' && !session.user.person_id) return 'activity';
+    if (S.role === 'bishop') return 'oversight';
+    return nav.find(id => allowed(id)) || nav[0] || 'account';
+  };
+  const landOn = id => {
+    S.route = id;
+    S.params = [];
+    if (location.hash !== '#/' + id) location.hash = '#/' + id;
+  };
   const switchParish = async id => {
     const x = session.parishes.find(q => q.id === id);
     if (!x || x.id === session.parishId) return false;
@@ -893,11 +924,11 @@ export function Portal() {
     selectParish(x.id);
     S.role = session.user.role;
     try {
-      // from the ParishLife administration (no parish), the parish opens on its own start page
-      const landing = !previous && ['workspace', 'insights'].includes(S.route) ? 'dashboard' : S.route;
+      // the parish always opens on its own start page, whichever screen was open before
+      const landing = homeRoute();
       await hydrate({ progressive: true, route: landing }).finally(() => setSwitching(null));
       closeOverlays();
-      if (landing !== S.route) location.hash = '#/' + landing;
+      landOn(landing);
       renderAll();
       const here = role();
       toast(
@@ -927,7 +958,7 @@ export function Portal() {
       .catch(() => {})
       .finally(() => setSwitching(null));
     closeOverlays();
-    location.hash = '#/workspace';
+    landOn(allowed('workspace') ? 'workspace' : homeRoute());
     renderAll();
   };
   const parishSwitcher = () => {
@@ -1244,9 +1275,7 @@ export function Portal() {
             )}
             <span className="txt">
               <b>{t(PARISH.name, PARISH.nameAr)}</b>
-              <small>
-                {t(PARISH.town, PARISH.townAr)} · {t(PARISH.rite, PARISH.riteAr)}
-              </small>
+              <small>{railSubtitle()}</small>
             </span>
             <span className="chev dimmer">
               <Icon name="chevD" size={16} />
@@ -1302,8 +1331,9 @@ export function Portal() {
                   readOnly
                   onClick={() => setPalette(true)}
                 />
+                {/* the shortcut as this keyboard writes it: ⌘K only on a Mac, Ctrl K elsewhere */}
                 <span className="kbdslot">
-                  <span className="kbd">⌘K</span>
+                  <span className="kbd">{onMac() ? '⌘K' : 'Ctrl K'}</span>
                 </span>
               </div>
             </div>

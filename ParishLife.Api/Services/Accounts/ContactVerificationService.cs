@@ -209,8 +209,8 @@ public class ContactVerificationService(IRecordTransactions records, MfaAccountA
         // The code proves the mailbox; an account with an authenticator still proves that factor, so email alone never resets it.
         if (!Matches(item, request.Code) || user.TwoFactorEnabled && !await proof.VerifyAsync(user, request.CurrentCode))
             await FailAttemptAsync(scope, ResetKey, row!, ct);
-        if (request.NewPassword is null || request.NewPassword.Length is < 16 or > 200)
-            throw new DomainException("invalid_password", "New password must contain 16–200 characters.");
+        if (!PasswordRules.IsAcceptedLength(request.NewPassword))
+            throw new DomainException("invalid_password", "New password must contain 8–200 characters.");
         var staged = await users.StagePasswordAsync(user, request.NewPassword); // also issues the new security stamp
         BreachedPasswordValidator.ThrowIfBreached(staged);
         if (!staged.Succeeded)

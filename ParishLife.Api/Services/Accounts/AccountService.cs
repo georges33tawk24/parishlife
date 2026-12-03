@@ -25,8 +25,8 @@ public sealed class AccountService(UserManager<ParishUser> users, IUserStore<Par
         if (!MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
             throw new DomainException("invalid_email", "A valid email address is required.");
         var name = Guard.Text(request.DisplayName, "Display name");
-        if (request.Password is null || request.Password.Length is < 16 or > 200)
-            throw new DomainException("invalid_password", "Password must contain 16–200 characters.");
+        if (!PasswordRules.IsAcceptedLength(request.Password))
+            throw new DomainException("invalid_password", "Password must contain 8–200 characters.");
         var prior = await users.FindByIdAsync(id);
         if (prior is not null)
         {

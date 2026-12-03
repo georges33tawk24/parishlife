@@ -5,6 +5,7 @@ import { t, isAr, fmtDate } from '../../../lib/i18n.js';
 import { M, memberAction, loadMember } from '../../model/member-data.js';
 import { bus, S } from '../../model/store.js';
 import { openDrawer, closeOverlays, toast } from '../../ui/ui.jsx';
+import { CheckList, checkedValues } from '../../ui/check-list.jsx';
 
 const L = (en, ar) => t(en, ar);
 
@@ -191,7 +192,16 @@ export function noteDrawer(n = null) {
             ))}
           </Select>
         </div>{' '}
-        {field(L('Tags, comma separated', 'الوسوم، مفصولة بفواصل'), 'note-tags', n?.tags?.join(', ') || '')}{' '}
+        {/* tags as tick boxes: the tags already used on any note, plus any new one typed under them */}
+        <CheckList
+          name="note-tags"
+          label={L('Tags', 'الوسوم')}
+          options={[...new Set(M.notes.flatMap(x => x.tags || []))]}
+          value={n?.tags || []}
+          allowOther
+          otherLabel={L('New tag', 'وسم جديد')}
+          empty={L('No tags yet: add one below.', 'لا وسوم بعد: أضف واحداً أدناه.')}
+        />{' '}
         {field(L('Reminder date (optional)', 'تاريخ التذكير (اختياري)'), 'note-reminder', n?.reminder || '', 'date')}
         <p className="help">
           {L(
@@ -238,10 +248,7 @@ export function noteDrawer(n = null) {
           title,
           body: val(el, 'note-body'),
           category: val(el, 'note-category'),
-          tags: val(el, 'note-tags')
-            .split(',')
-            .map(x => x.trim())
-            .filter(Boolean),
+          tags: checkedValues(el.querySelector('[data-check-list="note-tags"]')),
           reminder: val(el, 'note-reminder'),
           meetingId: val(el, 'note-meeting'),
           pinned: !!el.querySelector('#note-pinned')?.checked

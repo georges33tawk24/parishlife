@@ -347,6 +347,20 @@ button.chip svg{flex:none}
 .formrow{margin-bottom:var(--s3)}
 .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
 
+/* "Your password" and "authenticator code" in their own box (ui/proof-box.jsx) */
+.proofbox{border:1px solid var(--border-strong);border-radius:10px;padding:12px 16px 4px;margin:4px 0 var(--s3);min-width:0;background:var(--surface)}
+.proofbox > legend{padding-inline:6px;font:600 13px/20px var(--sans);color:var(--text)}
+.proofbox > .help:first-of-type{margin:0 0 10px}
+
+/* several values as tick boxes (ui/check-list.jsx) */
+.checklist{border:0;padding:0;margin:0 0 var(--s3);min-width:0}
+.checklist > legend{padding:0;margin-block-end:6px}
+.checklist-items{display:grid;gap:4px 12px}
+.checklist-group + .checklist-group{margin-block-start:10px}
+.checklist-title{font:600 12px/18px var(--sans);color:var(--text-2);margin-block-end:4px}
+.checklist-other{display:flex;gap:8px;align-items:center;margin-block-start:8px;max-width:420px}
+.checklist-other .input{flex:1;min-width:0}
+
 /* checkbox / radio — 18px box, 44px hit area via the label */
 .check{display:flex;align-items:flex-start;gap:10px;min-height:28px;cursor:pointer;font:400 14px/22px var(--sans)}
 .check input{
@@ -492,6 +506,9 @@ table.tbl .wide{min-width:200px}
 [dir=rtl] .drawer{transform:translateX(-100%)}
 .drawer.open{transform:none;transition:transform 300ms var(--ease-drawer)}
 .drawer-lg{--drawer-w:720px}
+/* the full-screen button beside the X: the drawer takes the whole window until pressed again */
+.drawer.drawer-full{width:100%;border-inline-start:0}
+.drawer.drawer-full .drawer-body > *{max-width:1100px;margin-inline:auto}
 .drawer-head,.modal-head{
   display:flex;align-items:flex-start;gap:var(--s3);padding:20px 24px;border-bottom:1px solid var(--border);flex:none
 }

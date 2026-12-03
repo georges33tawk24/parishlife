@@ -1,8 +1,9 @@
-/* A form in a drawer: whatever it holds is sent to save(); the drawer closes when it succeeds and
-   the error stays in the form when it does not. */
+/* A form in a drawer: whatever it holds is sent to save() (a CheckList's name as an array of the ticked
+   values); the drawer closes when it succeeds and the error stays in the form when it does not. */
 import { useState } from 'react';
 import { t } from '../../lib/i18n.js';
 import { closeOverlays, toast } from './ui.jsx';
+import { formValues } from './check-list.jsx';
 
 export function DrawerForm({
   save,
@@ -22,7 +23,7 @@ export function DrawerForm({
     setError('');
     const el = e.currentTarget;
     try {
-      await save(Object.fromEntries(new FormData(el)), el);
+      await save(formValues(el), el);
       if (close) closeOverlays();
       await done?.();
       if (saved) toast(saved, '', 'success');

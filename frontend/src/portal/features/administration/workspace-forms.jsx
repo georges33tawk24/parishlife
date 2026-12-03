@@ -3,13 +3,16 @@
    API wants (comma lists, UTC dates) and a plain list row.
    openForm can ask "Are you sure…?" inside the form before saving (confirm), and a field can be a list of choices with one
    sentence each (type 'choice') or any node (type 'node').
-   Main members: openForm, Fields, csv, startOfDay, Row, Rows, Section, ReferenceBox. */
+   Main members: openForm, Fields (the password-and-code confirmation boxed, 'checks' for several values),
+   csv, startOfDay, Row, Rows, Section, ReferenceBox. */
 import { createContext, useContext, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { openDrawer, Panel } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { DrawerForm } from '../../ui/forms.jsx';
 import { PhoneInput } from '../../ui/phone-input.jsx';
+import { CheckList } from '../../ui/check-list.jsx';
+import { ProofBox, isProofField } from '../../ui/proof-box.jsx';
 
 export const L = (en, ar) => t(en, ar);
 export const csv = text =>
@@ -20,78 +23,104 @@ export const csv = text =>
 export const startOfDay = date => (date ? `${date}T00:00:00Z` : null);
 export const shortDay = value => (value ? String(value).slice(0, 10) : '—');
 
-/* field: { name, label, type = 'text' | 'date' | 'number' | 'password' | 'textarea' | 'select' | 'check' | 'phone' (country code + number)
-   | 'choice' (radio buttons; options [[value, label, one-sentence help]]) | 'node' (node: any element),
-   required = true, options = [[value, label]], value, help, step (for numbers, e.g. 'any' for decimals) } */
+/* field: { name, label, type = 'text' | 'date' | 'number' | 'password' | 'code' (authenticator) | 'textarea' | 'select' | 'check'
+   | 'checks' (several values as tick boxes, ui/check-list.jsx: options or groups, value = array, other = true for "Add another")
+   | 'phone' (country code + number) | 'choice' (radio buttons; options [[value, label, one-sentence help]]) | 'node' (node: any
+   element), required = true, options = [[value, label]], value, help, step (for numbers, e.g. 'any') }
+   The password-and-code confirmation (currentPassword/currentCode, or fields marked proof) is drawn in its own box. */
 export function Fields({ fields }) {
-  return fields.map(f =>
-    f.type === 'node' ? (
-      <div key={f.name}>{f.node}</div>
-    ) : f.type === 'choice' ? (
-      <fieldset key={f.name} className="choice-list">
-        <legend className="label">{f.label}</legend>
-        {f.options.map(([v, l, help], i) => (
-          <label key={v} className="choice">
-            <input type="radio" name={f.name} value={v} defaultChecked={f.value ? f.value === v : i === 0} required />
-            <span>
-              <b>{l}</b>
-              {help ? <span className="help">{help}</span> : null}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-    ) : f.type === 'phone' ? (
-      <PhoneInput
-        key={f.name}
-        name={f.name}
-        label={f.label}
-        value={f.value}
-        required={f.required !== false}
-        help={f.help}
-      />
-    ) : (
-      <label key={f.name} className={f.type === 'check' ? 'check' : 'formrow'}>
-        {f.type === 'check' ? (
-          <>
-            <input type="checkbox" name={f.name} defaultChecked={!!f.value} />
-            {f.label}
-          </>
-        ) : (
-          <>
-            <span className="label">{f.label}</span>
-            {f.type === 'select' ? (
-              <Select name={f.name} defaultValue={f.value} required={f.required !== false}>
-                {f.options.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </Select>
-            ) : f.type === 'textarea' ? (
-              <textarea
-                className="textarea"
-                name={f.name}
-                defaultValue={f.value || ''}
-                required={f.required !== false}
-                maxLength="2000"
-              />
-            ) : (
-              <input
-                className="input"
-                name={f.name}
-                type={f.type || 'text'}
-                step={f.step}
-                defaultValue={f.value || ''}
-                required={f.required !== false}
-                autoComplete={f.type === 'password' ? 'current-password' : 'off'}
-                dir={f.type === 'text' || !f.type ? undefined : 'ltr'}
-              />
-            )}
-            {f.help ? <span className="help">{f.help}</span> : null}
-          </>
-        )}
-      </label>
-    )
+  const out = [];
+  for (let i = 0; i < fields.length;) {
+    if (!isProofField(fields[i])) {
+      out.push(field(fields[i++]));
+      continue;
+    }
+    const group = [];
+    while (i < fields.length && isProofField(fields[i])) group.push(fields[i++]);
+    out.push(<ProofBox key={'proof-' + group[0].name}>{group.map(field)}</ProofBox>);
+  }
+  return out;
+}
+function field(f) {
+  const code = f.type === 'code' || f.name === 'currentCode';
+  return f.type === 'node' ? (
+    <div key={f.name}>{f.node}</div>
+  ) : f.type === 'choice' ? (
+    <fieldset key={f.name} className="choice-list">
+      <legend className="label">{f.label}</legend>
+      {f.options.map(([v, l, help], i) => (
+        <label key={v} className="choice">
+          <input type="radio" name={f.name} value={v} defaultChecked={f.value ? f.value === v : i === 0} required />
+          <span>
+            <b>{l}</b>
+            {help ? <span className="help">{help}</span> : null}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  ) : f.type === 'checks' ? (
+    <CheckList
+      key={f.name}
+      name={f.name}
+      label={f.label}
+      options={f.options || []}
+      groups={f.groups || null}
+      value={f.value || []}
+      allowOther={!!f.other}
+      help={f.help}
+    />
+  ) : f.type === 'phone' ? (
+    <PhoneInput
+      key={f.name}
+      name={f.name}
+      label={f.label}
+      value={f.value}
+      required={f.required !== false}
+      help={f.help}
+    />
+  ) : (
+    <label key={f.name} className={f.type === 'check' ? 'check' : 'formrow'}>
+      {f.type === 'check' ? (
+        <>
+          <input type="checkbox" name={f.name} defaultChecked={!!f.value} />
+          {f.label}
+        </>
+      ) : (
+        <>
+          <span className="label">{f.label}</span>
+          {f.type === 'select' ? (
+            <Select name={f.name} defaultValue={f.value} required={f.required !== false}>
+              {f.options.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          ) : f.type === 'textarea' ? (
+            <textarea
+              className="textarea"
+              name={f.name}
+              defaultValue={f.value || ''}
+              required={f.required !== false}
+              maxLength="2000"
+            />
+          ) : (
+            <input
+              className="input"
+              name={f.name}
+              type={code ? 'text' : f.type || 'text'}
+              step={f.step}
+              defaultValue={f.value || ''}
+              required={f.required !== false}
+              inputMode={code ? 'numeric' : undefined}
+              autoComplete={f.type === 'password' ? 'current-password' : code ? 'one-time-code' : 'off'}
+              dir={code || (f.type && f.type !== 'text') ? 'ltr' : undefined}
+            />
+          )}
+          {f.help ? <span className="help">{f.help}</span> : null}
+        </>
+      )}
+    </label>
   );
 }
 
