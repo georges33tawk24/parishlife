@@ -46,8 +46,8 @@ public class AccountPasswordService(IRecordTransactions records, MfaAccountAcces
         }
         if (await records.ReplayAsync<PasswordCommit>(scope, operation, ct) is { } prior)
             return await ViewAsync(user.Id, operation.Id, prior, true, request.NewPassword, ct, "Added");
-        if (request.NewPassword is null || request.NewPassword.Length is < 16 or > 200)
-            throw new DomainException("invalid_password", "New password must contain 16–200 characters.");
+        if (!PasswordRules.IsAcceptedLength(request.NewPassword))
+            throw new DomainException("invalid_password", "New password must contain 8–200 characters.");
         var staged = await users.StagePasswordAsync(user, request.NewPassword);
         BreachedPasswordValidator.ThrowIfBreached(staged);
         if (!staged.Succeeded)
@@ -76,8 +76,8 @@ public class AccountPasswordService(IRecordTransactions records, MfaAccountAcces
         else
             await proof.PasswordAsync(user, request.CurrentPassword);
 
-        if (request.NewPassword is null || request.NewPassword.Length is < 16 or > 200)
-            throw new DomainException("invalid_password", "New password must contain 16–200 characters.");
+        if (!PasswordRules.IsAcceptedLength(request.NewPassword))
+            throw new DomainException("invalid_password", "New password must contain 8–200 characters.");
         var scope = MfaRecoveryService.Scope(user.Id);
         // A password, its hash, TOTP and security stamp never enter the command fingerprint or receipt.
         var operation = Operation.Create(request.OperationId, user.Id, new { Kind = "account.password.change" }, clock, "account-password:v1");

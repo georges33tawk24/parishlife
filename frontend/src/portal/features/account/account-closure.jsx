@@ -95,29 +95,31 @@ export function AccountData({ mfa, hasPassword }) {
           'نزّل نسخة مما يحفظه حسابك، ولكل رعية أنت مرتبط بها، سجلك الخاص فيها.'
         )}
       </p>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        data-download-data=""
-        disabled={busy}
-        aria-busy={busy || undefined}
-        onClick={copy}
-      >
-        {t('Download my data', 'تنزيل بياناتي')}
-      </button>{' '}
-      <button
-        type="button"
-        className="btn btn-secondary"
-        data-close-account=""
-        onClick={() =>
-          openDrawer({
-            title: t('Close my account', 'إغلاق حسابي'),
-            body: <CloseForm mfa={mfa} hasPassword={hasPassword} />
-          })
-        }
-      >
-        {t('Close my account', 'إغلاق حسابي')}
-      </button>
+      <div className="account-actions">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-download-data=""
+          disabled={busy}
+          aria-busy={busy || undefined}
+          onClick={copy}
+        >
+          {t('Download my data', 'تنزيل بياناتي')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          data-close-account=""
+          onClick={() =>
+            openDrawer({
+              title: t('Close my account', 'إغلاق حسابي'),
+              body: <CloseForm mfa={mfa} hasPassword={hasPassword} />
+            })
+          }
+        >
+          {t('Close my account', 'إغلاق حسابي')}
+        </button>
+      </div>
     </div>
   );
 }

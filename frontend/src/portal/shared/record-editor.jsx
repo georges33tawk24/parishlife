@@ -3,6 +3,7 @@
    row. */
 import { Fragment } from 'react';
 import { Select } from '../ui/components.jsx';
+import { CheckList, checkedValues } from '../ui/check-list.jsx';
 import { htmlAttrs, nodesOr, css, paint } from '../ui/html.js';
 import { t } from '../../lib/i18n.js';
 import { bus, S, go } from '../model/store.js';
@@ -22,11 +23,21 @@ const refresh = () => bus.refresh();
 
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
-const list = s =>
-  String(s || '')
-    .split(',')
-    .map(x => x.trim())
-    .filter(Boolean);
+/* the values volunteers already hold for a list field (skills, training…), offered as tick boxes */
+const used = key => [...new Set(D.VOLUNTEERS.flatMap(v => v[key] || []).filter(Boolean))];
+/* the usual times a volunteer can serve; stored as before ('Sun AM'), shown in the reader's language */
+const AVAILABILITY = [
+  ['Sun AM', 'Sunday morning', 'الأحد صباحاً'],
+  ['Sun PM', 'Sunday evening', 'الأحد مساءً'],
+  ['Sat AM', 'Saturday morning', 'السبت صباحاً'],
+  ['Sat PM', 'Saturday evening', 'السبت مساءً'],
+  ['Weekday AM', 'Weekday mornings', 'صباح أيام الأسبوع'],
+  ['Weekday PM', 'Weekday evenings', 'مساء أيام الأسبوع']
+];
+const availabilityLabel = v => {
+  const known = AVAILABILITY.find(([k]) => k === v);
+  return [v, known ? L(known[1], known[2]) : v];
+};
 
 /* option lists read the data when the form opens, so a room added a minute ago is offered */
 const people = () => D.PEOPLE.map(p => [p.id, p.lat, p.ar]);
@@ -1226,22 +1237,25 @@ export const ENT = {
         : { k: 'p', label: L('Parishioner', 'المؤمن'), type: 'select', full: true, options: people, disabled: true },
       {
         k: 'skills',
-        label: L('Skills, separated by commas', 'المهارات، مفصولة بفواصل'),
+        label: L('Skills', 'المهارات'),
+        type: 'checks',
         full: true,
-        get: x => (x.skills || []).join(', '),
+        options: () => used('skills'),
+        get: x => x.skills || [],
         set: (x, v) => {
-          x.skills = list(v);
+          x.skills = v;
           x.skillsAr = x.skills.slice();
         }
       },
       {
         k: 'avail',
         label: L('Available', 'التوفّر'),
-        ph: 'Sun AM, Sat PM',
-        dir: 'ltr',
-        get: x => (x.avail || []).join(', '),
+        type: 'checks',
+        full: true,
+        options: () => [...new Set([...AVAILABILITY.map(([v]) => v), ...used('avail')])].map(v => availabilityLabel(v)),
+        get: x => x.avail || [],
         set: (x, v) => {
-          x.avail = list(v);
+          x.avail = v;
         }
       },
       {
@@ -1265,11 +1279,12 @@ export const ENT = {
       {
         k: 'training',
         label: L('Training completed', 'التدريب المُنجَز'),
+        type: 'checks',
         full: true,
-        ph: L('Safeguarding 2026, First aid', 'الحماية ٢٠٢٦، الإسعافات الأولية'),
-        get: x => (x.training || []).join(', '),
+        options: () => used('training'),
+        get: x => x.training || [],
         set: (x, v) => {
-          x.training = list(v);
+          x.training = v;
         }
       }
     ],
@@ -1331,6 +1346,22 @@ function fieldHTML(f, x) {
         {label} <textarea className="textarea" id={id} rows="5" defaultValue={v} />
       </div>
     );
+  /* several free values (skills, availability…) as tick boxes, with "Add another" for one not offered */
+  if (f.type === 'checks')
+    return (
+      <div className="formrow" {...htmlAttrs(span)}>
+        <CheckList
+          id={id}
+          name={f.k}
+          label={f.label}
+          options={f.options()}
+          value={Array.isArray(raw) ? raw : []}
+          allowOther={f.other !== false}
+          help={f.help}
+          columns={180}
+        />
+      </div>
+    );
   if (f.type === 'multi')
     return (
       <div className="formrow" {...htmlAttrs(span)}>
@@ -1382,6 +1413,7 @@ function read(el, fields) {
     const node = el.querySelector('#cf_' + f.k);
     if (f.type === 'custom') out[f.k] = f.read(node);
     else if (f.type === 'multi') out[f.k] = [...node.querySelectorAll('input:checked')].map(c => c.value);
+    else if (f.type === 'checks') out[f.k] = checkedValues(node);
     else if (f.type === 'number') out[f.k] = node.value === '' ? 0 : +node.value;
     else out[f.k] = node.value.trim();
   }

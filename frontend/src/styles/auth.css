@@ -236,3 +236,13 @@
 .auth-passkey ~ .af-help{margin-top:12px}
 .auth-back{margin-top:24px}
 .auth-back + .auth-legal{margin-top:14px}
+/* Terms of use and Privacy policy read as real links (owner, 2 December 2026) */
+.auth-legal a{color:var(--wine,var(--lapis));font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.auth-legal a:hover{text-decoration-thickness:2px}
+/* The email-code step: the note first, then email, code and the Verify button close together, "Send a new code" beside the email */
+.af-verify{display:grid;gap:8px}
+.af-verify-note{margin:0 0 6px}
+.af-with-link{position:relative}
+.af-with-link > .af-side{position:absolute;top:0;inset-inline-end:0;padding:0;font-size:calc(14px * var(--fs,1));font-weight:500;line-height:calc(17px * var(--fs,1) * 1.5)}
+.auth-form:has(.af-verify) .auth-submit{margin-top:0}
+.af-verify-back{margin:0}

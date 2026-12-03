@@ -62,6 +62,33 @@ html[data-mode=dark] .sig-card,html[data-mode=dark] .sig-pad{filter:none}
 .account-mfa h3,.account-sessions h3,.account-providers h3{margin:0 0 6px;font-size:16px}
 .recovery-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:14px 0;padding:14px 16px;list-style:none;border:1px solid var(--border);border-radius:8px;background:var(--muted)}
 .recovery-codes code{font-size:15px;letter-spacing:.04em}
+/* My profile alone on its row, full width (owner, 2 December 2026) */
+.account-profile{margin:24px 0}
+.account-profile>.panel{margin:0}
+/* Sign-in and security as a settings list (owner, 2 December 2026: clearer, better spaced, fewer boxes): each subject is a
+   row with its heading on the side and its text, list and buttons beside it; thin lines between rows, no boxes inside. */
+[data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys){
+  display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);column-gap:40px;row-gap:0;justify-items:start;align-items:start;
+  margin:0;padding:24px 0;border-top:1px solid var(--border)}
+[data-security] .panel-b>:first-child{border-top:0;padding-top:4px}
+[data-security] .panel-b>:last-child{padding-bottom:4px}
+[data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>:is(h3,h4){
+  grid-column:1;grid-row:1 / span 12;margin:0;font:600 16px/24px var(--sans);color:var(--text)}
+[data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>:not(h3,h4){grid-column:2;margin-block:0 12px;max-width:68ch}
+[data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>:last-child{margin-block-end:0}
+[data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>:is(.passkey-list,.account-actions,.formrow){justify-self:stretch}
+[data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>.help:first-of-type{margin-top:0}
+[data-security] .account-actions{justify-content:flex-start;gap:10px}
+[data-security] .passkey-list{margin:0 0 12px}
+[data-security] .passkey-list li:last-child{border-bottom:0}
+.account-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0 0 14px}
+.account-facts dt{color:var(--text-2)}
+.account-facts dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:760px){
+  [data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys){grid-template-columns:minmax(0,1fr);padding:20px 0}
+  [data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>:is(h3,h4){grid-row:auto;margin-block-end:8px}
+  [data-security] :is(.account-sec,.account-mfa,.account-sessions,.account-passkeys)>:not(h3,h4){grid-column:1}
+}
 
 /* Inbox and Messages (communicate/inbox.jsx), laid out like a mail or chat app: the conversations on the
    left, the open one on the right as chat bubbles with the reply box under them. On a phone the list and
