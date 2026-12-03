@@ -99,7 +99,7 @@ export function Visits() {
       {loading && !data ? <p role="status">{L('Counting…', 'جارٍ العدّ…')}</p> : null}
       {data ? (
         <>
-          <div className="stats" style={{ margin: '16px 0' }}>
+          <div className="stats">
             <Stat k={L('Recorded visits', 'الزيارات المسجّلة')} v={number(total)} />
             {data.parishesByStatus.map(s => (
               <Stat key={s.status} k={word(STATUS, s.status)} v={number(s.count)} d={L('parishes', 'رعايا')} />
