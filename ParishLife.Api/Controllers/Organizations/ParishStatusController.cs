@@ -1,5 +1,6 @@
 // Purpose: exposes the jurisdiction bishop's parish suspension, reinstatement and closure, and the owner's office coverage view, over HTTP.
-// Main functions: Change, History and NotificationOutcome delegate to ParishStatusService; OfficeCoverage delegates to OfficeCoverageService.
+// Main functions: Current (GET status: the parish and its version for the bishop or a super admin), Change, History and
+// NotificationOutcome delegate to ParishStatusService; OfficeCoverage delegates to OfficeCoverageService.
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,13 @@ namespace ParishLife.Api.Controllers.Organizations;
 [Authorize, ApiController, Route("api/parishes/{parishId:guid}")]
 public class ParishStatusController(ParishStatusService service, OfficeCoverageService coverage) : ControllerBase
 {
+    [HttpGet("status")]
+    public async Task<ActionResult<Versioned<ParishDto>>> Current(Guid parishId, CancellationToken ct)
+    {
+        var row = await service.CurrentAsync(Guard.Id(parishId), ct);
+        return Ok(new Versioned<ParishDto> { Value = ParishDto.From(row.Value), Version = row.Version });
+    }
+
     [HttpPost("status")]
     public async Task<ActionResult<ParishStatusChangeDto>> Change(Guid parishId, ParishStatusActionDto request, CancellationToken ct)
         => Ok(await service.ChangeAsync(Guard.Id(parishId), request, ct));

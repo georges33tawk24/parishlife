@@ -1,5 +1,6 @@
 // Purpose: platform-operator lists of parishes, archdioceses and sign-in accounts, plus one account's safe view and status changes.
-// Main functions: Parishes, Archdioceses, Accounts, Account, Suspend, Reinstate, MakeSuperAdmin, RemoveSuperAdmin and StatusHistory delegate MFA operator authority,
+// Main functions: Parishes, Archdioceses, Accounts, Account, Suspend, Reinstate, MakeSuperAdmin, RemoveSuperAdmin, DeleteUnverified (POST
+// accounts/{id}/delete: only an account never verified) and StatusHistory delegate MFA operator authority,
 // audit, versions and the no-credential projections to PlatformDirectoryService and AccountStatusService. Recovery sessions are refused.
 
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +46,10 @@ public class PlatformDirectoryController(PlatformDirectoryService directory, Acc
     [HttpPost("accounts/{accountId:guid}/super-admin/remove")]
     public async Task<ActionResult<AccountStatusChangeDto>> RemoveSuperAdmin(Guid accountId, AccountStatusActionDto request, CancellationToken ct)
         => Ok(await status.RemoveOperatorAsync(Guard.Id(accountId), request, ct));
+
+    [HttpPost("accounts/{accountId:guid}/delete")]
+    public async Task<ActionResult<AccountStatusChangeDto>> DeleteUnverified(Guid accountId, AccountStatusActionDto request, CancellationToken ct)
+        => Ok(await status.DeleteUnverifiedAsync(Guard.Id(accountId), request, ct));
 
     [HttpGet("accounts/{accountId:guid}/status-history")]
     public async Task<ActionResult<Page<AccountStatusChangeDto>>> StatusHistory(Guid accountId, CancellationToken ct, int size = 25, string? cursor = null)

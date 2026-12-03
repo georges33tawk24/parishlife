@@ -265,6 +265,18 @@ assert.match(last()[2].operationId, /^[0-9a-f-]{36}$/);
 assert.ok(!('currentPassword' in last()[2]));
 await X.reinstateAccount(U, 'a2', 'Back');
 assert.equal(last()[1], `administration/accounts/${U}/reinstate`);
+// reasons are optional (2 December 2026): a blank one is sent as null; a never-verified account is deleted
+await X.suspendAccount(U, 'a3', '   ');
+assert.equal(last()[2].reason, null, 'a blank reason is sent as none');
+await X.makeSuperAdmin(U, 'a4');
+assert.deepEqual([last()[1], last()[2].reason], [`administration/accounts/${U}/super-admin`, null]);
+await X.deleteAccount(U, 'a5');
+assert.deepEqual(
+  [`${last()[0]} ${last()[1]}`, last()[2].version, last()[2].reason],
+  [`POST administration/accounts/${U}/delete`, 'a5', null]
+);
+await X.changeParishStatus(P, 'e2', 'reinstate', '');
+assert.deepEqual([last()[1], last()[2].action, last()[2].reason], [`parishes/${P}/status`, 'reinstate', null]);
 await X.createClergyTitle({ title: null, titleAr: 'لقب', retired: false });
 assert.deepEqual([last()[0], last()[1], last()[2].titleAr, last()[2].title], ['POST', 'clergy-titles', 'لقب', null]);
 await X.assignClergyTitle(U, '', 't1');

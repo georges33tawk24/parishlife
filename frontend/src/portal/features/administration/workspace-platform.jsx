@@ -1,14 +1,18 @@
-/* Purpose: the workspace's Platform tab for platform operators (MFA): the lists of every parish,
-   archdiocese and sign-in account, account suspension and reinstatement with their history, and the
-   operator-kept list of clergy titles with the title assigned to an account.
-   Every list read is audited by the API. Suspending an account keeps all its records; it ends the
-   account's sessions and stops sign-in until it is reinstated. Operator accounts, and your own, are not
-   suspended here. The clergy title list starts empty: only titles an operator types in exist.
-   Main members: Platform (the tab), accountStatus (the suspend/reinstate form, also used by the people
-   list), PlatformParishes, PlatformArchdioceses, PlatformAccounts, ClergyTitles. */
+/* Purpose: the workspace's Platform tab for platform operators (MFA): every sign-in account in one table, with suspension and
+   reinstatement, making someone a super admin, deleting an account that never verified, and each account's status history.
+   Owner, 2 December 2026: the parish and archdiocese lists moved to Organizations, the clergy titles next to Appointments
+   (clergy-titles.jsx); the search and the status filter share one row; the name has the email once below it, the status its own
+   column, super admins first on a light green row, the verification and authenticator with their dates, the reference kept, and a
+   red Suspend button at the end of the row. Reasons are optional and a suspension asks "Are you sure…?" first.
+   Every list read is audited by the API. Suspending an account keeps all its records; it ends the account's sessions and stops
+   sign-in until it is reinstated. Operator accounts, and your own, are not suspended or deleted here. A verified account is never
+   deleted: the person closes it themselves in My account.
+   Main members: Platform (the tab), accountStatus (the suspend/reinstate form, also used by the people list), superAdmin,
+   deleteAccount and PlatformAccounts. */
 import { useState } from 'react';
 import { Pill, openDrawer, toast, ListSkeleton } from '../../ui/ui.jsx';
 import { Icon } from '../../ui/icons.jsx';
+import { Select } from '../../ui/components.jsx';
 import { session } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
@@ -19,127 +23,17 @@ const ACCOUNT_STATUS = {
   Suspended: [L('Suspended', 'معلّق'), 'danger'],
   Pending: [L('Registration not finished', 'التسجيل غير مكتمل'), 'warning']
 };
-const PARISH_STATUS = {
-  PendingVerification: L('Pending verification', 'بانتظار التوثيق'),
-  Verified: L('Verified', 'موثّقة'),
-  Suspended: L('Suspended', 'معلّقة'),
-  Closed: L('Closed', 'مقفلة')
-};
-
-/* A search box and an optional status select; the list reloads when either changes. */
-function Filter({ value, onChange, statuses }) {
-  return (
-    <form className="toolbar" onSubmit={e => e.preventDefault()}>
-      <input
-        className="input"
-        type="search"
-        value={value.q}
-        onChange={e => onChange({ ...value, q: e.target.value })}
-        placeholder={L('Search', 'بحث')}
-        aria-label={L('Search', 'بحث')}
-      />
-      {statuses ? (
-        <select
-          className="select"
-          value={value.status}
-          onChange={e => onChange({ ...value, status: e.target.value })}
-          aria-label={L('Status', 'الحالة')}
-        >
-          <option value="">{L('Any status', 'أي حالة')}</option>
-          {Object.entries(statuses).map(([k, label]) => (
-            <option key={k} value={k}>
-              {Array.isArray(label) ? label[0] : label}
-            </option>
-          ))}
-        </select>
-      ) : null}
-    </form>
-  );
-}
 
 const Loading = ({ state }) =>
   state.error ? <p className="alert alert-danger">{state.error}</p> : !state.data ? <ListSkeleton /> : null;
 
-function PlatformParishes({ open }) {
-  const [filter, setFilter] = useState({ q: '', status: '' });
-  const state = useLoad(() => A.platformParishes(filter), [filter.q, filter.status]);
-  return (
-    <Section title={L('All parishes', 'كل الرعايا')}>
-      <Filter value={filter} onChange={setFilter} statuses={PARISH_STATUS} />
-      <Loading state={state} />
-      {state.data && !state.data.length ? <p>{L('No parish matches.', 'لا رعية مطابقة.')}</p> : null}
-      <Rows head={[L('Church', 'الكنيسة'), L('Details', 'التفاصيل'), '']}>
-        {(state.data || []).map(p => (
-          <Row
-            key={p.id}
-            data-platform-parish={p.id}
-            title={
-              <>
-                {p.name} <Pill label={PARISH_STATUS[p.status] || p.status} />
-              </>
-            }
-            lines={[
-              [p.locality, p.declaredArchdiocese].filter(Boolean).join(' · '),
-              `${L('Reference', 'المرجع')}: ${p.id}`
-            ]}
-            actions={
-              <button
-                className="btn btn-secondary btn-dense"
-                data-open-parish={p.id}
-                onClick={() => open('parish', p.id)}
-              >
-                {L('Open in Organizations', 'فتح في المؤسسات')}
-              </button>
-            }
-          />
-        ))}
-      </Rows>
-    </Section>
-  );
-}
-
-function PlatformArchdioceses({ open }) {
-  const [filter, setFilter] = useState({ q: '', status: '' });
-  const state = useLoad(() => A.platformArchdioceses({ q: filter.q }), [filter.q]);
-  return (
-    <Section title={L('All archdioceses', 'كل الأبرشيات')}>
-      <Filter value={filter} onChange={setFilter} />
-      <Loading state={state} />
-      {state.data && !state.data.length ? <p>{L('No archdiocese matches.', 'لا أبرشية مطابقة.')}</p> : null}
-      <Rows head={[L('Archdiocese', 'الأبرشية'), L('Details', 'التفاصيل'), '']}>
-        {(state.data || []).map(a => (
-          <Row
-            key={a.id}
-            data-platform-archdiocese={a.id}
-            title={a.name}
-            lines={[
-              a.locality,
-              a.verified ? L('Verified', 'موثّقة') : L('Not verified yet', 'غير موثّقة بعد'),
-              `${L('Reference', 'المرجع')}: ${a.id}`
-            ]}
-            actions={
-              <button
-                className="btn btn-secondary btn-dense"
-                data-open-archdiocese={a.id}
-                onClick={() => open('archdiocese', a.id)}
-              >
-                {L('Open in Organizations', 'فتح في المؤسسات')}
-              </button>
-            }
-          />
-        ))}
-      </Rows>
-    </Section>
-  );
-}
-
-/* A small sign before an account check: a tick or shield when done, a warning when not (owner, 30 November 2026). */
-const Mark = ({ on, icon, children }) => (
-  <span className={'acct-mark ' + (on ? 'is-on' : 'is-off')}>
-    <Icon name={on ? icon : 'warn'} size={13} />
-    {children}
-  </span>
-);
+const reasonField = {
+  name: 'reason',
+  label: L('Reason (optional)', 'السبب (اختياري)'),
+  type: 'textarea',
+  required: false
+};
+const verified = a => a.emailConfirmed || a.identityVerified;
 
 /* Suspend or reinstate one account. The account is read first, for its current status and version. */
 export async function accountStatus(accountId, done) {
@@ -157,8 +51,15 @@ export async function accountStatus(accountId, done) {
           'The account can sign in again. Its earlier sessions stay ended.',
           'يمكن للحساب الدخول مجدداً. تبقى جلساته السابقة منتهية.'
         ),
-    fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }],
+    fields: [reasonField],
     label: suspend ? L('Suspend', 'تعليق') : L('Reinstate', 'إعادة التفعيل'),
+    confirm: () =>
+      suspend
+        ? {
+            question: L('Are you sure you want to suspend this account?', 'هل أنت متأكد أنك تريد تعليق هذا الحساب؟'),
+            yes: L('Yes, suspend', 'نعم، علّق')
+          }
+        : null,
     save: v =>
       suspend
         ? A.suspendAccount(accountId, version, v.reason)
@@ -169,7 +70,8 @@ export async function accountStatus(accountId, done) {
   });
 }
 
-/* Make another account a super admin (it then passes every check, in every parish), or take that away. */
+/* Make another account a super admin (it then passes every check, in every parish), or take that away. No reason is asked
+   (owner, 2 December 2026); the history and audit keep a default one. */
 export async function superAdmin(accountId, done) {
   const { value: account, version } = await A.platformAccount(accountId);
   const grant = !account.platformOperator;
@@ -185,10 +87,34 @@ export async function superAdmin(accountId, done) {
           'They keep their account and everything they belong to, without the super admin powers.',
           'يحتفظ بحسابه وبكل ما ينتمي إليه، من دون صلاحيات المشرف العام.'
         ),
-    fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }],
+    fields: [],
     label: grant ? L('Make super admin', 'تعيين مشرفاً عاماً') : L('Remove super admin', 'إزالة المشرف العام'),
-    save: v =>
-      grant ? A.makeSuperAdmin(accountId, version, v.reason) : A.removeSuperAdmin(accountId, version, v.reason),
+    save: () => (grant ? A.makeSuperAdmin(accountId, version) : A.removeSuperAdmin(accountId, version)),
+    done
+  });
+}
+
+/* Delete an account that never verified its email: nothing in a parish can refer to it. */
+export async function deleteAccount(accountId, done) {
+  const { value: account, version } = await A.platformAccount(accountId);
+  openForm({
+    title: L('Delete the account', 'حذف الحساب'),
+    sub: account.displayName || account.userName,
+    intro: L(
+      'This account never verified its email, so it holds nothing in any parish. It is deleted for good and its email can register again; the record of who deleted it stays.',
+      'لم يوثّق هذا الحساب بريده قط، فلا شيء له في أي رعية. يُحذف نهائياً ويمكن لبريده التسجيل من جديد؛ ويبقى سجل من حذفه.'
+    ),
+    fields: [reasonField],
+    label: L('Delete', 'حذف'),
+    saved: L('Account deleted', 'حُذف الحساب'),
+    confirm: () => ({
+      question: L(
+        'Are you sure you want to delete this account? This cannot be undone.',
+        'هل أنت متأكد أنك تريد حذف هذا الحساب؟ لا يمكن التراجع عن ذلك.'
+      ),
+      yes: L('Yes, delete', 'نعم، احذف')
+    }),
+    save: v => A.deleteAccount(accountId, version, v.reason),
     done
   });
 }
@@ -197,7 +123,8 @@ const ACTIONS = {
   MadeSuperAdmin: ['Made super admin', 'عُيّن مشرفاً عاماً'],
   RemovedSuperAdmin: ['Super admin removed', 'أُزيل المشرف العام'],
   Suspended: ['Suspended', 'عُلّق'],
-  Reinstated: ['Reinstated', 'أُعيد تفعيله']
+  Reinstated: ['Reinstated', 'أُعيد تفعيله'],
+  Deleted: ['Deleted', 'حُذف']
 };
 
 function historyDrawer(account, names) {
@@ -222,191 +149,162 @@ function historyDrawer(account, names) {
   openDrawer({ title: L('Account status history', 'سجل حالة الحساب'), sub: account.userName, body: <Body /> });
 }
 
-async function clergyTitleForm(account) {
-  const [titles, current] = await Promise.all([A.listClergyTitles(), A.clergyTitleOf(account.accountId)]);
-  openForm({
-    title: L('Clergy title', 'اللقب الكنسي'),
-    sub: account.displayName || account.userName,
-    intro: titles.length
-      ? L('A title is shown with the name; it gives no authority.', 'يظهر اللقب مع الاسم ولا يمنح أي صلاحية.')
-      : L('The title list is empty. Add titles in Clergy titles first.', 'قائمة الألقاب فارغة. أضف الألقاب أولاً.'),
-    fields: [
-      {
-        name: 'clergyTitleId',
-        label: L('Title', 'اللقب'),
-        type: 'select',
-        required: false,
-        value: current.value.clergyTitleId || '',
-        options: [
-          ['', L('No title', 'بلا لقب')],
-          ...titles.map(({ value: x }) => [x.id, [x.title, x.titleAr].filter(Boolean).join(' / ')])
-        ]
-      }
-    ],
-    save: v => A.assignClergyTitle(account.accountId, current.version, v.clergyTitleId || null)
-  });
-}
+/* A check with its date below the name of the check: a tick or shield when done, a warning when not. */
+const Mark = ({ on, icon, children, at }) => (
+  <span className={'acct-mark ' + (on ? 'is-on' : 'is-off')}>
+    <Icon name={on ? icon : 'warn'} size={13} />
+    <span>
+      {children}
+      {on && at ? <small className="acct-date">{shortDay(at)}</small> : null}
+    </span>
+  </span>
+);
+
+const fail = err => toast(L('Could not open', 'تعذّر الفتح'), err.message, 'danger');
 
 function PlatformAccounts() {
   const [filter, setFilter] = useState({ q: '', status: '' });
   const state = useLoad(() => A.platformAccounts(filter), [filter.q, filter.status]);
   const me = session.accountUser?.id;
-  const names = new Map((state.data || []).map(({ value: a }) => [a.accountId, a.displayName || a.userName]));
+  const rows = (state.data || [])
+    .map(r => r.value)
+    // super admins first (the API orders them so too)
+    .sort((a, b) => Number(b.platformOperator) - Number(a.platformOperator));
+  const names = new Map(rows.map(a => [a.accountId, a.displayName || a.userName]));
   return (
     <Section title={L('Accounts', 'الحسابات')}>
-      <Filter
-        value={filter}
-        onChange={setFilter}
-        statuses={Object.fromEntries(Object.entries(ACCOUNT_STATUS).map(([k, v]) => [k, v[0]]))}
-      />
+      <form className="acct-filter" onSubmit={e => e.preventDefault()}>
+        <input
+          className="input"
+          type="search"
+          value={filter.q}
+          onChange={e => setFilter({ ...filter, q: e.target.value })}
+          placeholder={L('Search by name, username or email', 'ابحث بالاسم أو اسم المستخدم أو البريد')}
+          aria-label={L('Search', 'بحث')}
+        />
+        <Select
+          value={filter.status}
+          onChange={e => setFilter({ ...filter, status: e.target.value })}
+          aria-label={L('Status', 'الحالة')}
+        >
+          <option value="">{L('Any status', 'أي حالة')}</option>
+          {Object.entries(ACCOUNT_STATUS).map(([k, [label]]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </form>
       <Loading state={state} />
-      {state.data && !state.data.length ? <p>{L('No account matches.', 'لا حساب مطابق.')}</p> : null}
-      <Rows head={[L('Account', 'الحساب'), L('Details', 'التفاصيل'), '']}>
-        {(state.data || []).map(({ value: a }) => {
-          const [label, tone] = ACCOUNT_STATUS[a.status] || [a.status, ''];
-          const changeable = !a.platformOperator && a.accountId !== me && a.status !== 'Pending';
-          return (
-            <Row
-              key={a.accountId}
-              data-account={a.accountId}
-              title={
-                <>
-                  {a.displayName || a.userName} <Pill label={label} tone={tone} />
-                  {a.platformOperator ? <Pill label={L('Super admin', 'مشرف عام')} /> : null}
-                </>
-              }
-              lines={[
-                [a.userName, a.email].filter(Boolean).join(' · '),
-                <>
-                  <Mark on={a.emailConfirmed || a.identityVerified} icon="check">
-                    {a.emailConfirmed || a.identityVerified ? L('Verified', 'موثّق') : L('Not verified', 'غير موثّق')}
-                  </Mark>
-                  {' · '}
-                  <Mark on={a.twoFactorEnabled} icon="shield">
-                    {a.twoFactorEnabled ? L('Authenticator on', 'المصادقة مفعّلة') : L('No authenticator', 'بلا مصادقة')}
-                  </Mark>
-                  {` · ${L('Since', 'منذ')} ${shortDay(a.createdAt)}`}
-                </>,
-                `${L('Reference', 'المرجع')}: ${a.accountId}`
-              ]}
-              actions={
-                <>
-                  {changeable ? (
-                    <button
-                      className="btn btn-secondary btn-dense"
-                      data-account-status={a.accountId}
-                      onClick={() =>
-                        accountStatus(a.accountId, state.reload).catch(err =>
-                          toast(L('Could not open', 'تعذّر الفتح'), err.message, 'danger')
-                        )
-                      }
+      {state.data && !rows.length ? <p>{L('No account matches.', 'لا حساب مطابق.')}</p> : null}
+      {rows.length ? (
+        <div className="tablewrap">
+          <div className="tablescroll">
+            <table className="tbl acct-table">
+              <thead>
+                <tr>
+                  <th>{L('Account', 'الحساب')}</th>
+                  <th className="shrink">{L('Status', 'الحالة')}</th>
+                  <th>{L('Checks', 'التحقق')}</th>
+                  <th>{L('Reference', 'المرجع')}</th>
+                  <th className="shrink" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(a => {
+                  const [label, tone] = ACCOUNT_STATUS[a.status] || [a.status, ''];
+                  const mine = a.accountId === me;
+                  const changeable = !a.platformOperator && !mine && a.status !== 'Pending';
+                  const deletable = !a.platformOperator && !mine && !verified(a);
+                  return (
+                    <tr
+                      key={a.accountId}
+                      data-account={a.accountId}
+                      className={a.platformOperator ? 'is-operator' : ''}
                     >
-                      {a.status === 'Active' ? L('Suspend', 'تعليق') : L('Reinstate', 'إعادة التفعيل')}
-                    </button>
-                  ) : null}
-                  {a.accountId !== me && a.status === 'Active' ? (
-                    <button
-                      className="btn btn-secondary btn-dense"
-                      data-super-admin={a.accountId}
-                      onClick={() =>
-                        superAdmin(a.accountId, state.reload).catch(err =>
-                          toast(L('Could not open', 'تعذّر الفتح'), err.message, 'danger')
-                        )
-                      }
-                    >
-                      {a.platformOperator
-                        ? L('Remove super admin', 'إزالة المشرف العام')
-                        : L('Make super admin', 'تعيين مشرفاً عاماً')}
-                    </button>
-                  ) : null}
-                  <button className="btn btn-secondary btn-dense" onClick={() => historyDrawer(a, names)}>
-                    {L('Status history', 'سجل الحالة')}
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-dense"
-                    data-clergy-title={a.accountId}
-                    onClick={() =>
-                      clergyTitleForm(a).catch(err => toast(L('Could not open', 'تعذّر الفتح'), err.message, 'danger'))
-                    }
-                  >
-                    {L('Clergy title', 'اللقب الكنسي')}
-                  </button>
-                </>
-              }
-            />
-          );
-        })}
-      </Rows>
-    </Section>
-  );
-}
-
-function ClergyTitles() {
-  const state = useLoad(() => A.listClergyTitles(true), []);
-  const edit = row =>
-    openForm({
-      title: row ? L('Change the title', 'تعديل اللقب') : L('Add a title', 'إضافة لقب'),
-      intro: L(
-        'Type the title in English, Arabic or both. Neither is filled in from the other.',
-        'اكتب اللقب بالإنكليزية أو العربية أو كليهما. لا يُملأ أحدهما من الآخر.'
-      ),
-      fields: [
-        { name: 'title', label: L('Title (English)', 'اللقب (إنكليزي)'), required: false, value: row?.value.title },
-        { name: 'titleAr', label: L('Title (Arabic)', 'اللقب (عربي)'), required: false, value: row?.value.titleAr },
-        ...(row ? [{ name: 'retired', label: L('Retired', 'متوقف'), type: 'check', value: row.value.retired }] : [])
-      ],
-      save: v => {
-        const body = { title: v.title || null, titleAr: v.titleAr || null, retired: !!v.retired };
-        return row ? A.updateClergyTitle(row.value.id, { ...body, version: row.version }) : A.createClergyTitle(body);
-      },
-      done: state.reload
-    });
-  return (
-    <Section
-      title={L('Clergy titles', 'الألقاب الكنسية')}
-      actions={
-        <button className="btn btn-secondary btn-dense" data-new-clergy-title="" onClick={() => edit(null)}>
-          {L('Add a title', 'إضافة لقب')}
-        </button>
-      }
-    >
-      <Loading state={state} />
-      {state.data && !state.data.length ? (
-        <p>
-          {L(
-            'No title yet. The list holds only the titles you add.',
-            'لا لقب بعد. لا تضم القائمة إلا الألقاب التي تضيفها.'
-          )}
-        </p>
+                      <td>
+                        <b>{a.displayName || a.userName}</b>
+                        {a.platformOperator ? <span className="acct-role">{L('Super admin', 'مشرف عام')}</span> : null}
+                        <small className="acct-sub">
+                          {a.email || a.userName}
+                          {a.email && a.userName && a.userName.toLowerCase() !== a.email.toLowerCase()
+                            ? ` · ${a.userName}`
+                            : ''}
+                        </small>
+                        <small className="acct-sub">{`${L('Since', 'منذ')} ${shortDay(a.createdAt)}`}</small>
+                      </td>
+                      <td>
+                        <Pill label={label} tone={tone} />
+                      </td>
+                      <td>
+                        <span className="acct-checks">
+                          <Mark on={verified(a)} icon="check" at={a.verifiedAt}>
+                            {verified(a) ? L('Verified', 'موثّق') : L('Not verified', 'غير موثّق')}
+                          </Mark>
+                          <Mark on={a.twoFactorEnabled} icon="shield" at={a.authenticatorEnabledAt}>
+                            {a.twoFactorEnabled ? L('Authenticator', 'المصادقة') : L('No authenticator', 'بلا مصادقة')}
+                          </Mark>
+                        </span>
+                      </td>
+                      <td>
+                        <code className="acct-ref">{a.accountId}</code>
+                      </td>
+                      <td>
+                        <span className="row rows-actions acct-actions">
+                          <button className="btn btn-secondary btn-dense" onClick={() => historyDrawer(a, names)}>
+                            {L('History', 'السجل')}
+                          </button>
+                          {!mine && a.status === 'Active' ? (
+                            <button
+                              className="btn btn-secondary btn-dense"
+                              data-super-admin={a.accountId}
+                              onClick={() => superAdmin(a.accountId, state.reload).catch(fail)}
+                            >
+                              {a.platformOperator
+                                ? L('Remove super admin', 'إزالة المشرف العام')
+                                : L('Make super admin', 'تعيين مشرفاً عاماً')}
+                            </button>
+                          ) : null}
+                          {deletable ? (
+                            <button
+                              className="btn btn-danger btn-dense"
+                              data-account-delete={a.accountId}
+                              onClick={() => deleteAccount(a.accountId, state.reload).catch(fail)}
+                            >
+                              {L('Delete', 'حذف')}
+                            </button>
+                          ) : null}
+                          {changeable ? (
+                            <button
+                              className={'btn btn-dense ' + (a.status === 'Active' ? 'btn-danger' : 'btn-secondary')}
+                              data-account-status={a.accountId}
+                              onClick={() => accountStatus(a.accountId, state.reload).catch(fail)}
+                            >
+                              {a.status === 'Active' ? L('Suspend', 'تعليق') : L('Reinstate', 'إعادة التفعيل')}
+                            </button>
+                          ) : null}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : null}
-      <Rows head={[L('Title', 'اللقب'), L('Details', 'التفاصيل'), '']}>
-        {(state.data || []).map(row => (
-          <Row
-            key={row.value.id}
-            data-clergy-title-row={row.value.id}
-            title={[row.value.title, row.value.titleAr].filter(Boolean).join(' / ')}
-            lines={[row.value.retired ? L('Retired', 'متوقف') : L('In use', 'مستخدم')]}
-            actions={
-              <button className="btn btn-secondary btn-dense" onClick={() => edit(row)}>
-                {L('Change', 'تعديل')}
-              </button>
-            }
-          />
-        ))}
-      </Rows>
+      <p className="help acct-note">
+        {L(
+          'Only an account that never verified its email can be deleted. A verified account is suspended instead; the person can close it themselves in My account.',
+          'لا يُحذف إلا حساب لم يوثّق بريده قط. أما الحساب الموثّق فيُعلَّق؛ ويمكن لصاحبه إغلاقه بنفسه من حسابي.'
+        )}
+      </p>
     </Section>
   );
 }
 
-export function Platform({ data, open }) {
+export function Platform({ data }) {
   if (!data.scopes.operator)
     return <p>{L('Only platform operators see the platform lists.', 'لا يرى قوائم المنصة إلا مشغّلو المنصة.')}</p>;
-  return (
-    <>
-      <PlatformAccounts />
-      <PlatformParishes open={open} />
-      <PlatformArchdioceses open={open} />
-      <ClergyTitles />
-    </>
-  );
+  return <PlatformAccounts />;
 }

@@ -1,5 +1,5 @@
 // Purpose: represents guard business state and rules.
-// Main functions: Text, Id, Utc.
+// Main functions: Text, Reason (an optional reason with a default), Id, Utc.
 
 namespace ParishLife.Api.Models;
 
@@ -12,6 +12,11 @@ public static class Guard
             throw new DomainException("invalid_input", $"{name} is required and must not exceed {maximum} characters.");
         return text;
     }
+
+    // An optional reason (owner, 2 December 2026: "make the Reason optional"): blank becomes the default, so the audit row and the
+    // history still say something; a typed reason keeps its length limit.
+    public static string Reason(string? value, string fallback, int maximum = 1000)
+        => string.IsNullOrWhiteSpace(value) ? fallback : Text(value, "Reason", maximum);
 
     public static string Id(Guid id)
     {

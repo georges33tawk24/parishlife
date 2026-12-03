@@ -2,11 +2,13 @@
    API's draft and publish routes (GET/PUT /api/administration/homepage/draft, POST .../publish,
    GET .../revisions). A draft never changes the live page; publishing sends the version that was saved,
    and the API refuses it until every chosen section has its text in English, French and Arabic.
-   Main member: editHomepage. */
-import { useState } from 'react';
+   The Administration Homepage tab shows the editor with a live sketch of the page beside it (HomepageWorkspace, 2 December 2026).
+   Main members: editHomepage (the editor in a drawer) and HomepageWorkspace. */
+import { useEffect, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { openDrawer, toast } from '../../ui/ui.jsx';
 import * as A from '../../model/modules/administration-api.js';
+import { HomepagePreview } from './homepage-preview.jsx';
 
 const LANGS = [
   ['en', 'English', 'ltr'],
@@ -80,7 +82,7 @@ function Block({ block, onChange, linkLabel = true }) {
 }
 
 /* The body is the draft as a controlled form; Save draft stores it, Publish stores then publishes it. */
-function Editor({ initial }) {
+function Editor({ initial, onContent }) {
   const [content, setContent] = useState(() => ({
     order: initial.value?.content.order || [],
     hero: initial.value?.content.hero || null,
@@ -94,6 +96,8 @@ function Editor({ initial }) {
     [reason, setReason] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState('');
+  // the live preview beside the editor follows every keystroke
+  useEffect(() => onContent?.(content), [content, onContent]);
   const toggle = key =>
     setContent(c => {
       const on = c.order.includes(key);
@@ -242,6 +246,38 @@ function Editor({ initial }) {
         >
           {t('Publish', 'نشر')}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/* The Homepage tab of Administration: the editor with a live sketch of the page beside it (above it on a narrow screen). */
+export function HomepageWorkspace() {
+  const [draft, setDraft] = useState(null),
+    [error, setError] = useState(''),
+    [content, setContent] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    A.homepageDraft()
+      .catch(e => (e.status === 404 ? { value: null, version: null } : Promise.reject(e)))
+      .then(
+        d => alive && setDraft(d),
+        e => alive && setError(e.message)
+      );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (error) return <p className="alert alert-danger">{error}</p>;
+  if (!draft) return <p role="status">{t('Loading the homepage…', 'جارٍ تحميل الصفحة الرئيسية…')}</p>;
+  return (
+    <div className="hp-workspace" data-homepage-tab="">
+      {content ? <HomepagePreview content={content} /> : null}
+      <div className="hp-fields">
+        <Editor initial={draft} onContent={setContent} />
+        <a className="btn btn-secondary" href="public.html" target="_blank" rel="noopener" style={{ marginTop: 12 }}>
+          {t('View the live homepage', 'عرض الصفحة الرئيسية المنشورة')}
+        </a>
       </div>
     </div>
   );

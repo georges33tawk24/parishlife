@@ -2,7 +2,9 @@
    Pastoral & Liturgical, Events & Operations, Communication, Finance and Administration. Overview starts open and the others closed;
    opening one keeps the others as they are; "Expand all" and "Close all" open or close them all (owner, 29 November 2026). The open
    sections are remembered on this device. The Administration pages are items of their own (Organizations, Registration,
-   Appointments, Access and billing; for a super admin also Parish follow-up, Analytics, Homepage and Platform).
+   Appointments, Access and billing; for a super admin also Analytics, Homepage and Platform). For a super admin the Administration
+   pages are listed flat, one under another, with no group heading to open (owner, 2 December 2026); the parish follow-up is now a
+   column of Organizations.
    Screens in no section (the dashboard, a member's own pages, My account…) stay as plain items; the group holding the current screen
    is shown open. In the icon-only (collapsed) rail every item shows.
    Main members: GROUPS and RailNav. */
@@ -31,7 +33,6 @@ const GROUPS = [
 const ADMIN_PAGES = [
   ['', 'Organizations', 'المؤسسات', 'globe'],
   ['register', 'Registration', 'التسجيل', 'registr'],
-  ['followup', 'Parish follow-up', 'متابعة الرعايا', 'notes', true],
   ['analytics', 'Analytics', 'التحليلات', 'reports', true],
   ['homepage', 'Homepage', 'الصفحة الرئيسية', 'portal', true],
   ['appointments', 'Appointments', 'التعيينات', 'people'],
@@ -134,6 +135,13 @@ export function RailNav({ nav, onPick }) {
         </div>
       ) : null}
       {sections.map(([key, en, ar, members]) => {
+        // a super admin sees the Administration pages flat, one under another, without the group heading (owner, 2 December 2026)
+        if (key === 'admin' && operator())
+          return (
+            <div key={key} className="navsection navsection-flat" data-nav-flat="admin">
+              {members.flatMap(entries)}
+            </div>
+          );
         const shown = open.includes(key) || members.includes(S.route);
         return (
           <div key={key} className={'navsection' + (shown ? ' open' : '')}>

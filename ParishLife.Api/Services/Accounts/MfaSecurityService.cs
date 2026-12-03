@@ -88,6 +88,7 @@ public class MfaSecurityService(IRecordTransactions records, MfaAccountAccess pr
         var codes = users.CreateRecoveryCodes();
         user.AuthenticatorKey = pending.ProtectedAuthenticatorKey;
         user.TwoFactorEnabled = true;
+        user.AuthenticatorEnabledAt = clock.GetUtcNow();
         user.SecurityStamp = users.CreateSecurityStamp();
         user.AccessFailedCount = 0;
         await proof.RecoveryStore.ReplaceCodesAsync(user, codes, ct);

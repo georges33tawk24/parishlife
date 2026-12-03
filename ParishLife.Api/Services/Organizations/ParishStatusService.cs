@@ -1,6 +1,8 @@
 // Purpose: lets the bishop of a parish's jurisdiction suspend, reinstate or close it. Suspension and closure stop ordinary parish
 // operations through the shared access checks while every record, receipt and history entry stays; closure is not reversed here.
-// Main functions: ChangeAsync, HistoryAsync and the bishop-only NotificationOutcomeAsync for one change's owner notice.
+// Main functions: CurrentAsync (the parish and its version for the bishop or a super admin), ChangeAsync, HistoryAsync and the
+// bishop-only NotificationOutcomeAsync for one change's owner notice. A super admin acts in the bishop's place, and alone for a church under
+// no archdiocese; the reason is optional (a blank one is recorded as "No reason given.").
 // Required owner notices are staged in the status transaction and can dispatch even after suspension or closure.
 
 using ParishLife.Api.DTOs.Communications;
@@ -17,17 +19,26 @@ using ParishLife.Api.Services.Communications;
 namespace ParishLife.Api.Services.Organizations;
 
 public class ParishStatusService(IRecordTransactions records, IParishRepository parishes, IArchdioceseAuthority bishops, ICurrentActor actor,
-    MfaAccountAccess proof, NotificationService notifications, TimeProvider clock, NotificationOutcomeReader outcomes)
+    MfaAccountAccess proof, NotificationService notifications, TimeProvider clock, NotificationOutcomeReader outcomes, IPlatformAccess platform)
 {
     private static DomainException State(string message) => new("invalid_parish_state", message, FailureKind.Conflict);
 
+    // The jurisdiction bishop, or a super admin (IArchdioceseAuthority lets one act in the bishop's place); a church under no archdiocese
+    // is handled by a super admin only (owner, 2 December 2026: suspending from Organizations said "The requested resource is unavailable").
     private async Task<Versioned<Parish>> BishopAsync(string parish, CancellationToken ct)
     {
         await proof.RequireMfaAsync(ct);
         var root = await parishes.GetAsync(parish, ct) ?? throw new DomainException("resource_not_found", "The requested parish is unavailable.", FailureKind.NotFound);
-        await bishops.RequireBishopAsync(root.Value.JurisdictionArchdioceseId ?? throw State("Only a parish under an archdiocese's jurisdiction is handled here."), ct);
+        if (root.Value.JurisdictionArchdioceseId is { } archdiocese)
+            await bishops.RequireBishopAsync(archdiocese, ct);
+        else if (!await platform.IsOperatorAsync(ct))
+            throw State("Only a parish under an archdiocese's jurisdiction is handled here.");
         return root;
     }
+
+    // The parish as its bishop (or a super admin) sees it before a change, with the version the change must name. The bishop holds no
+    // parish grant, so the ordinary parish read refuses him, and it refuses a super admin once the parish is suspended.
+    public Task<Versioned<Parish>> CurrentAsync(string parish, CancellationToken ct) => BishopAsync(parish, ct);
 
     public async Task<ParishStatusChangeDto> ChangeAsync(string parish, ParishStatusActionDto request, CancellationToken ct)
     {
@@ -45,7 +56,7 @@ public class ParishStatusService(IRecordTransactions records, IParishRepository 
         };
         var change = new ParishStatusChange
         {
-            Id = op.Id, ParishId = parish, Action = request.Action, From = from, To = to, Reason = Guard.Text(request.Reason, "Reason", 1000),
+            Id = op.Id, ParishId = parish, Action = request.Action, From = from, To = to, Reason = Guard.Reason(request.Reason, "No reason given."),
             By = actor.AccountId, At = op.At
         };
         root.Value.Status = to;

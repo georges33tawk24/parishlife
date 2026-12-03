@@ -1,6 +1,6 @@
 // Purpose: Defines persisted account/security state separately from parish Person records; LoginAlias retains its
 // legacy field shape.
-// Main members: AccountSession, LoginAlias, MfaChallenge, ParishUser (including registered passkeys, linked external logins, the operator suspension flag, ClosedAt and the accepted terms version).
+// Main members: AccountSession, LoginAlias, MfaChallenge, ParishUser (including registered passkeys, linked external logins, the operator suspension flag, ClosedAt, the accepted terms version, VerifiedAt and AuthenticatorEnabledAt).
 
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
@@ -24,6 +24,10 @@ public sealed class ParishUser : IdentityUser
     public string? ProtectedRecoveryCodes { get; set; }
     public string? ContactVerificationReference { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    // When the account was first verified (email code, external provider or the operator's identity check) and when its current
+    // authenticator was turned on; shown to super admins in Platform (owner, 2 December 2026). Older accounts carry neither.
+    public DateTimeOffset? VerifiedAt { get; set; }
+    public DateTimeOffset? AuthenticatorEnabledAt { get; set; }
     public List<ParishLife.Api.Models.AccountPasskey> Passkeys { get; set; } = [];
     public List<ParishLife.Api.Models.AccountExternalLogin> ExternalLogins { get; set; } = [];
 

@@ -1,12 +1,13 @@
-/* Administration workspace for platform operators, bishops and archdiocese administrators, on
-   ParishLife.Api. Tabs: Organizations (archdioceses and parishes: register, verify, operating status,
-   location, association, jurisdiction, handing control to the priest, homepage), Appointments (workspace-appointments.jsx),
-   Access and billing (workspace-billing.jsx), and for platform operators an overview on the main tab (the parish CRM
-   worklist and site analytics, workspace-overview.jsx) and Platform (workspace-platform.jsx:
-   every parish, archdiocese and account, account status, clergy titles).
-   Organizations shows what the account reaches through its capacities (GET /api/me/capacities), plus any
-   parish or archdiocese opened by its reference or from the Platform lists (kept for this browser
-   session); for a platform operator it lists every archdiocese and parish (the Platform lists).
+/* Administration workspace for platform operators, bishops and archdiocese administrators, on ParishLife.Api. Each tab is its own
+   item in the rail: Organizations (archdioceses and parishes in tables: verify, a Verified column apart from the operating status,
+   operating status with a sentence per choice and "Are you sure…?", location, placement, billing, handing control to the priest,
+   "Finish set-up" with its checklist, and for super admins the parish follow-up (CRM) column), Registration (one small section per
+   thing to add, in the owner's order; register-parish.jsx), and for super admins Analytics (workspace-overview.jsx), Homepage (the
+   editor with a live preview, homepage-editor.jsx) and Platform (accounts, workspace-platform.jsx); Appointments
+   (workspace-appointments.jsx, with the clergy titles below it for super admins, clergy-titles.jsx) and Access and billing
+   (workspace-billing.jsx).
+   Organizations shows what the account reaches through its capacities (GET /api/me/capacities), plus any parish or archdiocese
+   opened by its reference (kept for this browser session); for a platform operator it lists every archdiocese and parish.
    Main member: WorkspacePage. */
 import { useEffect, useState } from 'react';
 import { PageHead, Pill, Empty, openDrawer, openMenu, toast, Table } from '../../ui/ui.jsx';
@@ -14,14 +15,17 @@ import { Icon } from '../../ui/icons.jsx';
 import { S, bus } from '../../model/store.js';
 import { loadSession } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
-import { editHomepage } from '../communicate/homepage-editor.jsx';
+import { HomepageWorkspace } from '../communicate/homepage-editor.jsx';
 import { useLoad } from './use-load.js';
-import { Select } from '../../ui/components.jsx';
-import { L, Row, Section, ReferenceBox, openForm, shortDay } from './workspace-forms.jsx';
+import { L, Section, ReferenceBox, openForm } from './workspace-forms.jsx';
 import { Appointments } from './workspace-appointments.jsx';
 import { AccessAndBilling } from './workspace-billing.jsx';
 import { Platform } from './workspace-platform.jsx';
 import { PlatformOverview } from './workspace-overview.jsx';
+import { ClergyTitles } from './clergy-titles.jsx';
+import { openRegisterParish } from './register-parish.jsx';
+import { SearchPick } from './search-pick.jsx';
+import { openCrm, stageWord } from './insights.jsx';
 
 /* References opened by hand, kept for this browser session only. */
 const opened = (() => {
@@ -43,15 +47,47 @@ const remember = () => {
   }
 };
 
+/* The operating status, apart from the verification, which has its own column (owner, 2 December 2026). */
 const STATUS = {
-  PendingVerification: [L('Pending verification', 'بانتظار التوثيق'), 'warning'],
-  Verified: [L('Verified', 'موثّقة'), 'success'],
+  PendingVerification: [L('Not open yet', 'غير مفعّلة بعد'), ''],
+  Verified: [L('Active', 'فعّالة'), 'success'],
   Suspended: [L('Suspended', 'معلّقة'), 'danger'],
   Closed: [L('Closed', 'مقفلة'), '']
 };
 const StatusPill = ({ status }) => (
   <Pill label={(STATUS[status] || [status])[0]} tone={(STATUS[status] || [])[1] || ''} />
 );
+const VerifiedPill = ({ verified }) => (
+  <Pill
+    label={verified ? L('Verified', 'موثّقة') : L('Pending verification', 'بانتظار التوثيق')}
+    tone={verified ? 'success' : 'warning'}
+  />
+);
+
+/* The parish follow-up (CRM) on each church's row, for super admins (owner, 2 December 2026: merged into Organizations): the stage and
+   the next follow-up date, opening the church's CRM record. */
+function FollowUpCell({ p, crm, done }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const due = crm?.followUpAt && crm.followUpAt.slice(0, 10) <= today;
+  return (
+    <button
+      type="button"
+      className={'followup-cell' + (due ? ' is-due' : '')}
+      data-crm-open={p.id}
+      onClick={() => openCrm(p, done)}
+      title={crm?.nextAction || ''}
+    >
+      {crm?.trackingStatus ? (
+        <>
+          <Pill label={stageWord(crm.trackingStatus)} tone={crm.trackingStatus === 'Attention' ? 'warning' : ''} />
+          {crm.followUpAt ? <small>{crm.followUpAt.slice(0, 10)}</small> : null}
+        </>
+      ) : (
+        <span className="dim">{L('Start following', 'ابدأ المتابعة')}</span>
+      )}
+    </button>
+  );
+}
 
 /* The organizations in reach: from capacities, then any opened by reference. Each is read with its version.
    A super admin sees every archdiocese and church, straight from the platform lists (writes read the version
@@ -59,8 +95,12 @@ const StatusPill = ({ status }) => (
 async function loadOrganizations() {
   const scopes = await A.myScopes();
   if (scopes.operator) {
-    const [archdioceses, parishes] = await Promise.all([A.platformArchdioceses(), A.platformParishes()]);
-    return { scopes, archdioceses, parishes };
+    const [archdioceses, parishes, crm] = await Promise.all([
+      A.platformArchdioceses(),
+      A.platformParishes(),
+      A.crmWorklist({}).catch(() => [])
+    ]);
+    return { scopes, archdioceses, parishes, crm: new Map(crm.map(r => [r.value.parishId, r.value])) };
   }
   const archIds = new Set([...scopes.archdioceses.map(a => a.id), ...opened.archdioceses]),
     parishIds = new Set([...scopes.parishes.map(p => p.id), ...opened.parishes]);
@@ -77,122 +117,189 @@ async function loadOrganizations() {
   return { scopes, archdioceses, parishes };
 }
 
-/* "Set up this church": where each part of a new church is filled in, in order; with the church's setup state
-   (ParishSetupDto) each step is marked done in green or to do in red, and the whole is green once complete (owner,
-   29 November 2026). A step with nothing to check (helpers) carries no mark. */
+/* "Finish set-up": where each part of a new church is filled in, in order; with the church's setup state (ParishSetupDto) each step
+   is marked done in green or to do in red, and the whole is green once complete (owner, 29 November 2026). Owner, 2 December 2026:
+   two steps per row, every step's action on the step itself (nothing behind a ⋯ button), and a filter at the top: All, Done, To do. */
 function setupDrawer(parish, actions, state) {
-  const step = (title, text, button, done) => (
-    <li className={'setup-step' + (done === true ? ' is-done' : done === false ? ' is-todo' : '')}>
-      <strong>
-        {title}{' '}
-        {done === true ? (
-          <Pill label={L('Done', 'تمّ')} tone="success" />
-        ) : done === false ? (
-          <Pill label={L('To do', 'للإنجاز')} tone="danger" />
-        ) : null}
-      </strong>
-      <p className="help">{text}</p>
-      {done === true ? null : button || null}
-    </li>
-  );
+  openDrawer({
+    large: true,
+    title: L('Finish set-up', 'إكمال الإعداد'),
+    sub: state?.complete ? parish.name + ' · ' + L('Setup complete', 'اكتمل الإعداد') : parish.name,
+    body: <SetupChecklist parish={parish} actions={actions} state={state} />
+  });
+}
+
+function SetupChecklist({ parish, actions, state }) {
+  const [show, setShow] = useState('all');
   const has = key => (state ? !!state[key] : undefined);
   const go = hash => () => {
     location.hash = hash;
   };
-  openDrawer({
-    large: true,
-    title: L('Set up this church', 'إعداد هذه الكنيسة'),
-    sub: state?.complete ? parish.name + ' · ' + L('Setup complete', 'اكتمل الإعداد') : parish.name,
-    body: (
-      <ol className={'setup-list' + (state?.complete ? ' is-complete' : '')}>
-        {step(
-          L('Under an archdiocese', 'ضمن أبرشية'),
-          L(
-            'The archdiocese the church belongs to. Its bishop, or a ParishLife administrator, then appoints the priest.',
-            'الأبرشية التي تتبع لها الكنيسة. يعيّن مطرانها أو مشرف ParishLife الكاهن بعد ذلك.'
-          ),
-          actions.place ? (
-            <button className="btn btn-secondary btn-dense" onClick={() => actions.place(parish)}>
-              {L('Place under an archdiocese', 'إلحاق بأبرشية')}
-            </button>
-          ) : null,
-          has('placed')
-        )}
-        {step(
-          L('1. Modules', '١. الوحدات'),
-          L(
-            'Give the church its modules: free coverage, or a plan and invoice. Without them its menu stays empty.',
-            'امنح الكنيسة وحداتها: تغطية مجانية أو باقة وفاتورة. من دونها تبقى قائمتها فارغة.'
-          ),
-          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access/' + parish.id)}>
-            {L('Open Access and billing', 'فتح الصلاحيات والفوترة')}
-          </button>,
-          has('modules')
-        )}
-        {step(
-          L('2. Location', '٢. الموقع'),
-          L('Where the church is on the map.', 'موقع الكنيسة على الخريطة.'),
-          <button className="btn btn-secondary btn-dense" onClick={() => actions.location(parish)}>
-            {L('Set the location', 'تحديد الموقع')}
-          </button>,
-          has('location')
-        )}
-        {step(
-          L('3. Details, Mass times and public page', '٣. التفاصيل ومواعيد القداديس والصفحة العامة'),
-          L(
-            'Pick this church in the parish switcher at the top left, then open Parish settings (your name menu): contact details, Mass and office times, photos, then Publish.',
-            'اختر هذه الكنيسة من مبدّل الرعايا أعلى اليسار، ثم افتح إعدادات الرعية (قائمة اسمك): بيانات الاتصال ومواعيد القداديس والمكتب والصور، ثم انشر.'
-          ),
-          null,
-          has('published')
-        )}
-        {step(
-          L('4. Secretary, treasurer and other helpers', '٤. السكرتير وأمين الصندوق وسواهم'),
-          L(
-            'Each person signs up first. Then give them office access by username or email, ticking what they may do.',
-            'يسجّل كل شخص أولاً. ثم امنحه صلاحية المكتب باسم المستخدم أو البريد، مع اختيار ما يمكنه فعله.'
-          ),
-          <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/access/' + parish.id)}>
-            {L('Grant office access', 'منح صلاحية مكتب')}
+  const button = (label, onClick) => (
+    <button type="button" className="btn btn-secondary btn-dense" onClick={onClick}>
+      {label}
+    </button>
+  );
+  const steps = [
+    {
+      key: 'placed',
+      title: L('Under an archdiocese', 'ضمن أبرشية'),
+      text: L(
+        'The archdiocese the church belongs to. Its bishop, or a ParishLife administrator, then appoints the priest.',
+        'الأبرشية التي تتبع لها الكنيسة. يعيّن مطرانها أو مشرف ParishLife الكاهن بعد ذلك.'
+      ),
+      acts: actions.place
+        ? [button(L('Place under an archdiocese', 'إلحاق بأبرشية'), () => actions.place(parish))]
+        : [],
+      done: has('placed')
+    },
+    {
+      key: 'modules',
+      title: L('Modules', 'الوحدات'),
+      text: L(
+        'Give the church its modules: free coverage, or a plan and invoice. Without them its menu stays empty.',
+        'امنح الكنيسة وحداتها: تغطية مجانية أو باقة وفاتورة. من دونها تبقى قائمتها فارغة.'
+      ),
+      acts: [button(L('Open Access and billing', 'فتح الصلاحيات والفوترة'), go('#/workspace/access/' + parish.id))],
+      done: has('modules')
+    },
+    {
+      key: 'location',
+      title: L('Location', 'الموقع'),
+      text: L('Where the church is on the map.', 'موقع الكنيسة على الخريطة.'),
+      acts: [button(L('Set the location', 'تحديد الموقع'), () => actions.location(parish))],
+      done: has('location')
+    },
+    {
+      key: 'published',
+      title: L('Details, Mass times and public page', 'التفاصيل ومواعيد القداديس والصفحة العامة'),
+      text: L(
+        'Contact details, Mass and office times and photos in Parish settings, then Publish.',
+        'بيانات الاتصال ومواعيد القداديس والمكتب والصور في إعدادات الرعية، ثم انشر.'
+      ),
+      acts: [
+        button(L('Open Parish settings', 'فتح إعدادات الرعية'), () => {
+          location.href = `?parish=${encodeURIComponent(parish.id)}#/settings`;
+        })
+      ],
+      done: has('published')
+    },
+    {
+      key: 'officeAccess',
+      title: L('Secretary, treasurer and other helpers', 'السكرتير وأمين الصندوق وسواهم'),
+      text: L(
+        'Each person signs up first. Then give them office access by username or email, ticking what they may do.',
+        'يسجّل كل شخص أولاً. ثم امنحه صلاحية المكتب باسم المستخدم أو البريد، مع اختيار ما يمكنه فعله.'
+      ),
+      acts: [button(L('Grant office access', 'منح صلاحية مكتب'), go('#/workspace/access/' + parish.id))],
+      done: has('officeAccess')
+    },
+    {
+      key: 'priest',
+      title: L('The priest appointed', 'تعيين الكاهن'),
+      text: L(
+        "The bishop of the church's archdiocese, or a ParishLife administrator, appoints the priest; the church must be under a verified archdiocese.",
+        'يعيّن مطران أبرشية الكنيسة أو مشرف ParishLife الكاهن؛ ويجب أن تكون الكنيسة ضمن أبرشية موثّقة.'
+      ),
+      acts: [button(L('Open Appointments', 'فتح التعيينات'), go('#/workspace/appointments'))],
+      done: has('priest')
+    },
+    {
+      key: 'priestInCharge',
+      title: L('Control handed to the priest', 'تسليم الإدارة للكاهن'),
+      text: L(
+        'Once appointed, the priest takes control of the church; your own access to it ends.',
+        'بعد تعيينه، يتولّى الكاهن إدارة الكنيسة؛ وينتهي وصولك أنت إليها.'
+      ),
+      acts: [button(L('Hand control to the priest', 'تسليم الإدارة للكاهن'), () => actions.handControl(parish))],
+      done: has('priestInCharge')
+    },
+    {
+      key: 'ministries',
+      title: L('Ministries and their leaders', 'الأخويات وقادتها'),
+      text: L(
+        'The priest, or a ParishLife administrator, creates the ministries and names their leaders.',
+        'ينشئ الكاهن أو مشرف ParishLife الأخويات ويسمّي قادتها.'
+      ),
+      acts: [
+        button(L('Open Ministries', 'فتح الأخويات'), () => {
+          location.href = `?parish=${encodeURIComponent(parish.id)}#/groups`;
+        })
+      ],
+      done: has('ministries')
+    },
+    {
+      key: 'parishioners',
+      title: L('Parishioners', 'أبناء الرعية'),
+      text: L(
+        'Parishioners sign up on parish-life.org. The office records them in People as Members and links their account.',
+        'يسجّل أبناء الرعية على parish-life.org. يسجّلهم المكتب في الأشخاص كأعضاء ويربط حساباتهم.'
+      ),
+      acts: [
+        button(L('Open People', 'فتح الأشخاص'), () => {
+          location.href = `?parish=${encodeURIComponent(parish.id)}#/people`;
+        })
+      ],
+      done: has('parishioners')
+    }
+  ];
+  const counts = { all: steps.length, done: steps.filter(s => s.done === true).length };
+  counts.todo = steps.length - counts.done;
+  const shown = steps.filter(s => show === 'all' || (show === 'done' ? s.done === true : s.done !== true));
+  return (
+    <div className="setup-checklist" data-setup-checklist="">
+      <div className="seg seg-counts setup-filter" role="group" aria-label={L('Show', 'إظهار')}>
+        {[
+          ['all', L('All', 'الكل')],
+          ['done', L('Done', 'تمّ')],
+          ['todo', L('To do', 'للإنجاز')]
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={show === key}
+            data-setup-filter={key}
+            onClick={() => setShow(key)}
+          >
+            {label}
+            <span className="seg-n">{state ? counts[key] : '…'}</span>
           </button>
-        )}
-        {step(
-          L('5. The priest', '٥. الكاهن'),
-          L(
-            "The bishop of the church's archdiocese, or a ParishLife administrator, appoints the priest (Appointments tab); the church must be under a verified archdiocese. Then hand the priest control of the church.",
-            'يعيّن مطران أبرشية الكنيسة الكاهن (تبويب التعيينات). ثم سلّم الكاهن إدارة الكنيسة. الكنيسة بلا أبرشية يسلّمها مشرف ParishLife.'
-          ),
-          <>
-            <button className="btn btn-secondary btn-dense" onClick={go('#/workspace/appointments')}>
-              {L('Open Appointments', 'فتح التعيينات')}
-            </button>{' '}
-            <button className="btn btn-secondary btn-dense" onClick={() => actions.handControl(parish)}>
-              {L('Hand control to the priest', 'تسليم الإدارة للكاهن')}
-            </button>
-          </>,
-          state ? state.priest && state.priestInCharge : undefined
-        )}
-        {step(
-          L('6. Ministries and their leaders', '٦. الأخويات وقادتها'),
-          L(
-            'The priest, or a ParishLife administrator, creates the ministries and names their leaders from the Ministries menu.',
-            'بعد تعيين الكاهن، ينشئ الأخويات ويسمّي قادتها من قائمة الأخويات.'
-          ),
-          null,
-          has('ministries')
-        )}
-        {step(
-          L('7. Parishioners', '٧. أبناء الرعية'),
-          L(
-            'Parishioners sign up on parish-life.org. The office records them in People as Members and links their account, so they see their own page.',
-            'يسجّل أبناء الرعية على parish-life.org. يسجّلهم المكتب في الأشخاص كأعضاء ويربط حساباتهم، فيرون صفحتهم.'
-          ),
-          null,
-          has('parishioners')
-        )}
-      </ol>
-    )
-  });
+        ))}
+      </div>
+      {shown.length ? (
+        <ol className={'setup-list setup-grid' + (state?.complete ? ' is-complete' : '')}>
+          {shown.map(s => (
+            <li
+              key={s.key}
+              data-setup-step={s.key}
+              className={'setup-step' + (s.done === true ? ' is-done' : s.done === false ? ' is-todo' : '')}
+            >
+              <strong>
+                {steps.indexOf(s) + 1}. {s.title}{' '}
+                {s.done === true ? (
+                  <Pill label={L('Done', 'تمّ')} tone="success" />
+                ) : s.done === false ? (
+                  <Pill label={L('To do', 'للإنجاز')} tone="danger" />
+                ) : null}
+              </strong>
+              <p className="help">{s.text}</p>
+              {s.acts.length ? (
+                <div className="setup-acts">
+                  {s.acts.map((a, j) => (
+                    <span key={j}>{a}</span>
+                  ))}
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="help">
+          {show === 'done' ? L('Nothing done yet.', 'لم يُنجز شيء بعد.') : L('Everything is done.', 'أُنجز كل شيء.')}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function historyDrawer(parish) {
@@ -237,37 +344,14 @@ function Organizations({ data, reload, mode = 'lists' }) {
       done: reload
     });
   let created = null;
+  // the parish name first, several contact numbers, and a search to link it to an archdiocese (register-parish.jsx)
   const registerParish = () =>
-    openForm({
-      title: L('Register a parish', 'تسجيل رعية'),
-      intro: L(
-        'Only ParishLife administrators, the bishop or his archdiocese administrators register a church. A church registered under its archdiocese is verified at once; then appoint its priest and hand him control.',
-        'لا يسجّل الكنيسة إلا مشرفو ParishLife أو المطران أو مشرفو أبرشيته. الكنيسة المسجّلة تحت أبرشيتها موثّقة فوراً؛ ثم عيّن كاهنها وسلّمه الإدارة.'
-      ),
-      fields: [
-        {
-          name: 'archdioceseId',
-          label: L('Archdiocese (registered in ParishLife)', 'الأبرشية (المسجّلة في ParishLife)'),
-          type: 'select',
-          required: false,
-          value: archdioceses[0]?.id || '',
-          options: [
-            ...archdioceses.map(a => [a.id, a.name || a.id]),
-            ['', L('None (ParishLife administrators only)', 'بلا أبرشية (لمشرفي ParishLife فقط)')]
-          ]
-        },
-        { name: 'name', label: L('Name', 'الاسم') },
-        { name: 'locality', label: L('Locality', 'البلدة') },
-        { name: 'contact', label: L('Church phone', 'هاتف الكنيسة'), type: 'phone' },
-        {
-          name: 'declaredArchdiocese',
-          label: L(
-            'Not in the list above? Type the archdiocese name (optional)',
-            'غير موجودة في القائمة؟ اكتب اسم الأبرشية (اختياري)'
-          ),
-          required: false
-        }
-      ],
+    openRegisterParish({
+      archdioceses: (operator
+        ? archdioceses
+        : archdioceses.filter(x => scopes.archdioceses.some(y => y.id === x.id))
+      ).filter(x => x.verified),
+      operator,
       // A new church appears at once and opens its setup checklist.
       save: async v => {
         created = await A.registerParish(v);
@@ -305,14 +389,17 @@ function Organizations({ data, reload, mode = 'lists' }) {
   };
   /* A super admin corrects a name, place or contact, or deletes a registration that was never verified (nothing belongs to it
      yet; a verified church is closed instead). Owner, 29 November 2026: "CRUD for archdiocese and parishes". */
+  // A super admin reads the version through the operator reads, which answer for every organization (owner, 2 December 2026:
+  // the ordinary reads refused an archdiocese another account registered, or a suspended church, with "The requested resource is
+  // unavailable"); anyone else through the ordinary reads.
   const versionOf = (org, kind) =>
     (kind === 'parish'
-      ? org.status === 'PendingVerification'
+      ? operator || org.status === 'PendingVerification'
         ? A.inspectParishVerification(org.id)
         : A.getParish(org.id)
-      : org.verified
-        ? A.getArchdiocese(org.id)
-        : A.inspectArchdioceseVerification(org.id)
+      : operator || !org.verified
+        ? A.inspectArchdioceseVerification(org.id)
+        : A.getArchdiocese(org.id)
     ).then(row => row.version);
   const editDetails = (org, kind) =>
     openForm({
@@ -359,9 +446,16 @@ function Organizations({ data, reload, mode = 'lists' }) {
               'It was never verified, so nothing belongs to it yet. The record of who registered and deleted it is kept.',
               'لم يُوثَّق قط، فلا شيء تابع له بعد. يُحفظ سجل من سجّله ومن حذفه.'
             ),
-      fields: [{ name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }],
+      fields: [{ name: 'reason', label: L('Reason (optional)', 'السبب (اختياري)'), type: 'textarea', required: false }],
       label: L('Delete', 'حذف'),
       saved: L('Deleted', 'حُذف'),
+      confirm: () => ({
+        question: L(
+          `Are you sure you want to delete ${org.name}? This cannot be undone.`,
+          `هل أنت متأكد أنك تريد حذف ${org.name}؟ لا يمكن التراجع عن ذلك.`
+        ),
+        yes: L('Yes, delete', 'نعم، احذف')
+      }),
       save: async v =>
         (kind === 'parish' ? A.removeParish : A.removeArchdiocese)(org.id, await versionOf(org, kind), v.reason),
       done: async () => {
@@ -371,25 +465,72 @@ function Organizations({ data, reload, mode = 'lists' }) {
       }
     });
   };
-  const changeStatus = p =>
+  /* Operating status (owner, 2 December 2026): each change with one sentence saying what it does, only the changes the church's
+     current status allows, the reason optional, and "Are you sure…?" before saving. The version comes from the status read, which
+     answers the bishop and a super admin (the ordinary parish read refused them: "The requested resource is unavailable"). */
+  const changeStatus = p => {
+    const choices = [
+      [
+        'suspend',
+        L('Suspend', 'تعليق'),
+        L(
+          'Pauses the church for now: its office and members cannot use it, every record is kept, and it can be reinstated.',
+          'يوقف الكنيسة مؤقتاً: لا يستطيع مكتبها وأعضاؤها استعمالها، وتُحفظ كل السجلات، ويمكن إعادة تفعيلها.'
+        )
+      ],
+      [
+        'reinstate',
+        L('Reinstate', 'إعادة تفعيل'),
+        L(
+          'Ends a suspension: the church works again exactly as before.',
+          'ينهي التعليق: تعود الكنيسة إلى العمل تماماً كما كانت.'
+        )
+      ],
+      [
+        'close',
+        L('Close', 'إقفال'),
+        L(
+          'Closes the church for good: nobody can use it any more and this cannot be undone here; its records are kept.',
+          'يقفل الكنيسة نهائياً: لا يستطيع أحد استعمالها بعد الآن ولا يمكن التراجع عن ذلك هنا؛ وتُحفظ سجلاتها.'
+        )
+      ]
+    ].filter(([action]) =>
+      p.status === 'Suspended' ? action !== 'suspend' : p.status === 'Verified' ? action !== 'reinstate' : false
+    );
+    if (!choices.length)
+      return toast(
+        L('No change available', 'لا تغيير متاح'),
+        p.status === 'Closed'
+          ? L('This church is closed.', 'هذه الكنيسة مقفلة.')
+          : L('Verify the church first.', 'وثّق الكنيسة أولاً.'),
+        'warning'
+      );
+    const question = {
+      suspend: [
+        L('Are you sure you want to suspend this church?', 'هل أنت متأكد أنك تريد تعليق هذه الكنيسة؟'),
+        L('Yes, suspend', 'نعم، علّق')
+      ],
+      reinstate: [
+        L('Are you sure you want to reinstate this church?', 'هل أنت متأكد أنك تريد إعادة تفعيل هذه الكنيسة؟'),
+        L('Yes, reinstate', 'نعم، أعد التفعيل')
+      ],
+      close: [
+        L('Are you sure you want to close this church for good?', 'هل أنت متأكد أنك تريد إقفال هذه الكنيسة نهائياً؟'),
+        L('Yes, close', 'نعم، أقفل')
+      ]
+    };
     openForm({
       title: L('Operating status', 'الحالة التشغيلية') + ' · ' + p.name,
       fields: [
-        {
-          name: 'action',
-          label: L('Change', 'التغيير'),
-          type: 'select',
-          options: [
-            ['suspend', L('Suspend', 'تعليق')],
-            ['reinstate', L('Reinstate', 'إعادة تفعيل')],
-            ['close', L('Close', 'إقفال')]
-          ]
-        },
-        { name: 'reason', label: L('Reason', 'السبب'), type: 'textarea' }
+        { name: 'action', label: L('Change', 'التغيير'), type: 'choice', options: choices },
+        { name: 'reason', label: L('Reason (optional)', 'السبب (اختياري)'), type: 'textarea', required: false }
       ],
-      save: async v => A.changeParishStatus(p.id, (await A.getParish(p.id)).version, v.action, v.reason),
+      label: L('Save', 'حفظ'),
+      confirm: v => (question[v.action] ? { question: question[v.action][0], yes: question[v.action][1] } : null),
+      save: async v => A.changeParishStatus(p.id, (await A.parishStatus(p.id)).version, v.action, v.reason),
       done: reload
     });
+  };
   const location = async p => {
     const current = await A.getParishLocation(p.id).catch(e => (e.status === 404 ? null : Promise.reject(e)));
     const loc = current?.value;
@@ -601,7 +742,8 @@ function Organizations({ data, reload, mode = 'lists' }) {
       () => toast(L('Reference copied', 'نُسخ المرجع'), id, 'success'),
       () => toast(L('Reference', 'المرجع'), id, 'info')
     );
-  /* every other action of a parish, behind one ⋯ button (owner, 29 November 2026: "reduce buttons but not the actions") */
+  /* every other action of a parish, behind one ⋯ button (owner, 29 November 2026: "reduce buttons but not the actions"); "Finish set-up"
+     is the button beside it, not repeated here (owner, 2 December 2026) */
   const parishMenu = (e, p) =>
     openMenu(
       e.currentTarget,
@@ -609,7 +751,6 @@ function Organizations({ data, reload, mode = 'lists' }) {
         ...(operator && p.status === 'PendingVerification'
           ? [{ label: L('Verify', 'توثيق'), icon: 'check', fn: () => verify(p, 'parish') }]
           : []),
-        { label: L('Set up this church', 'إعداد هذه الكنيسة'), icon: 'forms', fn: () => openSetup(p) },
         ...(!p.jurisdictionArchdioceseId
           ? [{ label: L('Place under an archdiocese', 'إلحاق بأبرشية'), icon: 'cross', fn: () => place(p) }]
           : operator
@@ -652,7 +793,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
           empty={L('No archdiocese in reach.', 'لا أبرشية في النطاق.')}
           cols={[
             { label: L('Archdiocese', 'الأبرشية') },
-            { label: L('Status', 'الحالة'), cls: 'shrink' },
+            { label: L('Verified', 'التوثيق'), cls: 'shrink' },
             { label: L('Churches', 'الكنائس'), cls: 'num shrink' },
             { label: '', cls: 'shrink' }
           ]}
@@ -665,10 +806,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
                   {a.locality}
                 </small>
               </span>,
-              <Pill
-                label={a.verified ? L('Verified', 'موثّقة') : L('Pending verification', 'بانتظار التوثيق')}
-                tone={a.verified ? 'success' : 'warning'}
-              />,
+              <VerifiedPill verified={a.verified} />,
               <span className="num">{parishes.filter(p => p.jurisdictionArchdioceseId === a.id).length}</span>,
               <span className="row org-actions">
                 {operator && !a.verified ? (
@@ -740,7 +878,9 @@ function Organizations({ data, reload, mode = 'lists' }) {
           cols={[
             { label: L('Church', 'الكنيسة') },
             { label: L('Archdiocese', 'الأبرشية') },
+            { label: L('Verified', 'التوثيق'), cls: 'shrink' },
             { label: L('Status', 'الحالة'), cls: 'shrink' },
+            ...(operator ? [{ label: L('Follow-up', 'المتابعة'), cls: 'shrink' }] : []),
             { label: L('Setup', 'الإعداد'), cls: 'shrink' },
             { label: '', cls: 'shrink' }
           ]}
@@ -759,7 +899,9 @@ function Organizations({ data, reload, mode = 'lists' }) {
                 onDecide={(waiting, accept) => decidePlacement(p, waiting, accept)}
                 onBilling={(request, accept) => decideBilling(p, request, accept)}
               />,
+              <VerifiedPill verified={p.status !== 'PendingVerification'} />,
               <StatusPill status={p.status} />,
+              ...(operator ? [<FollowUpCell p={p} crm={data.crm?.get(p.id)} done={reload} />] : []),
               <SetupCell p={p} onOpen={state => setupDrawer(p, { location, handControl, place }, state)} />,
               <span className="row org-actions">
                 {operator && p.status === 'PendingVerification' ? (
@@ -768,7 +910,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
                   </button>
                 ) : (
                   <button className="btn btn-secondary btn-dense" data-setup={p.id} onClick={() => openSetup(p)}>
-                    {L('Set up', 'إعداد')}
+                    {L('Finish set-up', 'إكمال الإعداد')}
                   </button>
                 )}
                 <button
@@ -951,133 +1093,129 @@ function Identity() {
   );
 }
 
-/* Registration (owner, 28 November 2026): every way to add something, one card each, instead of buttons spread over the
-   Overview. Registering opens its form here; appointments, office access and super admins open the tab that holds them,
-   and a person is added from the chosen parish's People page. */
+/* Registration (owner, 28 November 2026; order and headers 2 December 2026): every way to add someone or something, one small
+   section each, in this order: a super admin, an archdiocese and a parish, a bishop, archdiocese staff, a priest, a parish
+   administrator or office helper, and a person. Registering opens its form here; a section whose action lives on another tab links
+   to that tab; a person is added from the People page of the parish picked by typing its name. */
 function Registration({ data, registerArchdiocese, registerParish }) {
   const operator = data.scopes.operator;
-  const [parish, setParish] = useState(data.parishes[0]?.id || '');
-  const Card = ({ title, body, children, ...rest }) => (
-    <article className="reg-card" {...rest}>
-      <h3>{title}</h3>
-      <p>{body}</p>
+  const [parish, setParish] = useState('');
+  const Part = ({ title, body, children, ...rest }) => (
+    <section className="reg-part" {...rest}>
+      <h3 className="reg-h">{title}</h3>
+      <p className="help">{body}</p>
       <div className="reg-acts">{children}</div>
-    </article>
+    </section>
   );
+  const elsewhere = (href, label, tab) => (
+    <a className="btn btn-secondary" href={href}>
+      {label} <small className="dim">· {tab}</small>
+    </a>
+  );
+  const appointments = L('Appointments', 'التعيينات');
   return (
-    <div className="reg-grid">
+    <div className="reg-list" data-registration="">
       {operator ? (
-        <Card
-          title={L('An archdiocese', 'أبرشية')}
-          body={L('Register it; a super admin verifies it.', 'سجّلها؛ يوثّقها مشرف عام.')}
-          data-reg="archdiocese"
+        <Part
+          title={L('Super admin', 'مشرف عام')}
+          body={L('Someone who can do anything, like Georges and Colin.', 'شخص يستطيع فعل أي شيء، مثل جورج وكولين.')}
+          data-reg="superadmin"
         >
-          <button className="btn btn-primary" data-new-archdiocese="" onClick={registerArchdiocese}>
+          {elsewhere(
+            '#/workspace/platform',
+            L('Make someone a super admin', 'تعيين مشرف عام'),
+            L('Platform', 'المنصة')
+          )}
+        </Part>
+      ) : null}
+      <Part
+        title={L('Archdiocese and parish', 'أبرشية ورعية')}
+        body={L(
+          'Register an archdiocese (a super admin verifies it), or a parish: linked to its archdiocese it is verified at once.',
+          'سجّل أبرشية (يوثّقها مشرف عام)، أو رعية: إذا رُبطت بأبرشيتها تُوثَّق فوراً.'
+        )}
+        data-reg="organizations"
+      >
+        {operator ? (
+          <button className="btn btn-secondary" data-new-archdiocese="" onClick={registerArchdiocese}>
             {L('Register an archdiocese', 'تسجيل أبرشية')}
           </button>
-        </Card>
-      ) : null}
-      <Card
-        title={L('A parish', 'رعية')}
-        body={L(
-          'Under its archdiocese it is verified at once; then appoint its priest.',
-          'تحت أبرشيتها تُوثَّق فوراً؛ ثم عيّن كاهنها.'
-        )}
-        data-reg="parish"
-      >
+        ) : null}
         <button className="btn btn-primary" data-new-parish="" onClick={registerParish}>
           {L('Register a parish', 'تسجيل رعية')}
         </button>
-      </Card>
+      </Part>
       {operator ? (
-        <Card
-          title={L('A bishop', 'مطران')}
+        <Part
+          title={L('Bishop', 'مطران')}
           body={L('Propose the bishop of an archdiocese; the nominee accepts.', 'اقترح مطران أبرشية؛ يقبل المرشّح.')}
           data-reg="bishop"
         >
-          <a className="btn btn-secondary" href="#/workspace/appointments">
-            {L('Appoint a bishop', 'تعيين مطران')}
-          </a>
-        </Card>
+          {elsewhere('#/workspace/appointments', L('Appoint a bishop', 'تعيين مطران'), appointments)}
+        </Part>
       ) : null}
-      <Card
-        title={L('A priest or archdiocese staff', 'كاهن أو موظف أبرشية')}
-        body={L('Appoint a parish priest or an archdiocese administrator.', 'عيّن كاهن رعية أو مشرفاً في الأبرشية.')}
+      <Part
+        title={L('Archdiocese staff', 'موظفو الأبرشية')}
+        body={L(
+          'Appoint an archdiocese administrator who works for the bishop.',
+          'عيّن مشرفاً في الأبرشية يعمل مع المطران.'
+        )}
+        data-reg="staff"
+      >
+        {elsewhere('#/workspace/appointments', L('Appoint archdiocese staff', 'تعيين موظف أبرشية'), appointments)}
+      </Part>
+      <Part
+        title={L('Priest', 'كاهن')}
+        body={L(
+          'Appoint the priest of a parish; then hand him control of it from its Finish set-up.',
+          'عيّن كاهن رعية؛ ثم سلّمه إدارتها من «إكمال الإعداد».'
+        )}
         data-reg="priest"
       >
-        <a className="btn btn-secondary" href="#/workspace/appointments">
-          {L('Appoint a priest or administrator', 'تعيين كاهن أو مشرف')}
-        </a>
-      </Card>
-      <Card
-        title={L('A parish administrator or office helper', 'مشرف رعية أو مساعد في المكتب')}
+        {elsewhere('#/workspace/appointments', L('Appoint a priest', 'تعيين كاهن'), appointments)}
+      </Part>
+      <Part
+        title={L('Parish administrator or office helper', 'مشرف رعية أو مساعد في المكتب')}
         body={L(
           'Give someone office access in a parish: administrator, secretary, treasurer, with the permissions you tick.',
           'امنح أحداً صلاحية في مكتب رعية: مشرف، أمين سر، أمين صندوق، بالصلاحيات التي تختارها.'
         )}
         data-reg="access"
       >
-        <a className="btn btn-secondary" href="#/workspace/access">
-          {L('Give office access', 'منح صلاحية مكتب')}
-        </a>
-      </Card>
+        {elsewhere(
+          '#/workspace/access',
+          L('Give office access', 'منح صلاحية مكتب'),
+          L('Access and billing', 'الصلاحيات والاشتراك')
+        )}
+      </Part>
       {data.parishes.length ? (
-        <Card
+        <Part
           title={L('A person', 'شخص')}
           body={L(
-            "Add someone to a parish's register. A person in no parish yet is added when they register or follow one.",
-            'أضف أحداً إلى سجل رعية. الشخص الذي لا ينتمي إلى رعية بعد يُضاف عندما يسجّل أو يتابع رعية.'
+            "Add someone to a parish's register: type the parish's name and pick it. A person in no parish yet is added when they register or follow one.",
+            'أضف أحداً إلى سجل رعية: اكتب اسم الرعية واخترها. الشخص الذي لا ينتمي إلى رعية بعد يُضاف عندما يسجّل أو يتابع رعية.'
           )}
           data-reg="person"
         >
-          <Select value={parish} onChange={e => setParish(e.target.value)} aria-label={L('Parish', 'الرعية')}>
-            {data.parishes.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-          <a className="btn btn-secondary" href={`?parish=${encodeURIComponent(parish)}#/people`}>
-            {L('Add a person there', 'إضافة شخص فيها')}
-          </a>
-        </Card>
-      ) : null}
-      {operator ? (
-        <Card
-          title={L('A super admin', 'مشرف عام')}
-          body={L('Someone who can do anything, like Georges and Colin.', 'شخص يستطيع فعل أي شيء، مثل جورج وكولين.')}
-          data-reg="superadmin"
-        >
-          <a className="btn btn-secondary" href="#/workspace/platform">
-            {L('Make someone a super admin', 'تعيين مشرف عام')}
-          </a>
-        </Card>
+          <SearchPick
+            label={L('Type the parish name', 'اكتب اسم الرعية')}
+            items={data.parishes.map(p => ({ id: p.id, name: p.name, sub: p.locality }))}
+            onPick={setParish}
+          />
+          {parish ? (
+            <a className="btn btn-secondary" data-add-person="" href={`?parish=${encodeURIComponent(parish)}#/people`}>
+              {L('Add a person there', 'إضافة شخص فيها')}
+            </a>
+          ) : null}
+        </Part>
       ) : null}
     </div>
   );
 }
 
-/* The public homepage, on its own tab: what it shows and the editor. */
+/* The public homepage, on its own tab: the editor with a live sketch of the page (homepage-editor.jsx). */
 function Homepage() {
-  return (
-    <section className="reg-card reg-wide" data-homepage-tab="">
-      <h3>{L('ParishLife homepage', 'الصفحة الرئيسية لـ ParishLife')}</h3>
-      <p>
-        {L(
-          'The words, numbers and photographs on the public home page that everyone sees first.',
-          'الكلمات والأرقام والصور على الصفحة الرئيسية العامة التي يراها الجميع أولاً.'
-        )}
-      </p>
-      <div className="reg-acts">
-        <button className="btn btn-primary" data-homepage="" onClick={() => editHomepage()}>
-          {L('Edit the homepage', 'تعديل الصفحة الرئيسية')}
-        </button>
-        <a className="btn btn-secondary" href="public.html" target="_blank" rel="noopener">
-          {L('View it', 'عرضها')}
-        </a>
-      </div>
-    </section>
-  );
+  return <HomepageWorkspace />;
 }
 
 const TABS = operator => [
@@ -1085,7 +1223,6 @@ const TABS = operator => [
   ['register', 'Registration', 'التسجيل'],
   ...(operator
     ? [
-        ['followup', 'Parish follow-up', 'متابعة الرعايا'],
         ['analytics', 'Analytics', 'التحليلات'],
         ['homepage', 'Homepage', 'الصفحة الرئيسية']
       ]
@@ -1095,19 +1232,10 @@ const TABS = operator => [
   ...(operator ? [['platform', 'Platform', 'المنصة']] : [])
 ];
 
-/* Open a parish or archdiocese from the Platform lists: it then shows, with its actions, under Organizations. */
-const openFromPlatform = reload => async (kind, id) => {
-  (kind === 'parish' ? opened.parishes : opened.archdioceses).add(id);
-  remember();
-  await reload();
-  toast(L('Opened', 'فُتح'), L('It now shows under Organizations.', 'يظهر الآن في المؤسسات.'), 'success');
-};
-
 export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
   if (S.route === 'assignments') tab = 'appointments';
-  tab = ['register', 'followup', 'analytics', 'homepage', 'appointments', 'access', 'platform'].includes(tab)
-    ? tab
-    : '';
+  // "followup" was a tab of its own until 2 December 2026; it is now the Follow-up column of Organizations
+  tab = ['register', 'analytics', 'homepage', 'appointments', 'access', 'platform'].includes(tab) ? tab : '';
   const orgs = useLoad(loadOrganizations, []);
   // each Administration page is its own item in the rail now (owner, 29 November 2026): the heading names the page
   const page = TABS(true).find(([slug]) => slug === tab) || TABS(true)[0];
@@ -1125,17 +1253,19 @@ export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
         {!orgs.data && !orgs.error ? <p role="status">{L('Loading administration…', 'جارٍ تحميل الإدارة…')}</p> : null}
         {orgs.data ? (
           tab === 'appointments' ? (
-            <Appointments data={orgs.data} reload={orgs.reload} />
+            <>
+              <Appointments data={orgs.data} reload={orgs.reload} />
+              {/* clergy titles sit where clergy are appointed (owner, 2 December 2026) */}
+              {orgs.data.scopes.operator ? <ClergyTitles /> : null}
+            </>
           ) : tab === 'access' ? (
             <AccessAndBilling key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
           ) : tab === 'platform' ? (
-            <Platform data={orgs.data} open={openFromPlatform(orgs.reload)} />
+            <Platform data={orgs.data} />
           ) : tab === 'register' ? (
             <Organizations data={orgs.data} reload={orgs.reload} mode="register" />
-          ) : tab === 'followup' && orgs.data.scopes.operator ? (
-            <PlatformOverview part="followup" />
           ) : tab === 'analytics' && orgs.data.scopes.operator ? (
-            <PlatformOverview part="analytics" />
+            <PlatformOverview />
           ) : tab === 'homepage' && orgs.data.scopes.operator ? (
             <Homepage />
           ) : (

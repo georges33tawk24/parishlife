@@ -3,9 +3,13 @@
 // check that requires an active account refuses it; people, records, grants and appointments are left untouched.
 // A super admin also makes another verified account with an authenticator a super admin, or removes that from another account
 // (owner, 28 November 2026: add Charbel Gemayel like Georges and Colin); the change is recorded with its reason like a status change.
-// Main functions: SuspendAsync, ReinstateAsync, MakeOperatorAsync, RemoveOperatorAsync and HistoryAsync; ChangeAsync commits the account, the immutable status change, the receipt
-// and the audit row in the account's own partition with the caller's version and operation id. Requests carry no credential.
+// It deletes only an account that was never verified (DeleteUnverifiedAsync, owner, 2 December 2026). Reasons are optional: a blank one is
+// recorded as a default reason, so the history and audit always say something.
+// Main functions: SuspendAsync, ReinstateAsync, MakeOperatorAsync, RemoveOperatorAsync, DeleteUnverifiedAsync and HistoryAsync; ChangeAsync
+// commits the account, the immutable status change, the receipt and the audit row in the account's own partition with the caller's version
+// and operation id. Requests carry no credential.
 
+using Microsoft.AspNetCore.Identity;
 using ParishLife.Api.DTOs.Administration;
 using ParishLife.Api.Identity;
 using ParishLife.Api.Interfaces.Repositories.Common;
@@ -16,7 +20,8 @@ using ParishLife.Api.Services.Accounts;
 
 namespace ParishLife.Api.Services.Administration;
 
-public class AccountStatusService(IRecordTransactions records, IPlatformAccess platform, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock)
+public class AccountStatusService(IRecordTransactions records, IPlatformAccess platform, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock,
+    IUserStore<ParishUser> identities)
 {
     private static string Key(string id) => "accountStatusChange:" + id;
 
@@ -36,7 +41,7 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
     private async Task<AccountStatusChangeDto> OperatorAsync(string accountId, AccountStatusActionDto request, bool grant, CancellationToken ct)
     {
         await RequireAsync(ct);
-        var reason = Guard.Text(request.Reason, "Reason", 1000);
+        var reason = Guard.Reason(request.Reason, grant ? "Made a super admin." : "Super admin removed.");
         var op = actor.CreateOperation(request.OperationId, new { Kind = grant ? "account.operator.grant" : "account.operator.remove", AccountId = accountId, request.Version, Reason = reason },
             clock, "account-operator:v1:" + accountId);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Account(accountId), op, ct) is { } prior)
@@ -65,6 +70,47 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
         return Project(change);
     }
 
+    // A super admin deletes an account that was never verified (owner, 2 December 2026: "today accounts can only be suspended"). Such an
+    // account cannot sign in, follow a parish, be granted access, appointed or linked to a person (every one of those needs a verified
+    // account), so nothing in a parish refers to it. A verified account is suspended instead, and its owner closes it themselves
+    // (AccountClosureService). The account document and its pending email confirmation go; the "Deleted" status change, the receipt and
+    // the audit row stay in the account's partition. Its email and username are then free to register again.
+    public async Task<AccountStatusChangeDto> DeleteUnverifiedAsync(string accountId, AccountStatusActionDto request, CancellationToken ct)
+    {
+        await RequireAsync(ct);
+        var reason = Guard.Reason(request.Reason, "Never verified.");
+        var op = actor.CreateOperation(request.OperationId, new { Kind = "account.delete", AccountId = accountId, request.Version, Reason = reason },
+            clock, "account-delete:v1:" + accountId);
+        var scope = RecordScopes.Account(accountId);
+        if (await records.ReplayAsync<CommandResult>(scope, op, ct) is { } prior)
+            return await ReadAsync(accountId, prior.Id, ct);
+        if (accountId == actor.AccountId)
+            throw new DomainException("independent_operator_required", "You cannot delete your own account here.", FailureKind.Forbidden);
+        var row = await PlatformDirectoryService.ReadAccountAsync(records, accountId, ct);
+        var user = row.Value;
+        if (user.PlatformOperator)
+            throw new DomainException("operator_account_protected", "Platform operator accounts are changed only through the private operator procedure.", FailureKind.Forbidden);
+        if (row.Version != Versions.Require(request.Version))
+            throw new DomainException("write_conflict", "The account changed; reload it before deleting it.", FailureKind.Conflict);
+        if (AccountVerification.IsVerified(user) || user.ClosedAt is not null)
+            throw new DomainException("account_verified", "A verified account is suspended, not deleted. The person can close it themselves in My account.", FailureKind.Conflict);
+        var change = new AccountStatusChange { Id = op.Id, AccountId = accountId, Action = "Deleted", Reason = reason, By = actor.AccountId, At = op.At };
+        var changes = new List<RecordChange> { RecordChange.Remove("account", row.Version) };
+        if (await records.ReadAsync<ContactVerification>(scope, "contactVerification:ConfirmEmail", ct) is { } pending)
+            changes.Add(RecordChange.Remove("contactVerification:ConfirmEmail", pending.Version));
+        changes.Add(RecordChange.Create(Key(change.Id), "accountStatusChange", change));
+        await records.CommitAsync(scope, op, "account.deleted_unverified", accountId, changes, new CommandResult { Id = change.Id, Status = change.Action }, ct, reason);
+        // the login names go after the account: a failed release leaves an index the sign-in lookups already ignore (no account behind it)
+        if (identities is CosmosIdentityStore cosmos)
+        {
+            if (user.NormalizedEmail is { } email)
+                await cosmos.ReleaseAliasAsync(accountId, "email", email, ct);
+            if (user.NormalizedUserName is { } name)
+                await cosmos.ReleaseAliasAsync(accountId, "username", name, ct);
+        }
+        return Project(change);
+    }
+
     public async Task<Page<AccountStatusChangeDto>> HistoryAsync(string accountId, int size, string? cursor, CancellationToken ct)
     {
         await RequireAsync(ct);
@@ -80,7 +126,7 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
     private async Task<AccountStatusChangeDto> ChangeAsync(string accountId, AccountStatusActionDto request, bool suspend, CancellationToken ct)
     {
         await RequireAsync(ct);
-        var reason = Guard.Text(request.Reason, "Reason", 1000);
+        var reason = Guard.Reason(request.Reason, "No reason given.");
         var op = actor.CreateOperation(request.OperationId, new { Kind = suspend ? "account.suspend" : "account.reinstate", AccountId = accountId, request.Version, Reason = reason },
             clock, "account-status:v1:" + accountId);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Account(accountId), op, ct) is { } prior)

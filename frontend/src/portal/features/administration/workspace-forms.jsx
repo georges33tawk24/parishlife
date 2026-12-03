@@ -1,8 +1,10 @@
 /* Purpose: small building blocks shared by the workspace tabs: a form drawn from a list of field
    descriptions, opened in a drawer and sent through DrawerForm, plus helpers for the values the
    API wants (comma lists, UTC dates) and a plain list row.
+   openForm can ask "Are you sure…?" inside the form before saving (confirm), and a field can be a list of choices with one
+   sentence each (type 'choice') or any node (type 'node').
    Main members: openForm, Fields (the password-and-code confirmation boxed, 'checks' for several values),
-   csv, startOfDay, Row, Section, ReferenceBox. */
+   csv, startOfDay, Row, Rows, Section, ReferenceBox. */
 import { createContext, useContext, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { openDrawer, Panel } from '../../ui/ui.jsx';
@@ -23,7 +25,8 @@ export const shortDay = value => (value ? String(value).slice(0, 10) : '—');
 
 /* field: { name, label, type = 'text' | 'date' | 'number' | 'password' | 'code' (authenticator) | 'textarea' | 'select' | 'check'
    | 'checks' (several values as tick boxes, ui/check-list.jsx: options or groups, value = array, other = true for "Add another")
-   | 'phone' (country code + number), required = true, options = [[value, label]], value, help, step (for numbers, e.g. 'any') }
+   | 'phone' (country code + number) | 'choice' (radio buttons; options [[value, label, one-sentence help]]) | 'node' (node: any
+   element), required = true, options = [[value, label]], value, help, step (for numbers, e.g. 'any') }
    The password-and-code confirmation (currentPassword/currentCode, or fields marked proof) is drawn in its own box. */
 export function Fields({ fields }) {
   const out = [];
@@ -40,7 +43,22 @@ export function Fields({ fields }) {
 }
 function field(f) {
   const code = f.type === 'code' || f.name === 'currentCode';
-  return f.type === 'checks' ? (
+  return f.type === 'node' ? (
+    <div key={f.name}>{f.node}</div>
+  ) : f.type === 'choice' ? (
+    <fieldset key={f.name} className="choice-list">
+      <legend className="label">{f.label}</legend>
+      {f.options.map(([v, l, help], i) => (
+        <label key={v} className="choice">
+          <input type="radio" name={f.name} value={v} defaultChecked={f.value ? f.value === v : i === 0} required />
+          <span>
+            <b>{l}</b>
+            {help ? <span className="help">{help}</span> : null}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  ) : f.type === 'checks' ? (
     <CheckList
       key={f.name}
       name={f.name}
@@ -106,17 +124,48 @@ function field(f) {
   );
 }
 
-export function openForm({ title, sub, intro, fields, save, done, label, saved }) {
+/* confirm(values) → { question, yes } or null: the first press asks the question inside the form ("Are you sure you want to
+   suspend?", owner, 2 December 2026) and the button becomes `yes`; the second press saves. Changing the answer asks again. */
+export function openForm({ title, sub, intro, fields, save, done, label, saved, confirm }) {
   openDrawer({
     title,
     sub,
     body: (
-      <DrawerForm save={save} done={done} label={label} saved={saved ?? L('Saved', 'حُفظ')}>
+      <ConfirmingForm save={save} done={done} label={label} saved={saved} confirm={confirm}>
         {intro ? <p className="help">{intro}</p> : null}
         <Fields fields={fields} />
-      </DrawerForm>
+      </ConfirmingForm>
     )
   });
+}
+
+function ConfirmingForm({ save, done, label, saved, confirm, children }) {
+  const [asking, setAsking] = useState(null);
+  const send = async values => {
+    const ask = confirm?.(values) || null;
+    if (ask && asking?.question !== ask.question) {
+      setAsking(ask);
+      throw new Error(''); // not saved yet: DrawerForm shows no error and the question appears
+    }
+    return save(values);
+  };
+  return (
+    <DrawerForm
+      save={send}
+      done={done}
+      label={asking ? asking.yes : label}
+      saved={saved ?? L('Saved', 'حُفظ')}
+      onChange={() => asking && setAsking(null)}
+      buttonProps={asking ? { 'data-confirm': '' } : {}}
+    >
+      {children}
+      {asking ? (
+        <p className="alert alert-warning confirm-ask" role="alert" data-confirm-question="">
+          {asking.question}
+        </p>
+      ) : null}
+    </DrawerForm>
+  );
 }
 
 /* One record: a heading, small lines, and the actions that apply to it. */

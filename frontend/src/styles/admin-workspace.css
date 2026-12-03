@@ -4,6 +4,8 @@
    fields, the permission picker and the church setup checklist. */
 
 [data-workspace] .panel{margin-block-end:20px}
+/* the Analytics tab's panels sit in grids that space them already (no gap plus margin) */
+[data-workspace] .ins .panel{margin-block-end:0}
 [data-workspace] .panel-b > h3{margin:24px 0 10px;font:600 13px/18px var(--sans);letter-spacing:.02em;color:var(--text-2)}
 [data-workspace] .panel-b > h3:first-child{margin-block-start:0}
 [data-workspace] .panel-b > p{margin-block:0 12px}
@@ -18,11 +20,8 @@
 [data-workspace] .panel-b > article p{margin:0}
 [data-workspace] .panel-b > article .account-actions{display:flex;flex-wrap:wrap;gap:8px}
 
-/* Open by reference: a grouped box, not a full-width bar */
-[data-workspace] .panel-b > form.toolbar{
-  display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block-start:16px;
-  padding:12px 14px;border:1px dashed var(--border);border-radius:10px
-}
+/* Open by reference: a row of its own, no dotted border (owner, 2 December 2026) */
+[data-workspace] .panel-b > form.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block-start:16px}
 [data-workspace] .panel-b > form.toolbar .input{flex:1 1 220px;max-width:420px}
 
 /* Drawer forms: labels apart from their fields, rows apart from each other */
@@ -58,3 +57,89 @@
 .reg-wide{max-width:720px}
 .perm-roles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
 .perm-roles button[aria-pressed=true]{border-color:var(--primary);background:var(--primary-subtle)}
+
+/* Owner's 2 December 2026 list. Choices with one sentence each, and "Are you sure?" inside the form. */
+.choice-list{border:0;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.choice-list > legend{margin-block-end:6px;padding:0}
+.choice{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;cursor:pointer}
+.choice:has(input:checked){border-color:var(--primary);background:var(--primary-subtle)}
+.choice input{margin-block-start:3px}
+.choice > span{display:flex;flex-direction:column;gap:2px}
+.choice .help{margin:0}
+.confirm-ask{margin-block:8px 12px}
+
+/* Finish set-up: a filter, then two steps per row, each with its own actions */
+.setup-filter{margin-block-end:14px}
+.setup-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.setup-grid .setup-step{display:flex;flex-direction:column}
+.setup-grid .setup-step .help{flex:1}
+.setup-acts{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:640px){.setup-grid{grid-template-columns:1fr}}
+
+/* Registration: small headed sections one under another */
+.reg-list{display:grid;gap:12px;max-width:820px}
+.reg-part{padding:14px 18px;border:1px solid var(--border);border-radius:var(--r-card,12px);background:var(--surface)}
+.reg-h{margin:0 0 4px;font:600 12px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.reg-part > .help{margin:0}
+.reg-part .search-pick{flex:1 1 280px;max-width:420px}
+
+/* Type-and-pick search */
+.search-pick{display:flex;flex-direction:column;gap:6px}
+.search-pick-list{list-style:none;margin:0;padding:4px;border:1px solid var(--border);border-radius:10px;background:var(--surface);max-height:260px;overflow:auto}
+.search-pick-list button{display:block;inline-size:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--text);text-align:start;cursor:pointer}
+.search-pick-list button:hover,.search-pick-list button:focus-visible{background:var(--primary-subtle)}
+.search-pick-chosen{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--border);border-radius:10px}
+
+/* Church contact: several numbers */
+.contact-rows{border:0;margin:0 0 16px;padding:0}
+.contact-rows > legend{padding:0;margin-block-end:4px}
+.contact-row{display:flex;align-items:flex-end;gap:8px}
+.contact-row > .formrow{flex:1}
+
+/* Organizations: the follow-up column */
+.followup-cell{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;padding:4px 6px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer;text-align:start}
+.followup-cell:hover{background:var(--primary-subtle)}
+.followup-cell.is-due small{color:var(--danger-ink,#b42318);font-weight:600}
+
+/* Platform accounts: search and status 50/50 on one row, super admins first on a green row with white text */
+.acct-filter{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-block-end:16px}
+.acct-filter .input,.acct-filter .select{inline-size:100%;max-width:none}
+@media (max-width:560px){.acct-filter{grid-template-columns:1fr}}
+.acct-table td{vertical-align:top;padding-block:12px}
+.acct-sub{display:block;color:var(--text-2)}
+.acct-role{display:inline-block;margin-inline-start:8px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.22);font:600 11px/18px var(--sans)}
+.acct-checks{display:flex;flex-direction:column;gap:6px}
+.acct-checks .acct-mark{align-items:flex-start}
+.acct-date{display:block;color:var(--text-2);font-variant-numeric:tabular-nums}
+.acct-ref{font-size:11px;word-break:break-all;color:var(--text-2)}
+.acct-actions{justify-content:flex-end;flex-wrap:wrap}
+.acct-table tr.is-operator td{background:#2f7d4f;color:#fff}
+.acct-table tr.is-operator .acct-sub,.acct-table tr.is-operator .acct-date,.acct-table tr.is-operator .acct-ref,
+.acct-table tr.is-operator .acct-mark{color:#fff}
+.acct-note{margin-block-start:12px}
+
+/* Homepage: the live preview beside the fields (above them on a narrow screen) */
+.hp-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}
+.hp-workspace > .hp-preview{order:2;position:sticky;top:12px}
+.hp-workspace > .hp-fields{order:1;min-width:0}
+@media (max-width:980px){.hp-workspace{grid-template-columns:1fr}.hp-workspace > .hp-preview{order:0;position:static}}
+.hp-preview{border:1px solid var(--border);border-radius:var(--r-card,12px);background:var(--surface);overflow:hidden}
+.hp-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-block-end:1px solid var(--border)}
+.hp-page{padding:14px;display:grid;gap:12px;max-height:70vh;overflow:auto;background:var(--bg)}
+.hp-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--surface)}
+.hp-block{padding:12px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
+.hp-block h4,.hp-hero-title{margin:0 0 6px}
+.hp-hero{padding:22px 18px;background:var(--primary-subtle)}
+.hp-hero-title{font-size:20px}
+.hp-block p{margin:0 0 8px;white-space:pre-wrap;color:var(--text-2)}
+.hp-tag{display:inline-block;margin-block-end:6px;font:600 11px/16px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--text-2)}
+.hp-button{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--primary);color:var(--on-primary,#fff);font-size:13px}
+.hp-stories{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.hp-story{display:flex;flex-direction:column;gap:4px}
+.hp-photo{display:block;aspect-ratio:4/3;border-radius:8px;background:var(--muted)}
+.hp-line{display:block;block-size:8px;margin-block:4px;border-radius:4px;background:var(--muted)}
+.hp-empty{color:var(--text-2);font-style:italic;font-weight:400}
+.hp-none{margin:0;color:var(--text-2)}
+.hp-directory{display:flex;flex-direction:column;gap:6px;color:var(--text-2);font-size:12px}
+.hp-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hp-cards i{display:block;block-size:44px;border-radius:8px;background:var(--muted)}

@@ -2,7 +2,8 @@
 // services, Identity accounts and isolated storage, plus the HTTP routes with real cookies, MFA and CSRF.
 // Main tests: lists are operator-only, filtered, paged, audited and credential-free; suspension keeps data, ends sessions, blocks sign-in,
 // replays exactly, refuses stale versions, self and operator targets, and is reversible only by reinstatement; clergy titles start empty and
-// only operators maintain or assign them; the parish audit trail needs audit.read and omits reasons; HTTP routes enforce the same rules.
+// only operators maintain or assign them; the parish audit trail needs audit.read and omits reasons; HTTP routes enforce the same rules;
+// only an account never verified is deleted (by another super admin, audited, its names freed); reasons are optional with a default.
 
 using System.Net;
 using System.Net.Http.Json;
@@ -257,6 +258,7 @@ public class PlatformAdministrationTests
         fixture.Clock.Now = DateTimeOffset.UtcNow;
         await fixture.InitializeAsync();
         var member = await fixture.CreateVerifiedMemberAsync();
+        var unverified = await UnverifiedAccountAsync(fixture);
         await using var factory = new LocalApiFactory(fixture.DirectoryPath);
         using var operatorClient = factory.Client();
         using var nominee = factory.Client();
@@ -281,12 +283,106 @@ public class PlatformAdministrationTests
         operatorClient.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
         Assert.Equal(HttpStatusCode.BadRequest, (await operatorClient.PostAsJsonAsync($"/api/administration/accounts/{member}/suspend", body)).StatusCode);
         await CsrfAsync(operatorClient);
-        Assert.Equal(HttpStatusCode.BadRequest, (await operatorClient.PostAsJsonAsync($"/api/administration/accounts/{member}/suspend", new { operationId = Guid.NewGuid(), version = account.Version })).StatusCode);
+        // the version is required; the reason is optional (2 December 2026)
+        Assert.Equal(HttpStatusCode.BadRequest, (await operatorClient.PostAsJsonAsync($"/api/administration/accounts/{member}/suspend", new { operationId = Guid.NewGuid(), reason = "No version" })).StatusCode);
         var change = await ReadAsync<AccountStatusChangeDto>(await operatorClient.PostAsJsonAsync($"/api/administration/accounts/{member}/suspend", body));
         Assert.Equal("Suspended", change.Action);
         var history = await ReadAsync<Page<AccountStatusChangeDto>>(await operatorClient.GetAsync($"/api/administration/accounts/{member}/status-history"));
         Assert.Equal(change.Id, Assert.Single(history.Items).Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await nominee.GetAsync($"/api/administration/accounts/{member}/status-history")).StatusCode);
+
+        // the list shows when an account was verified and turned its authenticator on, when it was; super admins come first
+        var page = await ReadAsync<Page<Versioned<PlatformAccountDto>>>(await operatorClient.GetAsync("/api/administration/accounts?size=100"));
+        Assert.True(page.Items.TakeWhile(a => a.Value.PlatformOperator).Count() == page.Items.Count(a => a.Value.PlatformOperator));
+        Assert.All(page.Items.Where(a => !a.Value.TwoFactorEnabled), a => Assert.Null(a.Value.AuthenticatorEnabledAt));
+
+        // an account never verified is deleted over HTTP with no reason; a verified one is refused (it is suspended instead)
+        var pending =await ReadAsync<Versioned<PlatformAccountDto>>(await operatorClient.GetAsync($"/api/administration/accounts/{unverified}"));
+        Assert.Null(pending.Value.VerifiedAt);
+        var remove = new { operationId = Guid.NewGuid(), version = pending.Version };
+        Assert.Equal(HttpStatusCode.Forbidden, (await nominee.PostAsJsonAsync($"/api/administration/accounts/{unverified}/delete", remove)).StatusCode);
+        Assert.Equal("Deleted", (await ReadAsync<AccountStatusChangeDto>(await operatorClient.PostAsJsonAsync($"/api/administration/accounts/{unverified}/delete", remove))).Action);
+        Assert.Equal(HttpStatusCode.NotFound, (await operatorClient.GetAsync($"/api/administration/accounts/{unverified}")).StatusCode);
+        var verified = await ReadAsync<Versioned<PlatformAccountDto>>(await operatorClient.GetAsync($"/api/administration/accounts/{member}"));
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await operatorClient.PostAsJsonAsync($"/api/administration/accounts/{member}/delete", new { operationId = Guid.NewGuid(), version = verified.Version })).StatusCode);
+    }
+
+    // An account that registered but never confirmed its email: active, unverified, no authenticator.
+    private static async Task<string> UnverifiedAccountAsync(LocalBackendFixture f)
+    {
+        var users = f.Services.GetRequiredService<UserManager<ParishUser>>();
+        var name = "unverified-" + Guid.NewGuid().ToString("N") + "@fixture.example";
+        var user = new ParishUser { Id = Guid.NewGuid().ToString("N"), UserName = name, Email = name, DisplayName = "Never verified" };
+        Assert.True((await users.CreateAsync(user, Password)).Succeeded);
+        return user.Id;
+    }
+
+    [Fact]
+    public async Task Only_an_account_never_verified_is_deleted_by_another_super_admin_and_its_names_are_freed()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var users = f.Services.GetRequiredService<UserManager<ParishUser>>();
+        var status = f.Services.GetRequiredService<AccountStatusService>();
+        var directory = f.Services.GetRequiredService<PlatformDirectoryService>();
+        var records = f.Services.GetRequiredService<IRecordTransactions>();
+        var unverified = await UnverifiedAccountAsync(f);
+        var member = await f.CreateVerifiedMemberAsync();
+        var name = (await users.FindByIdAsync(unverified))!.NormalizedUserName!;
+
+        f.As(f.FirstAdmin);
+        var version = (await directory.AccountAsync(unverified, default)).Version;
+        Assert.Equal("Active", (await directory.AccountAsync(unverified, default)).Value.Status);
+        foreach (var denied in Denied(f, member))
+        {
+            denied();
+            await Assert.ThrowsAnyAsync<DomainException>(() => status.DeleteUnverifiedAsync(unverified, Action(version, ""), default));
+        }
+
+        // verified, operator, own and stale: refused, nothing removed
+        f.As(f.FirstAdmin);
+        Assert.Equal("account_verified", (await Assert.ThrowsAsync<DomainException>(async () =>
+            await status.DeleteUnverifiedAsync(member, Action((await directory.AccountAsync(member, default)).Version), default))).Code);
+        Assert.Equal("operator_account_protected", (await Assert.ThrowsAsync<DomainException>(async () =>
+            await status.DeleteUnverifiedAsync(f.SecondAdmin, Action((await directory.AccountAsync(f.SecondAdmin, default)).Version), default))).Code);
+        Assert.Equal("independent_operator_required", (await Assert.ThrowsAsync<DomainException>(() => status.DeleteUnverifiedAsync(f.FirstAdmin, Action("any"), default))).Code);
+        Assert.Equal("write_conflict", (await Assert.ThrowsAsync<DomainException>(() => status.DeleteUnverifiedAsync(unverified, Action("\"stale\""), default))).Code);
+        Assert.NotNull(await users.FindByIdAsync(unverified));
+
+        // deleted with no reason given: the default reason is kept with the change and the audit row; the same request replays
+        var request = new AccountStatusActionDto { OperationId = Guid.NewGuid(), Version = version };
+        var deleted = await status.DeleteUnverifiedAsync(unverified, request, default);
+        Assert.Equal(("Deleted", f.FirstAdmin, "Never verified."), (deleted.Action, deleted.By, deleted.Reason));
+        Assert.Equal(deleted.Id, (await status.DeleteUnverifiedAsync(unverified, request, default)).Id);
+        Assert.Null(await users.FindByIdAsync(unverified));
+        Assert.Equal("resource_not_found", (await Assert.ThrowsAsync<DomainException>(() => directory.AccountAsync(unverified, default))).Code);
+        Assert.DoesNotContain((await directory.AccountsAsync(null, null, 100, null, default)).Items, a => a.Value.AccountId == unverified);
+        var audit = await records.ReadAsync<AuditRecord>(new RecordScope { Area = RecordArea.Account, OwnerId = unverified }, "audit:" + deleted.Id, default);
+        Assert.Equal(("account.deleted_unverified", f.FirstAdmin, unverified), (audit!.Value.Action, audit.Value.ActorId, audit.Value.ResourceId));
+
+        // the email and username can register again
+        var again = new ParishUser { Id = Guid.NewGuid().ToString("N"), UserName = name.ToLowerInvariant(), Email = name.ToLowerInvariant(), DisplayName = "Registered again" };
+        Assert.True((await users.CreateAsync(again, Password)).Succeeded);
+        Assert.Equal(again.Id, (await users.FindByNameAsync(name))?.Id);
+    }
+
+    [Fact]
+    public async Task Reasons_are_optional_and_making_a_super_admin_keeps_a_default_reason()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var member = await f.CreateVerifiedStaffAsync();
+        var status = f.Services.GetRequiredService<AccountStatusService>();
+        var directory = f.Services.GetRequiredService<PlatformDirectoryService>();
+        f.As(f.FirstAdmin);
+        var suspended = await status.SuspendAsync(member, Action((await directory.AccountAsync(member, default)).Version, "  "), default);
+        Assert.Equal("No reason given.", suspended.Reason);
+        await status.ReinstateAsync(member, new AccountStatusActionDto { OperationId = Guid.NewGuid(), Version = (await directory.AccountAsync(member, default)).Version }, default);
+        var made = await status.MakeOperatorAsync(member, new AccountStatusActionDto { OperationId = Guid.NewGuid(), Version = (await directory.AccountAsync(member, default)).Version }, default);
+        Assert.Equal(("MadeSuperAdmin", "Made a super admin."), (made.Action, made.Reason));
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(async () =>
+            await status.SuspendAsync(f.Other, Action((await directory.AccountAsync(f.Other, default)).Version, new string('x', 1001)), default))).Code);
     }
 
     private static async Task SignInAsync(HttpClient client, string username)
