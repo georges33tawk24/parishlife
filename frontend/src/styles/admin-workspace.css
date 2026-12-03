@@ -4,6 +4,8 @@
    fields, the permission picker and the church setup checklist. */
 
 [data-workspace] .panel{margin-block-end:20px}
+/* the Analytics tab's panels sit in grids that space them already (no gap plus margin) */
+[data-workspace] .ins .panel{margin-block-end:0}
 [data-workspace] .panel-b > h3{margin:24px 0 10px;font:600 13px/18px var(--sans);letter-spacing:.02em;color:var(--text-2)}
 [data-workspace] .panel-b > h3:first-child{margin-block-start:0}
 [data-workspace] .panel-b > p{margin-block:0 12px}
