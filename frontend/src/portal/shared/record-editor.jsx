@@ -16,6 +16,7 @@ import { withdrawMusic } from '../model/modules/calendar.js';
 import { householdCandidates } from '../model/modules/people-workflows.js';
 import { PeopleSearch, selectedIds } from './people-search.jsx';
 import { eligibleEvents, eventById } from '../model/event-workflows.js';
+import { MeetingScheduleField, readSchedule, scheduleProblem } from '../features/parish-life/meeting-schedule.jsx';
 
 const L = (en, ar) => t(en, ar);
 
@@ -369,15 +370,23 @@ export const ENT = {
         type: 'textarea',
         full: true
       },
-      { k: 'meets', label: L('Usual meeting times', 'مواعيد الاجتماع المعتادة'), full: true },
-      { k: 'meetsAr', label: L('Usual meeting times (Arabic)', 'مواعيد الاجتماع بالعربية'), full: true },
+      /* the usual meetings as days, time, frequency and place; the API writes the English and Arabic texts (owner,
+         2 December 2026, who also removed the eligibility policy reference from this form) */
       {
-        k: 'eligibilityPolicyReference',
-        label: L('Eligibility policy reference', 'مرجع سياسة الأهلية'),
+        k: 'schedule',
+        type: 'custom',
         full: true,
-        req: false
+        render: x => <MeetingScheduleField schedule={x.schedule || null} legacy={L(x.meets, x.meetsAr)} />,
+        read: node => readSchedule(node),
+        set: (x, v) => {
+          x.schedule = v;
+        }
       }
     ],
+    check: v => {
+      const problem = scheduleProblem(v.schedule);
+      return problem ? ['schedule', problem] : null;
+    },
     blank: () => ({
       id: uid('g'),
       name: '',
@@ -392,6 +401,7 @@ export const ENT = {
       members: 0,
       meets: '',
       meetsAr: '',
+      schedule: null,
       vis: 'private'
     }),
     delNote: [

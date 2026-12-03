@@ -1,6 +1,6 @@
 /* Purpose: the parish office's view of one request case, for online and guest requests alike: who asked
    and for whom, what they said, the decision buttons, the checklist and private files, the messages and
-   the history, (once accepted) opening the sacramental case or certificate it needs, the office's letters,
+   the history, the progress bar with who took each step (member/request-progress.jsx), (once accepted) opening the sacramental case or certificate it needs, the office's letters,
    and (for a guest request) the account-link review and the replacement of a leaked tracking link.
    People are named through the shared account-name lookup (model/names.js); an id it may not reveal shows
    a neutral label.
@@ -27,11 +27,18 @@ import {
   decideAssociation,
   rotateTracking,
   toOffice,
+  toMine,
   TERMINAL
 } from '../../model/modules/requests.js';
+import { RequestSteps } from '../member/request-progress.jsx';
 import {
   fmtStamp,
   fmtDay,
+  stepsFor,
+  stepsDone,
+  stepTimes,
+  stepActions,
+  CLOSED,
   certificateName,
   purposeText,
   languageName,
@@ -214,6 +221,7 @@ export function RequestCase({ id, onChange }) {
 
   const { value: dto, version } = state.c,
     r = toOffice(dto, version),
+    progress = toMine(dto, version), // the same steps the applicant sees, with who took each one
     open = !TERMINAL.includes(dto.status),
     canAct = is('priest', 'secretary'),
     // the priest, a super admin, or staff the priest gave clergy approval to (a grant allowing clergy.approve)
@@ -361,6 +369,15 @@ export function RequestCase({ id, onChange }) {
           </bdi>{' '}
           · {L(...(KIND[dto.kind] || [dto.kind, dto.kind]))}
         </p>
+        <RequestSteps
+          requestId={id}
+          labels={stepsFor(progress)}
+          actions={stepActions(progress)}
+          done={stepsDone(progress)}
+          closed={CLOSED.has(progress.progress.stage)}
+          note={(i, at) => (at ? fmtStamp(at) : '')}
+          times={stepTimes(progress)}
+        />
         <dl className="dl or-dl">
           {facts.map(([k, at], i) => (
             <div key={i} style={{ display: 'contents' }}>

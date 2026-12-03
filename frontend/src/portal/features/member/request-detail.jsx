@@ -1,7 +1,9 @@
-/* One of a member's requests: where it stands, what was sent, and what the office answered. */
+/* One of a member's requests: where it stands (the progress bar with who took each step and the time between steps:
+   request-progress.jsx), what was sent, and what the office answered. */
 import { t } from '../../../lib/i18n.js';
 import { MY_REQUESTS } from '../../model/data.js';
 import { Follow } from './request-follow.jsx';
+import { RequestSteps } from './request-progress.jsx';
 import { S } from '../../model/store.js';
 import { Icon, Pill } from '../../ui/ui.jsx';
 import {
@@ -16,6 +18,7 @@ import {
   stepsFor,
   stepsDone,
   stepTimes,
+  stepActions,
   nextText,
   eventLabel
 } from '../../model/sacrament-requests.js';
@@ -100,10 +103,10 @@ export function detailPage(id) {
     times = stepTimes(r);
   /* under each step: when it happened, since when the current one has waited, or when the celebration is planned */
   const celebration = !['certificate', 'booking', 'custom'].includes(r.kind) && p.plannedDate ? 4 : -1;
-  const stepNote = i => {
+  const stepNote = (i, at) => {
     if (i === celebration && !closed)
       return i < done ? plannedText(p) : `${L('Planned for', 'مقرّر في')} ${plannedText(p)}`;
-    if (i < done) return times[i] ? fmtStamp(times[i]) : '';
+    if (i < done) return at ? fmtStamp(at) : '';
     if (closed) return '';
     const since = i === done ? times.slice(0, i).reverse().find(Boolean) : '';
     return since ? `${L('Waiting since', 'بانتظار منذ')} ${fmtStamp(since)}` : '';
@@ -194,26 +197,16 @@ export function detailPage(id) {
         <div className="mr-main">
           <section className="member-card mr-status" aria-labelledby="mr-status-title">
             <h2 id="mr-status-title">{L('Where your request stands', 'أين أصبح طلبك')}</h2>{' '}
-            <ol className={`steps${closed ? ' closed' : ''}`}>
-              {steps.map((s, i) => (
-                <li key={i} className={i < done ? 'done' : i === done && !closed ? 'now' : ''}>
-                  <span className="dot" aria-hidden="true">
-                    {i < done ? <Icon name="check" size={13} /> : i + 1}
-                  </span>
-                  <span className="step-text">
-                    <span className="lbl">{txt(s)}</span>
-                    {stepNote(i) ? <span className="when">{txt(stepNote(i))}</span> : ''}
-                  </span>{' '}
-                  <span className="sr-only">
-                    {i < done
-                      ? L('done', 'منجز')
-                      : i === done && !closed
-                        ? L('current step', 'الخطوة الحالية')
-                        : L('not yet', 'لم يحن بعد')}
-                  </span>
-                </li>
-              ))}
-            </ol>{' '}
+            <RequestSteps
+              requestId={r.id}
+              labels={steps.map(txt)}
+              actions={stepActions(r)}
+              done={done}
+              closed={closed}
+              note={(i, at) => txt(stepNote(i, at))}
+              times={times}
+              self
+            />{' '}
             <div className={`mr-next${closed ? ' is-closed' : ''}`}>
               <span className="lbl">
                 {closed

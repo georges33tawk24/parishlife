@@ -1,5 +1,5 @@
 // Purpose: returns one music version with metadata, permitted materials and rights.
-// Main members: Id, WorkId, Title, metadata, Lyrics, Chords, Notes, MediaLinks, RightsBasis, Attribution, use permissions, Status, SupersedesId and creation facts; optional Arabic twins TitleAr and SeasonAr.
+// Main members: Id, WorkId, Title, metadata, Lyrics, Chords, Notes, MediaLinks, RightsBasis, Attribution, use permissions, Status, SupersedesId and creation facts; optional Arabic twins TitleAr and SeasonAr; FolderIds (the folders and albums its work is in).
 
 namespace ParishLife.Api.DTOs.Scheduling;
 
@@ -56,4 +56,6 @@ public class MusicVersionDto
     public string CreatedBy { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public string[] FolderIds { get; set; } = Array.Empty<string>();
 }

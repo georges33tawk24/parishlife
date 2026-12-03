@@ -5,7 +5,8 @@
 // with credentials issued to the API's own Azure identity, cached until shortly before they expire, so two strict networks still connect
 // through Azure; or, without Azure, Calls:TurnUrls with Calls:TurnSecret for a self-hosted TURN server such as coturn, given time-limited
 // credentials signed with the shared secret; or Cloudflare's TURN relay with Calls:CloudflareTurnKeyId and Calls:CloudflareTurnToken, whose
-// short-lived credentials the API asks Cloudflare for and caches for an hour), PlaceAsync (rings the other person's open portal),
+// short-lived credentials the API asks Cloudflare for and caches for an hour), PlaceAsync (rings the other person's open portal, unless
+// the parish has turned that kind of call off: ParishCallSettingsService),
 // Answer, Candidates (each side's network candidates go to the other as they are found: trickle ICE), EndAsync, Pending.
 // When the other person has ParishLife closed everywhere, their devices with push allowed are rung (a high-urgency push that lives one
 // minute); the call then waits as it would ring, and the tab they open receives it with the caller's candidates so far (Pending).
@@ -26,7 +27,8 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Communications;
 
 public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, TimeProvider clock, IConfiguration configuration, TokenCredential credential,
-    IHttpClientFactory http, DeliveryService delivery, WebPushSender push, IUserStore<ParishUser> users, ILogger<CallService> log)
+    IHttpClientFactory http, DeliveryService delivery, WebPushSender push, IUserStore<ParishUser> users, ILogger<CallService> log,
+    ParishCallSettingsService switches)
 {
     internal const string CloudflareClient = "cloudflare-turn";
     private static readonly TimeSpan RingFor = TimeSpan.FromSeconds(60), LastsAtMost = TimeSpan.FromHours(4);
@@ -165,6 +167,8 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         var participant = item.ParticipantAccountIds.Contains(actor.AccountId, StringComparer.Ordinal);
         if (item.Kind == "Office" && participant || others.Length != 1)
             throw new DomainException("invalid_input", "A call is with one person. Write to the parish office instead.");
+        // The parish may have turned video or voice calls off (ParishCallSettingsService); nothing rings then.
+        await switches.RequireAllowedAsync(parish, request.Video, ct);
         var callee = others[0];
         var now = clock.GetUtcNow();
         // Forget calls whose tabs went away without ending them.

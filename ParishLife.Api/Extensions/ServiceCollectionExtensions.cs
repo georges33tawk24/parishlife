@@ -118,6 +118,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PeopleImportService>();
         services.AddScoped<PersonDataService>();
         services.AddScoped<RequestService>();
+        services.AddScoped<RequestProgressService>();
         services.AddScoped<RequestClaimService>();
         services.AddScoped<RequestRecordService>();
         services.AddScoped<SacramentService>();
@@ -136,6 +137,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<InboxService>();
         services.AddSingleton<LiveHub>();
         services.AddScoped<CallService>();
+        services.AddScoped<ParishCallSettingsService>();
         services.AddScoped<ParishSetupService>();
         services.AddHttpClient(CallService.CloudflareClient, client => client.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<MessageReviewService>();
@@ -211,6 +213,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EvidenceService>();
         services.AddScoped<ServicePlanService>();
         services.AddScoped<MusicLibraryService>();
+        services.AddScoped<MusicFolderService>();
         services.AddScoped<FacilityService>();
         services.AddScoped<EquipmentService>();
         services.AddScoped<FacilityIssueService>();

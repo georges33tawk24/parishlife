@@ -268,7 +268,11 @@ const refused = (error, video) =>
           'اسمح لـ ParishLife باستخدام الميكروفون والكاميرا للاتصال.'
         )
       : L('Allow the microphone for ParishLife to call.', 'اسمح لـ ParishLife باستخدام الميكروفون للاتصال.')
-    : error?.message || L('The call could not start.', 'تعذّر بدء المكالمة.');
+    : error?.code === 'calls_disabled' // the parish turned this kind of call off (Settings > Calls)
+      ? video
+        ? L('Video calls are turned off in this parish.', 'مكالمات الفيديو متوقفة في هذه الرعية.')
+        : L('Voice calls are turned off in this parish.', 'المكالمات الصوتية متوقفة في هذه الرعية.')
+      : error?.message || L('The call could not start.', 'تعذّر بدء المكالمة.');
 
 /** Calls the other person of a chat. */
 export async function startCall({ parishId, conversationId, name, peer, video }) {

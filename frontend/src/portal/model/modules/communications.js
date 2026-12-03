@@ -5,7 +5,8 @@
    sections the editor offers); and the workflow calls the screens use (saveBroadcast, broadcastAction,
    scheduleBroadcast, saveTemplate, templateAction, saveNotice, noticeAction, the automation calls
    (automations, saveAutomation, automationAction), saveWebsiteDraft, websiteAction, decideIntention,
-   listMinistries, the inbox calls and the exact-message review calls); toBell and inboxRoute, which the live
+   listMinistries, the inbox calls, the call switches (parishCallSettings, saveParishCallSettings, chatCallSettings)
+   and the exact-message review calls); toBell and inboxRoute, which the live
    updates (model/live.js) and the member pages share.
    People's names for the account ids these records carry come from model/names.js (loadNames in load,
    nameOf on the screens).
@@ -491,6 +492,23 @@ export const voiceURL = (parishId, conversationId, id) =>
 export const callSettings = () => api('calls/settings');
 export const placeCall = (parishId, conversationId, video, sdp) =>
   api(`${base(parishId)}/inbox/${enc(conversationId)}/calls`, 'POST', { video, sdp });
+/* The parish's call switches (owner, 2 December 2026): its settings managers read and change them; the people of a chat read them
+   for that chat, kept a minute per parish, so its call buttons show only what is on. The API refuses a call that is off anyway. */
+export const parishCallSettings = parishId => api(`${base(parishId)}/call-settings`);
+export const saveParishCallSettings = (parishId, version, videoCalls, voiceCalls) =>
+  api(`${base(parishId)}/call-settings`, 'PUT', { operationId: newOperationId(), version, videoCalls, voiceCalls });
+const chatSwitches = new Map();
+export function chatCallSettings(parishId, conversationId) {
+  const kept = chatSwitches.get(parishId);
+  if (kept && Date.now() - kept.at < 60_000) return kept.load;
+  const load = api(`${base(parishId)}/inbox/${enc(conversationId)}/call-settings`).catch(error => {
+    chatSwitches.delete(parishId);
+    throw error;
+  });
+  chatSwitches.set(parishId, { at: Date.now(), load });
+  return load;
+}
+export const forgetCallSettings = parishId => chatSwitches.delete(parishId);
 export const answerCall = (id, sdp) => api(`calls/${enc(id)}/answer`, 'POST', { sdp });
 export const endCall = (id, reason) => api(`calls/${enc(id)}/end`, 'POST', { reason });
 /* trickle ICE: this side's network candidates, as the browser finds them, for the other side */

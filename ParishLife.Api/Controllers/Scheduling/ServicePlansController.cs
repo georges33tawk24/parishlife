@@ -56,6 +56,7 @@ public class ServicePlansController(ServicePlanService plans, MusicLibraryServic
 
     [HttpGet("music")]
     public async Task<ActionResult<Page<MusicVersionDto>>> SearchMusic(Guid parishId, CancellationToken ct, string? text = null, string? language = null,
-        string? season = null, string? rite = null, bool includeInactive = false, int size = 25, int offset = 0)
-        => Ok(await music.SearchAsync(Guard.Id(parishId), text, language, season, rite, includeInactive, size, offset, ct));
+        string? season = null, string? rite = null, bool includeInactive = false, int size = 25, int offset = 0, Guid? folder = null)
+        => Ok(await music.SearchAsync(Guard.Id(parishId), text, language, season, rite, includeInactive, size, offset, ct,
+            folder is { } id ? Guard.Id(id) : null));
 }

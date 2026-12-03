@@ -2,7 +2,7 @@
    person's own requests, and every action on a case (decisions, messages, history, the checklist, private
    files, account links and replaced tracking links).
    Main members: keys, routes, load, save (the module contract), plus the calls the screens make:
-   getCase, act, submitOwn, getMessages, postMessage, getHistory, setChecklist, listFiles, uploadFile,
+   getCase, act, submitOwn, getMessages, postMessage, getHistory, getProgress, setChecklist, listFiles, uploadFile,
    removeFile, fileURL, decideAssociation, rotateTracking, claimGuest, openRecord, myClaims, the request
    letters (listLetters, myLetters, createLetter, reviseLetter, letterPreview, signLetter, releaseLetter,
    withdrawLetter) and the signer profile (getSignerProfile, saveSignerProfile).
@@ -244,6 +244,8 @@ export const postMessage = (id, audience, body) =>
   parishAPI(base(id) + '/messages', 'POST', { operationId: newOperationId(), audience, body });
 /* What happened to a case, newest last (office only). */
 export const getHistory = id => parishAPI(base(id) + '/history');
+/* The applicant-visible steps with who took each one (display name and role only), for the applicant and the office. */
+export const getProgress = id => parishAPI(base(id) + '/progress');
 /* The checklist is replaced as a whole: items are { key, label, required, status, paperReference,
    evidenceFileId } (a received item names its paper reference, an active file of the case, or both). */
 export const setChecklist = (id, version, items) =>

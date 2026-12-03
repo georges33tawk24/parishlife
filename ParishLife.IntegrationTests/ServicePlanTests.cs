@@ -1,6 +1,6 @@
 // Purpose: verifies service plans, templates, audience outputs and the music library (S17) through real local services and storage.
 // Main tests: blocking issues and priest-only review; audience-specific outputs and music rights; template copying without people;
-// immutable music versions pinned by plans, withdrawal and search.
+// immutable music versions pinned by plans, withdrawal and search; music folders and albums.
 
 using Microsoft.Extensions.DependencyInjection;
 using ParishLife.Api.DTOs.Organizations;
@@ -166,6 +166,55 @@ public class ServicePlanTests
         Assert.Equal(["Ave Maria", "Salve Regina (revised)"], (await x.Music.SearchAsync(x.Parish, null, null, null, null, false, 25, 0, default)).Items.Select(m => m.Title));
         Assert.Equal("Ave Maria", Assert.Single((await x.Music.SearchAsync(x.Parish, "ave", "la", null, null, false, 25, 0, default)).Items).Title);
         Assert.Equal(3, (await x.Music.SearchAsync(x.Parish, null, null, null, null, true, 25, 0, default)).Items.Count);
+    }
+
+    [Fact]
+    public async Task Music_folders_and_albums_organise_songs_by_work_with_the_library_permissions()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var x = await CreateAsync(f);
+        var folders = f.Services.GetRequiredService<MusicFolderService>();
+        SaveMusicFolderDto Folder(string name, string kind = "Folder", string? version = null) =>
+            new() { OperationId = Guid.NewGuid(), Name = name, Kind = kind, Version = version };
+        SetMusicFoldersDto Put(params string[] ids) => new() { OperationId = Guid.NewGuid(), FolderIds = [.. ids.Select(Guid.Parse)] };
+
+        var salve = await PublishAsync(x, "Salve Regina", print: true);
+        var ave = await PublishAsync(x, "Ave Maria", print: true);
+        x.S.Use();
+        var marian = await folders.CreateAsync(x.Parish, Folder("Marian hymns"), default);
+        var album = await folders.CreateAsync(x.Parish, Folder("Christmas album", "Album"), default);
+        Assert.Equal(("Folder", "Album"), (marian.Kind, album.Kind));
+        await Assert.ThrowsAsync<DomainException>(() => folders.CreateAsync(x.Parish, Folder("marian HYMNS"), default)); // names are unique
+
+        Assert.Equal([marian.Id, album.Id], await folders.SetForMusicAsync(x.Parish, salve.Id, Put(marian.Id, album.Id), default));
+        await folders.SetForMusicAsync(x.Parish, ave.Id, Put(marian.Id), default);
+        // a revision keeps its work's folders
+        var revision = Music("Salve Regina (revised)", true);
+        revision.SupersedesId = Guid.Parse(salve.Id);
+        var revised = await x.Music.PublishAsync(x.Parish, revision, default);
+        Assert.Equal([marian.Id, album.Id], (await x.Music.GetAsync(x.Parish, revised.Id, default)).Value.FolderIds);
+
+        // the planner reads the library (schedule.read): lists and filters, but cannot organise it
+        f.As(x.Planner);
+        var listed = await folders.ListAsync(x.Parish, default);
+        Assert.Equal([("Christmas album", 1), ("Marian hymns", 2)], listed.Select(l => (l.Name, l.SongCount)).ToArray());
+        Assert.Equal(["Salve Regina (revised)"],
+            (await x.Music.SearchAsync(x.Parish, null, null, null, null, false, 25, 0, default, album.Id)).Items.Select(m => m.Title));
+        Assert.Equal(2, (await x.Music.SearchAsync(x.Parish, null, null, null, null, false, 25, 0, default, marian.Id)).Items.Count);
+        await Assert.ThrowsAsync<DomainException>(() => folders.CreateAsync(x.Parish, Folder("Planner folder"), default));
+        await Assert.ThrowsAsync<DomainException>(() => folders.SetForMusicAsync(x.Parish, ave.Id, Put(album.Id), default));
+
+        x.S.Use();
+        var renamed = await folders.RenameAsync(x.Parish, marian.Id, Folder("Hymns to Mary", version: marian.Version), default);
+        Assert.Equal("Hymns to Mary", renamed.Name);
+        await Assert.ThrowsAsync<DomainException>(() => folders.RenameAsync(x.Parish, marian.Id, Folder("Stale", version: marian.Version), default));
+        await folders.RemoveAsync(x.Parish, album.Id, new RemoveMusicFolderDto { OperationId = Guid.NewGuid(), Version = album.Version }, default);
+        Assert.Equal([marian.Id], (await x.Music.GetAsync(x.Parish, revised.Id, default)).Value.FolderIds); // the song stays, the album goes
+        Assert.Single(await folders.ListAsync(x.Parish, default));
+        Assert.Equal(2, (await x.Music.SearchAsync(x.Parish, null, null, null, null, false, 25, 0, default)).Items.Count);
+        await Assert.ThrowsAsync<DomainException>(() => folders.SetForMusicAsync(x.Parish, ave.Id, Put(album.Id), default)); // a deleted folder
+        Assert.Empty(await folders.SetForMusicAsync(x.Parish, ave.Id, Put(), default));
     }
 
     [Fact]

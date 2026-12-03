@@ -202,6 +202,11 @@ export const stepsFor = r =>
         t('Completed', 'اكتمل')
       ]
     : [t('Request sent', 'أُرسل الطلب'), t('Accepted by the parish', 'قبلته الرعية'), t('Completed', 'اكتمل')];
+/* The API action that completes each of those steps (its progress read says who took it and when). */
+export const stepActions = r =>
+  SACRAMENT.has(r.kind)
+    ? ['submit', 'accept', 'clergy-approve', 'confirm-date', 'complete']
+    : ['submit', 'accept', 'complete'];
 /* The moments the API recorded for each step; a step with no recorded moment stays empty. */
 export const stepTimes = r => {
   const dto = r.api?.dto || {},

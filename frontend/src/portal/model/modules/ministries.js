@@ -266,6 +266,15 @@ export async function load(parish, d, ready = {}, scope = {}) {
       members: roster.length,
       meets: m.meetingTimes || '',
       meetsAr: m.meetingTimesAr || '',
+      // the structured schedule both texts are written from (owner, 2 December 2026); null for older free text
+      schedule: m.meetingSchedule
+        ? {
+            days: m.meetingSchedule.days || [],
+            time: m.meetingSchedule.time || '',
+            frequency: m.meetingSchedule.frequency || 'Weekly',
+            place: m.meetingSchedule.place || ''
+          }
+        : null,
       vis: m.publicListed ? 'public' : 'private',
       status: m.status,
       purpose: m.purpose,
@@ -524,16 +533,7 @@ const byId = list => new Map((list || []).map(x => [x.id, x]));
 const reasonNote = 'Done in the parish portal.';
 
 /* What the API stores of a group; the portal's other group fields are derived or have no API field. */
-const GROUP_FIELDS = [
-  'name',
-  'ar',
-  'cat',
-  'purpose',
-  'purposeAr',
-  'publicInformation',
-  'publicInformationAr',
-  'eligibilityPolicyReference'
-];
+const GROUP_FIELDS = ['name', 'ar', 'cat', 'purpose', 'purposeAr', 'publicInformation', 'publicInformationAr'];
 const MEETING_FIELDS = ['d', 't', 'end', 'title', 'titleAr', 'place', 'description'];
 /* Group detail the API has no equivalent for yet: a change to any of these is reported, not saved. */
 const DETAIL_UNSUPPORTED = [
@@ -568,14 +568,23 @@ const ministryBody = g => {
     publicInformationAr: String(g.publicInformationAr || '').trim() || null
   };
 };
-/* The usual meeting times are kept apart from the approved description, so they can change on an active group. */
-async function saveMeetingTimes(root, id, g) {
+/* The usual meeting times are kept apart from the approved description, so they can change on an active group. A structured
+   schedule (days, time, frequency, place) has the API write the English and Arabic texts; with structured: false (or no schedule)
+   the older free texts are sent as typed, and an emptied schedule clears them. */
+async function saveMeetingTimes(root, id, g, structured = false) {
   const row = await api(`${root}/ministries/${enc(id)}`);
+  const schedule = structured && g.schedule?.days?.length ? g.schedule : null;
   await api(`${root}/ministries/${enc(id)}/meeting-times`, 'PUT', {
     operationId: newOperationId(),
     version: row.version,
-    meetingTimes: String(g.meets || '').trim() || null,
-    meetingTimesAr: String(g.meetsAr || '').trim() || null
+    schedule: schedule && {
+      days: schedule.days,
+      time: schedule.time,
+      frequency: schedule.frequency || 'Weekly',
+      place: String(schedule.place || '').trim() || null
+    },
+    meetingTimes: structured ? null : String(g.meets || '').trim() || null,
+    meetingTimesAr: structured ? null : String(g.meetsAr || '').trim() || null
   });
 }
 
@@ -591,7 +600,8 @@ export async function save(before, now, parish) {
     const old = was.get(g.id);
     if (!old) {
       const created = await api(`${root}/ministries`, 'POST', { operationId: newOperationId(), ...ministryBody(g) });
-      if ((g.meets || g.meetsAr) && created?.id) await saveMeetingTimes(root, created.id, g);
+      if (g.schedule?.days?.length && created?.id) await saveMeetingTimes(root, created.id, g, true);
+      else if ((g.meets || g.meetsAr) && created?.id) await saveMeetingTimes(root, created.id, g);
       saved = true;
       continue;
     }
@@ -604,7 +614,10 @@ export async function save(before, now, parish) {
       });
       saved = true;
     }
-    if (['meets', 'meetsAr'].some(k => (g[k] || '') !== (old[k] || ''))) {
+    if (!same(g.schedule || null, old.schedule || null)) {
+      await saveMeetingTimes(root, g.id, g, true);
+      saved = true;
+    } else if (['meets', 'meetsAr'].some(k => (g[k] || '') !== (old[k] || ''))) {
       await saveMeetingTimes(root, g.id, g);
       saved = true;
     }

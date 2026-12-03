@@ -5,6 +5,7 @@
    photos; features/communicate/public-profile.jsx). The API has no route to edit the registration
    details or to switch a
    module on or off: modules follow the plan the parish pays for (Administration > Access and billing).
+   The Calls tab turns video and voice calls on or off for the parish (features/communicate/call-switches.jsx).
    Colours, currency, languages, roles, security, retention and webhooks have no parish API yet.
    Main member: settings. */
 import { PageHead, Panel, Pill, TabBar, Empty } from '../../ui/ui.jsx';
@@ -14,6 +15,7 @@ import { session } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
 import { PublicProfilePanel } from '../communicate/public-profile.jsx';
+import { CallSwitches, canManageCalls } from '../communicate/call-switches.jsx';
 import { L, shortDay } from './workspace-forms.jsx';
 
 const MODULES = [
@@ -121,13 +123,19 @@ export function settings(tab = '') {
       />
       <TabBar
         base="settings"
-        items={[['', 'Parish', 'الرعية'], ...(billing() ? [['modules', 'Modules', 'الوحدات']] : [])]}
+        items={[
+          ['', 'Parish', 'الرعية'],
+          ...(billing() ? [['modules', 'Modules', 'الوحدات']] : []),
+          ...(canManageCalls() ? [['calls', 'Calls', 'المكالمات']] : [])
+        ]}
         active={tab}
       />
       {!session.parishId ? (
         <C.InlineAlert tone="info" title={L('Choose a parish', 'اختر رعية')} body="" />
       ) : tab === 'modules' && billing() ? (
         <Modules />
+      ) : tab === 'calls' && canManageCalls() ? (
+        <CallSwitches />
       ) : tab === 'other' ? (
         <Profile />
       ) : (

@@ -1,6 +1,7 @@
 // Purpose: verifies the ministry completion additions through real local services, storage, cookies and CSRF.
 // Main tests: Arabic twins on ministries, meetings, stock, opportunities and formation; office-only meeting times; a priest's roster
-// removal (pinned interval, pending guard, leadership ended, rejoin, denials); person-to-account lookup; draft formation editing; HTTP routes.
+// removal (pinned interval, pending guard, leadership ended, rejoin, denials); person-to-account lookup; draft formation editing; HTTP routes;
+// a structured meeting schedule written in both languages, and intake opened without an eligibility policy reference.
 
 using System.Net;
 using System.Net.Http.Json;
@@ -85,6 +86,57 @@ public class MinistryCompletionTests
             new SaveMeetingTimesDto { OperationId = Guid.NewGuid(), Version = "stale", MeetingTimes = "x" }, default));
         await s.ActAsync(group.Id, "archive");
         Assert.Equal("invalid_ministry_state", (await Assert.ThrowsAsync<DomainException>(() => MeetingTimesAsync(s, group.Id, "After archive", null))).Code);
+    }
+
+    [Fact]
+    public async Task A_structured_meeting_schedule_writes_both_languages_and_intake_opens_without_a_policy_reference()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var s = await MinistryScenario.CreateAsync(f);
+        var group = await s.MinistryAsync();
+        var member = await s.LinkedApplicantAsync(mfa: true);
+        await s.ApplicationActionAsync(group.Id, (await s.ApplyAsync(group.Id, member.AccountId)).Id, "approve");
+
+        async Task<MinistryDto> ScheduleAsync(MeetingScheduleDto schedule)
+        {
+            s.Use();
+            var version = (await Records(s.Fixture).ReadAsync<Ministry>(MinistryAccess.Scope(s.Parish), "ministry:" + group.Id, default))!.Version;
+            return await s.Ministries.SaveMeetingTimesAsync(s.Parish, group.Id, new SaveMeetingTimesDto
+            {
+                OperationId = Guid.NewGuid(), Version = version, Schedule = schedule, MeetingTimes = "ignored", MeetingTimesAr = "ignored"
+            }, default);
+        }
+
+        // Days come back in week order whatever order they were ticked in; both texts are written from the schedule.
+        var weekly = await ScheduleAsync(new MeetingScheduleDto { Days = ["Wednesday", "Sunday", "Friday"], Time = "19:30", Frequency = "Weekly", Place = "Parish hall" });
+        Assert.Equal(["Wednesday", "Friday", "Sunday"], weekly.MeetingSchedule!.Days);
+        Assert.Equal("Every Wednesday, Friday and Sunday at 19:30 · Parish hall", weekly.MeetingTimes);
+        Assert.Equal("كل أربعاء، جمعة وأحد، الساعة 19:30 · Parish hall", weekly.MeetingTimesAr);
+        Assert.Equal("Every other week on Saturday at 10:00",
+            (await ScheduleAsync(new MeetingScheduleDto { Days = ["Saturday"], Time = "10:00", Frequency = "Biweekly" })).MeetingTimes);
+        var monthly = await ScheduleAsync(new MeetingScheduleDto { Days = ["Sunday"], Time = "11:15", Frequency = "Monthly" });
+        Assert.Equal(("Once a month on Sunday at 11:15", "مرة في الشهر يوم الأحد، الساعة 11:15"), (monthly.MeetingTimes, monthly.MeetingTimesAr));
+        Assert.Null(monthly.MeetingSchedule!.Place);
+
+        // Members read the written texts.
+        f.As(member.AccountId, mfa: false);
+        Assert.Equal("مرة في الشهر يوم الأحد، الساعة 11:15", (await s.Ministries.MemberInfoAsync(s.Parish, group.Id, default)).MeetingTimesAr);
+
+        // Unknown days, no day, a bad time or frequency are refused.
+        await Assert.ThrowsAsync<DomainException>(() => ScheduleAsync(new MeetingScheduleDto { Days = ["Funday"], Time = "10:00" }));
+        await Assert.ThrowsAsync<DomainException>(() => ScheduleAsync(new MeetingScheduleDto { Days = [], Time = "10:00" }));
+        await Assert.ThrowsAsync<DomainException>(() => ScheduleAsync(new MeetingScheduleDto { Days = ["Monday"], Time = "25:00" }));
+        await Assert.ThrowsAsync<DomainException>(() => ScheduleAsync(new MeetingScheduleDto { Days = ["Monday"], Time = "10:00", Frequency = "Daily" }));
+
+        // A description saved without the (removed) eligibility policy reference still approves and opens applications.
+        s.Use();
+        var plain = await s.Ministries.SaveAsync(s.Parish, null, new SaveMinistryDto
+        {
+            OperationId = Guid.NewGuid(), Name = "Isolated choir without policy reference", Kind = "Choir", Purpose = "Isolated singing"
+        }, default);
+        await s.ActAsync(plain.Id, "approve");
+        Assert.True((await s.ActAsync(plain.Id, "open-applications")).ApplicationsOpen);
     }
 
     [Fact]

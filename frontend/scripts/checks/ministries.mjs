@@ -549,6 +549,22 @@ const writes = () => sent.splice(0);
   );
 }
 {
+  // a structured schedule (owner, 2 December 2026) is sent as days, time, frequency and place; the API writes both texts
+  D.GROUPS[0].schedule = { days: ['Friday'], time: '19:00', frequency: 'Biweekly', place: ' Hall ' };
+  assert.equal(await persist(), true);
+  const [[method, path, body]] = writes();
+  assert.deepEqual(
+    [method, path, body.schedule, body.meetingTimes, body.meetingTimesAr],
+    [
+      'PUT',
+      `parishes/P/ministries/${M1}/meeting-times`,
+      { days: ['Friday'], time: '19:00', frequency: 'Biweekly', place: 'Hall' },
+      null,
+      null
+    ]
+  );
+}
+{
   // editing sends the version the API returned, read fresh
   D.GROUPS[0].purpose = 'Sings at every Mass';
   assert.equal(await persist(), true);

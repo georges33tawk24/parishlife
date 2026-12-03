@@ -33,7 +33,7 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
             Purpose = Guard.Text(request.Purpose, "Purpose", 4000), Status = "Draft", CreatedAt = old?.Value.CreatedAt ?? op.At,
             PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 4000),
             PublicInformationAr = Optional(request.PublicInformationAr, "Arabic public information", 4000),
-            MeetingTimes = old?.Value.MeetingTimes, MeetingTimesAr = old?.Value.MeetingTimesAr,
+            MeetingTimes = old?.Value.MeetingTimes, MeetingTimesAr = old?.Value.MeetingTimesAr, MeetingSchedule = old?.Value.MeetingSchedule,
             CreatedBy = old?.Value.CreatedBy ?? actor.AccountId,
             EligibilityPolicyReference = string.IsNullOrWhiteSpace(request.EligibilityPolicyReference) ? null : Guard.Text(request.EligibilityPolicyReference, "Eligibility policy reference", 1000),
             PublicInformation = string.IsNullOrWhiteSpace(request.PublicInformation) ? null : Guard.Text(request.PublicInformation, "Public information", 4000),
@@ -58,8 +58,26 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
         var value = row.Value;
         if (value.Status is not ("Draft" or "Active"))
             throw MinistryAccess.State("Meeting times are kept for a draft or active ministry.");
-        value.MeetingTimes = Optional(request.MeetingTimes, "Meeting times", 300);
-        value.MeetingTimesAr = Optional(request.MeetingTimesAr, "Arabic meeting times", 300);
+        if (request.Schedule is { } schedule)
+        {
+            // Structured (owner, 2 December 2026): both texts are written from the schedule, so the Arabic is never typed separately.
+            if (schedule.Frequency is not ("Weekly" or "Biweekly" or "Monthly")
+                || !System.Text.RegularExpressions.Regex.IsMatch(schedule.Time ?? string.Empty, "^([01][0-9]|2[0-3]):[0-5][0-9]$"))
+                throw new DomainException("invalid_input", "Give the meeting time as HH:mm and how often: Weekly, Biweekly or Monthly.");
+            value.MeetingSchedule = new MinistryMeetingSchedule
+            {
+                Days = MeetingScheduleText.Normalize(schedule.Days ?? []), Time = schedule.Time!, Frequency = schedule.Frequency,
+                Place = Optional(schedule.Place, "Meeting place", 200)
+            };
+            value.MeetingTimes = MeetingScheduleText.English(value.MeetingSchedule);
+            value.MeetingTimesAr = MeetingScheduleText.ArabicText(value.MeetingSchedule);
+        }
+        else
+        {
+            value.MeetingSchedule = null;
+            value.MeetingTimes = Optional(request.MeetingTimes, "Meeting times", 300);
+            value.MeetingTimesAr = Optional(request.MeetingTimesAr, "Arabic meeting times", 300);
+        }
         var history = new MinistryLifecycleHistory
         {
             Id = op.Id, MinistryId = ministry, Action = "meeting-times", Status = value.Status,
@@ -97,8 +115,8 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
                 value.PublicListed = false;
                 break;
             case "open-applications" when value.Status == "Active" && !value.ApplicationsOpen:
-                if (string.IsNullOrWhiteSpace(value.EligibilityPolicyReference))
-                    throw MinistryAccess.State("Record the actual eligibility and consent policy reference before approving and opening intake.");
+                // The eligibility policy reference is no longer asked for (owner, 2 December 2026: the field was removed from the group
+                // form); each application is still approved by the office with its own eligibility and consent review.
                 value.ApplicationsOpen = true;
                 break;
             case "close-applications" when value.ApplicationsOpen:
@@ -183,7 +201,9 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
         Status = value.Status, PublicListed = value.PublicListed, ApplicationsOpen = value.ApplicationsOpen,
         EligibilityPolicyReference = value.EligibilityPolicyReference, PublicInformation = value.PublicInformation, PolicyRevision = value.PolicyRevision,
         NameAr = value.NameAr, PurposeAr = value.PurposeAr, PublicInformationAr = value.PublicInformationAr,
-        MeetingTimes = value.MeetingTimes, MeetingTimesAr = value.MeetingTimesAr
+        MeetingTimes = value.MeetingTimes, MeetingTimesAr = value.MeetingTimesAr,
+        MeetingSchedule = value.MeetingSchedule is { } s
+            ? new MeetingScheduleDto { Days = [.. s.Days], Time = s.Time, Frequency = s.Frequency, Place = s.Place } : null
     };
     private static PublicMinistryDto PublicView(Ministry value, bool available) => new()
     {
