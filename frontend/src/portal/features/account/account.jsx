@@ -1,6 +1,6 @@
 /* My account: the profile (display name, language and the optional personal details) and appearance, how the
    account signs in (password or a first password, email, two-factor, passkeys, Google and Microsoft, sessions), how ParishLife reaches me (email, push, WhatsApp), my own
-   signature image, my parish records
+   signature image, invitations to serve (staff-invitations.jsx), my parish records
    (with corrections for office review), requests made before signing in, and the parishes someone follows, with
    the membership request form.
    Routes: GET and PUT auth/profile (the appearance panel, with its preview and reset, is account-appearance.jsx), GET auth/me,
@@ -41,6 +41,7 @@ import { Select } from '../../ui/components.jsx';
 import { applyTheme } from '../../../lib/theme.js';
 import { Appearance } from './account-appearance.jsx';
 import { suggestInto } from '../../../lib/name-spelling.js';
+import { StaffInvitations } from './staff-invitations.jsx';
 
 const RELATIONSHIP = () => ({ Following: t('Following', 'متابَعة'), Member: t('Member', 'عضو') });
 /* The optional personal details shown on the profile form: [field, English label, Arabic label, maximum, direction] */
@@ -217,6 +218,8 @@ export function AccountPage() {
             </button>
           </div>
         ) : null}
+        {/* invitations to serve as priest or archdiocese staff come first: they wait for an answer */}
+        <StaffInvitations />
         {/* My profile takes the full width; My appearance comes near the end of the page (owner, 2 December 2026) */}
         <div className="account-profile">
           <Panel title={t('My profile', 'ملفي')}>
