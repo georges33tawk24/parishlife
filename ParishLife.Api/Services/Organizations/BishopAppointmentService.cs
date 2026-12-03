@@ -1,7 +1,11 @@
 // Purpose: records a factual first-bishop appointment through two separate operators and the nominee's explicit response.
-// Main functions: ProposeAsync, ReviewAsync, DecideAsync, GetAsync; private helpers enforce exact partition, dates, identity, and atomic fences.
+// Owner, 2 December 2026: the acceptance deadline defaults to 14 days, the evidence is Verbal/Document/Both with an attached private file,
+// and super admins see the archdiocese's bishop appointments as a list with the nominee's name instead of opening one by its reference.
+// Main functions: ProposeAsync, ReviewAsync, DecideAsync, GetAsync, ListAsync; private helpers enforce exact partition, dates, identity, and atomic fences.
 
+using Microsoft.AspNetCore.Identity;
 using ParishLife.Api.DTOs.Organizations;
+using ParishLife.Api.Identity;
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.Interfaces.Repositories.Organizations;
 using ParishLife.Api.Interfaces.Services.Common;
@@ -11,7 +15,8 @@ using ParishLife.Api.Models.Enums;
 namespace ParishLife.Api.Services.Organizations;
 
 public class BishopAppointmentService(IRecordTransactions records, IParishRepository organizations,
-    IAccountDirectory accounts, ICurrentActor actor, IPlatformAccess platform, TimeProvider clock)
+    IAccountDirectory accounts, ICurrentActor actor, IPlatformAccess platform, TimeProvider clock, AppointmentEvidenceService evidence,
+    UserManager<ParishUser> users)
 {
     private static RecordScope Scope(string id) => new() { Area = RecordArea.Archdiocese, OwnerId = id };
     private static string Key(string id) => "bishopAppointment:" + id;
@@ -32,8 +37,9 @@ public class BishopAppointmentService(IRecordTransactions records, IParishReposi
             throw new DomainException("nominee_unavailable", "Use another existing, active, verified nominee account.");
         var now = clock.GetUtcNow();
         Guard.Utc(request.StartsAt);
-        Guard.Utc(request.AcceptBy);
-        if (request.AcceptBy <= now || request.EndsAt is { } end && (Guard.Utc(end) <= request.StartsAt || end <= request.AcceptBy)
+        // No acceptance deadline on the form (owner, 2 December 2026): 14 days, or less when the appointment ends sooner.
+        var acceptBy = Guard.Utc(request.AcceptBy ?? Authorization.StaffAppointmentRules.DefaultAcceptBy(now, request.EndsAt));
+        if (acceptBy <= now || request.EndsAt is { } end && (Guard.Utc(end) <= request.StartsAt || end <= acceptBy)
             || request.ReviewDueAt is { } review && (Guard.Utc(review) <= request.StartsAt || request.EndsAt is { } last && review >= last))
             throw new DomainException("invalid_appointment_dates", "Use a future acceptance deadline, a valid effective period, and an optional review date within that period.");
         var appointment = new BishopAppointment
@@ -43,9 +49,11 @@ public class BishopAppointmentService(IRecordTransactions records, IParishReposi
             AccountId = account,
             StartsAt = request.StartsAt,
             EndsAt = request.EndsAt,
-            AcceptBy = request.AcceptBy,
+            AcceptBy = acceptBy,
             ReviewDueAt = request.ReviewDueAt,
-            EvidenceReference = Guard.Text(request.EvidenceReference, "Actual appointment evidence", 500),
+            EvidenceReference = await evidence.DescribeAsync(archdioceseId, request.EvidenceKind, request.EvidenceFileId, request.EvidenceReference, ct),
+            EvidenceKind = request.EvidenceKind,
+            EvidenceFileId = request.EvidenceFileId is { } file ? Guard.Id(file) : null,
             Reason = Guard.Text(request.Reason, "Appointment reason", 2000),
             ProposedBy = actor.AccountId,
             ProposedAt = now
@@ -130,12 +138,32 @@ public class BishopAppointmentService(IRecordTransactions records, IParishReposi
             { await platform.RequireOperatorAsync(ct); }
             catch (DomainException error) when (error.Kind == FailureKind.Forbidden) { throw Missing(); }
         }
-        return new Versioned<BishopAppointmentDto>
-        {
-            Value = BishopAppointmentDto.From(row.Value, clock.GetUtcNow(), includeEvidence: !own),
-            Version = row.Version
-        };
+        var view = BishopAppointmentDto.From(row.Value, clock.GetUtcNow(), includeEvidence: !own);
+        view.AccountName = await NameAsync(row.Value.AccountId);
+        return new Versioned<BishopAppointmentDto> { Value = view, Version = row.Version };
     }
+
+    // Super admins only (as GetAsync for anyone but the nominee): one archdiocese's bishop appointments, newest page first by the store's
+    // order, each with the nominee's display name so they are answered from the list.
+    public async Task<Page<Versioned<BishopAppointmentDto>>> ListAsync(string archdioceseId, int size, string? cursor, CancellationToken ct)
+    {
+        try
+        { await platform.RequireOperatorAsync(ct); }
+        catch (DomainException error) when (error.Kind == FailureKind.Forbidden) { throw Missing(); }
+        var page = await records.PageAsync<BishopAppointment>(Scope(archdioceseId), "bishopAppointment", Math.Clamp(size, 1, 50), cursor, ct);
+        var now = clock.GetUtcNow();
+        var items = new List<Versioned<BishopAppointmentDto>>();
+        foreach (var row in page.Items.Where(r => r.Value.ArchdioceseId == archdioceseId))
+        {
+            var view = BishopAppointmentDto.From(row.Value, now, includeEvidence: true);
+            view.AccountName = await NameAsync(row.Value.AccountId);
+            items.Add(new Versioned<BishopAppointmentDto> { Value = view, Version = row.Version });
+        }
+        return new Page<Versioned<BishopAppointmentDto>> { Items = items, ContinuationToken = page.ContinuationToken };
+    }
+
+    private async Task<string?> NameAsync(string accountId)
+        => await users.FindByIdAsync(accountId) is { } user ? string.IsNullOrWhiteSpace(user.DisplayName) ? user.UserName : user.DisplayName : null;
 
     private async Task<Versioned<Archdiocese>> VerifiedOrganization(string id, CancellationToken ct)
     {

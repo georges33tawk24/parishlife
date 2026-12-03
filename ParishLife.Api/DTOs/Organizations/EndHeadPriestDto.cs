@@ -1,7 +1,8 @@
 // Purpose: ends or cancels the head designation while retaining the priest appointment.
-// Main members: OperationId, Version, EndsAt, Reason, EvidenceReference, CurrentPassword, CurrentCode.
+// Main members: OperationId, Version, EndsAt, Reason, the evidence choice (EvidenceKind, EvidenceFileId or EvidenceReference), CurrentPassword, CurrentCode.
 
 using System.ComponentModel.DataAnnotations;
+using ParishLife.Api.Models.Enums;
 using ParishLife.Api.Validation;
 
 namespace ParishLife.Api.DTOs.Organizations;
@@ -22,9 +23,14 @@ public class EndHeadPriestDto
     [StringLength(2000)]
     public string Reason { get; set; } = string.Empty;
 
-    [Required]
+    // Verbal, Document or Both with the attached file; a typed reference is still accepted from older clients.
     [StringLength(500)]
-    public string EvidenceReference { get; set; } = string.Empty;
+    public string? EvidenceReference { get; set; } = null;
+
+    [EnumDataType(typeof(AppointmentEvidenceKind))]
+    public AppointmentEvidenceKind? EvidenceKind { get; set; } = null;
+
+    public Guid? EvidenceFileId { get; set; } = null;
 
     [Required]
     [StringLength(200)]

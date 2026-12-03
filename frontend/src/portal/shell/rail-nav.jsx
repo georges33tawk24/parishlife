@@ -2,7 +2,7 @@
    Pastoral & Liturgical, Events & Operations, Communication, Finance and Administration. Overview starts open and the others closed;
    opening one keeps the others as they are; "Expand all" and "Close all" open or close them all (owner, 29 November 2026). The open
    sections are remembered on this device. The Administration pages are items of their own (Organizations, Registration,
-   Appointments, Access and billing; for a super admin also Analytics, Homepage and Platform). For a super admin the Administration
+   Appointments (with office access), Billing; for a super admin also Analytics, Homepage and Platform). For a super admin the Administration
    pages are listed flat, one under another, with no group heading to open (owner, 2 December 2026); the parish follow-up is now a
    column of Organizations.
    Screens in no section (the dashboard, a member's own pages, My account…) stay as plain items; the group holding the current screen
@@ -36,7 +36,7 @@ const ADMIN_PAGES = [
   ['analytics', 'Analytics', 'التحليلات', 'reports', true],
   ['homepage', 'Homepage', 'الصفحة الرئيسية', 'portal', true],
   ['appointments', 'Appointments', 'التعيينات', 'people'],
-  ['access', 'Access and billing', 'الصلاحيات والاشتراك', 'card'],
+  ['access', 'Billing', 'الفوترة', 'card'],
   ['platform', 'Platform', 'المنصة', 'shield', true]
 ];
 const operator = () => S.role === 'super_admin' || session.accountUser?.role === 'super_admin';

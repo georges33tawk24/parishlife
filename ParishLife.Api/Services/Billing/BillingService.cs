@@ -25,7 +25,8 @@ public sealed class BillingService(IPlanRepository plans, IBillingRepository bil
         {
             Id = op.Id,
             Name = Guard.Text(request.Name, "Plan name"),
-            Price = Money.Create(request.Amount, request.Currency, request.MinorUnits),
+            Price = Money.Create(request.Amount, request.Currency, request.MinorUnits ?? CurrencyMinorUnits.For(request.Currency)
+                ?? throw new DomainException("invalid_money", "State the decimal places of this currency; only common currencies are known.")),
             TermMonths = request.TermMonths,
             Modules = request.Modules ?? [],
             PublishedAt = op.At

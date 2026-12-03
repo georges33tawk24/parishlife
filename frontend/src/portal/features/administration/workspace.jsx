@@ -4,8 +4,8 @@
    "Finish set-up" with its checklist, and for super admins the parish follow-up (CRM) column), Registration (one small section per
    thing to add, in the owner's order; register-parish.jsx), and for super admins Analytics (workspace-overview.jsx), Homepage (the
    editor with a live preview, homepage-editor.jsx) and Platform (accounts, workspace-platform.jsx); Appointments
-   (workspace-appointments.jsx, with the clergy titles below it for super admins, clergy-titles.jsx) and Access and billing
-   (workspace-billing.jsx).
+   (workspace-appointments.jsx, with office access, office-access.jsx, and the clergy titles below it for super admins,
+   clergy-titles.jsx) and Billing (workspace-billing.jsx).
    Organizations shows what the account reaches through its capacities (GET /api/me/capacities), plus any parish or archdiocese
    opened by its reference (kept for this browser session); for a platform operator it lists every archdiocese and parish.
    Main member: WorkspacePage. */
@@ -160,7 +160,7 @@ function SetupChecklist({ parish, actions, state }) {
         'Give the church its modules: free coverage, or a plan and invoice. Without them its menu stays empty.',
         'امنح الكنيسة وحداتها: تغطية مجانية أو باقة وفاتورة. من دونها تبقى قائمتها فارغة.'
       ),
-      acts: [button(L('Open Access and billing', 'فتح الصلاحيات والفوترة'), go('#/workspace/access/' + parish.id))],
+      acts: [button(L('Open Billing', 'فتح الفوترة'), go('#/workspace/access/' + parish.id))],
       done: has('modules')
     },
     {
@@ -191,7 +191,7 @@ function SetupChecklist({ parish, actions, state }) {
         'Each person signs up first. Then give them office access by username or email, ticking what they may do.',
         'يسجّل كل شخص أولاً. ثم امنحه صلاحية المكتب باسم المستخدم أو البريد، مع اختيار ما يمكنه فعله.'
       ),
-      acts: [button(L('Grant office access', 'منح صلاحية مكتب'), go('#/workspace/access/' + parish.id))],
+      acts: [button(L('Grant office access', 'منح صلاحية مكتب'), go('#/workspace/appointments/' + parish.id))],
       done: has('officeAccess')
     },
     {
@@ -1183,9 +1183,9 @@ function Registration({ data, registerArchdiocese, registerParish }) {
         data-reg="access"
       >
         {elsewhere(
-          '#/workspace/access',
+          '#/workspace/appointments',
           L('Give office access', 'منح صلاحية مكتب'),
-          L('Access and billing', 'الصلاحيات والاشتراك')
+          L('Appointments', 'التعيينات')
         )}
       </Part>
       {data.parishes.length ? (
@@ -1228,7 +1228,7 @@ const TABS = operator => [
       ]
     : []),
   ['appointments', 'Appointments', 'التعيينات'],
-  ['access', 'Access and billing', 'الصلاحيات والاشتراك'],
+  ['access', 'Billing', 'الفوترة'],
   ...(operator ? [['platform', 'Platform', 'المنصة']] : [])
 ];
 
@@ -1244,8 +1244,8 @@ export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
       <PageHead
         title={L(page[1], page[2])}
         sub={L(
-          'Administration: parishes, archdioceses, appointments, access and billing, within the authority you hold.',
-          'الإدارة: الرعايا والأبرشيات والتعيينات والصلاحيات والاشتراك ضمن الصلاحيات التي تملكها.'
+          'Administration: parishes, archdioceses, appointments, office access and billing, within the authority you hold.',
+          'الإدارة: الرعايا والأبرشيات والتعيينات وصلاحيات المكتب والفوترة ضمن الصلاحيات التي تملكها.'
         )}
       />
       <div data-workspace="" aria-live="polite">
@@ -1254,7 +1254,7 @@ export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
         {orgs.data ? (
           tab === 'appointments' ? (
             <>
-              <Appointments data={orgs.data} reload={orgs.reload} />
+              <Appointments key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
               {/* clergy titles sit where clergy are appointed (owner, 2 December 2026) */}
               {orgs.data.scopes.operator ? <ClergyTitles /> : null}
             </>

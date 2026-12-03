@@ -1,5 +1,6 @@
 // Purpose: returns an authorized appointment summary without exposing private credential or evidence payloads.
-// Main members: Id, ArchdioceseId, ParishId, AccountId, ScopeName, Role, Allows and related workflow state.
+// Main members: Id, ArchdioceseId, ParishId, AccountId, AccountName, ScopeName, Role, Allows, Restrictions, evidence (appointers only)
+// and related workflow state.
 
 using ParishLife.Api.Models.Enums;
 
@@ -16,7 +17,17 @@ public class StaffAppointmentDto
 
     public string AccountId { get; set; } = string.Empty;
 
+    // The appointee's display name (else username), shown to those who appoint so nobody reads account references.
+    public string? AccountName { get; set; } = null;
+
     public string ScopeName { get; set; } = string.Empty;
+
+    public string? Restrictions { get; set; } = null;
+
+    // Shown to those who appoint only, like EvidenceReference.
+    public AppointmentEvidenceKind? EvidenceKind { get; set; } = null;
+
+    public string? EvidenceFileId { get; set; } = null;
 
     public StaffAppointmentRole Role { get; set; }
 

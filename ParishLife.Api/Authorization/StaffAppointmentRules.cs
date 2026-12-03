@@ -1,5 +1,5 @@
 // Purpose: validates explicitly delegated staff duties and half-open appointment/head intervals without inventing church policy.
-// Main functions: ValidateDuties, ValidateDates, Overlaps; named capability sets keep administrative and clergy authority distinct.
+// Main functions: ValidateDuties, ValidateDates, DefaultAcceptBy, Overlaps; named capability sets keep administrative and clergy authority distinct.
 
 using ParishLife.Api.Models;
 using ParishLife.Api.Models.Enums;
@@ -40,6 +40,13 @@ public static class StaffAppointmentRules
             || review is { } due && (Guard.Utc(due) <= start || end is { } until && due >= until))
             throw new DomainException("invalid_appointment_dates", "Use a future acceptance deadline, a valid effective period, and an optional review date within that period.");
     }
+
+    // With no acceptance deadline given (owner, 2 December 2026: the form no longer asks), the nominee has 14 days to answer,
+    // or half the time left when the appointment ends sooner, so the deadline always falls before the end.
+    public static readonly TimeSpan DefaultAnswerWindow = TimeSpan.FromDays(14);
+
+    public static DateTimeOffset DefaultAcceptBy(DateTimeOffset now, DateTimeOffset? end)
+        => end is { } last && last > now && last - now <= DefaultAnswerWindow ? now + (last - now) / 2 : now + DefaultAnswerWindow;
 
     public static bool Overlaps(DateTimeOffset firstStart, DateTimeOffset? firstEnd, DateTimeOffset secondStart, DateTimeOffset? secondEnd)
         => (secondEnd is null || firstStart < secondEnd) && (firstEnd is null || secondStart < firstEnd);

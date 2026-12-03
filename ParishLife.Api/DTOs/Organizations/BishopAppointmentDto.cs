@@ -13,6 +13,13 @@ public class BishopAppointmentDto
 
     public string AccountId { get; set; } = string.Empty;
 
+    // The nominee's display name (else username), filled for the operators' list.
+    public string? AccountName { get; set; } = null;
+
+    public Models.Enums.AppointmentEvidenceKind? EvidenceKind { get; set; } = null;
+
+    public string? EvidenceFileId { get; set; } = null;
+
     public DateTimeOffset StartsAt { get; set; }
 
     public DateTimeOffset? EndsAt { get; set; }
@@ -61,7 +68,9 @@ public class BishopAppointmentDto
             Reason = value.Reason,
             ReviewReason = value.ReviewReason,
             ResponseReason = value.ResponseReason,
-            EvidenceReference = includeEvidence ? value.EvidenceReference : null
+            EvidenceReference = includeEvidence ? value.EvidenceReference : null,
+            EvidenceKind = includeEvidence ? value.EvidenceKind : null,
+            EvidenceFileId = includeEvidence ? value.EvidenceFileId : null
         };
     }
 }

@@ -62,6 +62,14 @@ public class StaffAppointment
 
     public string EvidenceReference { get; set; } = string.Empty;
 
+    // Verbal, Document or Both, and the private evidence file of a document (owner, 2 December 2026); null on older appointments.
+    public AppointmentEvidenceKind? EvidenceKind { get; set; }
+
+    public string? EvidenceFileId { get; set; }
+
+    // One optional note of what the appointee may not do; it informs, while Allows and Denies decide access.
+    public string? Restrictions { get; set; }
+
     public string Reason { get; set; } = string.Empty;
 
     public string Status { get; set; } = "Invited";

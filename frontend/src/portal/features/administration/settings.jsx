@@ -4,7 +4,7 @@
    (GET /api/parishes/{id}/billing/coverage), and the parish's public profile (draft, publish and
    photos; features/communicate/public-profile.jsx). The API has no route to edit the registration
    details or to switch a
-   module on or off: modules follow the plan the parish pays for (Administration > Access and billing).
+   module on or off: modules follow the plan the parish pays for (Administration > Billing).
    The Calls tab turns video and voice calls on or off for the parish (features/communicate/call-switches.jsx).
    Colours, currency, languages, roles, security, retention and webhooks have no parish API yet.
    Main member: settings. */
@@ -99,8 +99,8 @@ const Modules = () => {
       ))}
       <p className="help">
         {L(
-          'Modules follow the plan this parish pays for. Change them under Administration > Access and billing.',
-          'تتبع الوحدات الباقة التي تدفعها الرعية. غيّرها من الإدارة > الصلاحيات والاشتراك.'
+          'Modules follow the plan this parish pays for. Change them under Administration > Billing.',
+          'تتبع الوحدات الباقة التي تدفعها الرعية. غيّرها من الإدارة > الفوترة.'
         )}{' '}
         <a href={'#/workspace/access/' + (session.parishId || '')} className="text-link">
           {L('Open', 'فتح')}

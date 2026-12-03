@@ -143,3 +143,8 @@
 .hp-directory{display:flex;flex-direction:column;gap:6px;color:var(--text-2);font-size:12px}
 .hp-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .hp-cards i{display:block;block-size:44px;border-radius:8px;background:var(--muted)}
+/* appointments and billing (owner, 2 December 2026): account matches, the church list to monitor billing */
+.plain-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+.plain-list .btn{justify-content:flex-start;text-align:start;inline-size:100%}
+[data-billing-churches] tr[aria-current=true]{background:var(--primary-subtle)}
+.toolbar.ws-bar{margin-block-end:12px}

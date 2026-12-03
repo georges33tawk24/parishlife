@@ -1,5 +1,5 @@
 // Purpose: exposes the first-bishop proposal, independent review, and nominee invitation API without creating startup data.
-// Main functions: Propose, Review, Decide, Get delegate all authority and state checks to BishopAppointmentService.
+// Main functions: Propose, Review, Decide, List (super admins: the archdiocese's bishop appointments with names) and Get delegate all authority and state checks to BishopAppointmentService.
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +25,10 @@ public class BishopAppointmentsController(BishopAppointmentService service, Time
     [HttpPost("{appointmentId:guid}/response")]
     public async Task<IActionResult> Decide(Guid archdioceseId, Guid appointmentId, DecideBishopInvitationDto request, CancellationToken ct)
         => Ok(BishopAppointmentDto.From(await service.DecideAsync(Guard.Id(archdioceseId), Guard.Id(appointmentId), request, ct), clock.GetUtcNow()));
+
+    [HttpGet]
+    public async Task<ActionResult<Page<Versioned<BishopAppointmentDto>>>> List(Guid archdioceseId, CancellationToken ct, int size = 25, string? cursor = null)
+        => Ok(await service.ListAsync(Guard.Id(archdioceseId), size, cursor, ct));
 
     [HttpGet("{appointmentId:guid}")]
     public async Task<IActionResult> Get(Guid archdioceseId, Guid appointmentId, CancellationToken ct)
