@@ -163,7 +163,7 @@ function portalContent() {
                         }
                       >
                         <Icon name={ready ? 'check' : 'plus'} size={12} />
-                        {code === 'en' ? 'English' : code === 'fr' ? 'Français' : 'العربية'}
+                        {code === 'en' ? 'English' : L('Arabic (optional)', 'العربية (اختيارية)')}
                       </span>
                     );
                   })}
@@ -185,8 +185,8 @@ function portalContent() {
         <Icon name="info" size={18} />
         <p>
           {L(
-            'Save a draft while you work; the live text stays online. When English, French and Arabic are written, submit it, and a priest other than the author publishes it or sends it back.',
-            'احفظ مسودة أثناء العمل؛ يبقى النص المنشور على حاله. عند كتابة الإنكليزية والفرنسية والعربية أرسله، فينشره كاهن غير كاتبه أو يعيده.'
+            'Save a draft while you work; the live text stays online. When the English text is written (Arabic is optional), submit it, and a priest other than the author publishes it or sends it back.',
+            'احفظ مسودة أثناء العمل؛ يبقى النص المنشور على حاله. عند كتابة النص الإنكليزي (العربية اختيارية) أرسله، فينشره كاهن غير كاتبه أو يعيده.'
           )}
         </p>
       </aside>{' '}

@@ -243,7 +243,7 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
             .ToArray();
     }
 
-    internal static string Language(string? value) => value is "en" or "fr" or "ar" ? value : throw new DomainException("invalid_input", "Use en, fr or ar.");
+    internal static string Language(string? value) => value is "en" or "ar" ? value : throw new DomainException("invalid_input", "Use en or ar.");
 
     internal async Task<Versioned<T>> ReadAsync<T>(string parish, string type, string id, Func<T, string> parishOf, Func<T, string> idOf, CancellationToken ct)
         => await records.ReadAsync<T>(RecordScopes.Parish(parish), type + ":" + id, ct) is { } row && parishOf(row.Value) == parish && idOf(row.Value) == id ? row : throw Missing();

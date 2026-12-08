@@ -28,7 +28,7 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
 {
     private const string DelegatesKey = "liturgicalDelegates";
     internal const int MaximumDelegates = 10;
-    private static readonly string[] Languages = ["en", "fr", "ar"];
+    private static readonly string[] Languages = ["en", "ar"];
     // Technical payload bounds (one Cosmos document), not liturgical policy.
     internal const int MaximumEntries = 1000;
     private const int MaximumExceptionDays = 31;
@@ -255,7 +255,7 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
         var root = await parishes.GetAsync(parish, ct);
         if (root?.Value.Status != ParishStatus.Verified)
             throw Missing();
-        var lang = language is null ? "en" : Languages.Contains(language) ? language : throw Invalid("Choose en, fr or ar.");
+        var lang = language is null ? "en" : Languages.Contains(language) ? language : throw Invalid("Choose en or ar.");
         var start = from ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var end = to ?? start.AddDays(30);
         if (end < start || end.DayNumber - start.DayNumber >= MaximumPublicRangeDays)

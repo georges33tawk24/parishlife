@@ -294,7 +294,7 @@ const factsOf = (p, x) => ({
   occupation: x?.occupation || '',
   skills: x?.skills || [],
   languages: x?.languages || (x?.lang ? [x.lang] : []),
-  preferredLanguage: x?.languages ? x.languages.find(l => ['ar', 'en', 'fr'].includes(l)) || '' : x?.lang || ''
+  preferredLanguage: x?.languages ? x.languages.find(l => ['ar', 'en'].includes(l)) || '' : x?.lang || ''
 });
 /* grants (the consents a new person gives at registration) and directory are read on create only. */
 const EXTRA_OWNED = ['occupation', 'skills', 'lang', 'languages', 'address', 'addressDetail', 'grants'];

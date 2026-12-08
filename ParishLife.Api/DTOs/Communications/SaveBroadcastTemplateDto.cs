@@ -23,7 +23,7 @@ public class SaveBroadcastTemplateDto
     [Required, StringLength(20000)]
     public string Body { get; set; } = string.Empty;
 
-    [Required, RegularExpression("^(en|fr|ar)$")]
+    [Required, RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = "en";
 
     [StringLength(300)]

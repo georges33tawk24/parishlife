@@ -3,7 +3,7 @@
    call site on purpose: a translator can read both halves without hunting for a
    key, and a missing Arabic string falls back to English instead of showing
    "nav.dashboard" to a parish secretary.
-   Adding French later means a third argument and one more case here. */
+   The interface is English and Arabic only; English is the default (owner, 8 December 2026: French removed). */
 
 const STORE = 'pl-lang';
 export const LANGS = {

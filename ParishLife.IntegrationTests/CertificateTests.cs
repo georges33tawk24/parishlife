@@ -116,8 +116,8 @@ public class CertificateTests
         f.As(x.Secretary);
         var reissue = Request(person, record);
         reissue.ReplacesCertificateId = Guid.Parse(certificate.Id);
-        reissue.ReissueReason = "Replacement in French";
-        reissue.Language = "fr";
+        reissue.ReissueReason = "Replacement in Arabic";
+        reissue.Language = "ar";
         var second = await x.Certificates.CreateAsync(x.Parish, reissue, default);
         Assert.Equal((2, certificate.Id, "Received"), (second.Version, second.ReplacesId, second.Status));
         Assert.NotEqual(certificate.Reference, second.Reference);

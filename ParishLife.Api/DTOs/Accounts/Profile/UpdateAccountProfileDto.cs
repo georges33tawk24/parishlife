@@ -22,7 +22,7 @@ public class UpdateAccountProfileDto
     [StringLength(200)]
     public string DisplayName { get; set; } = string.Empty;
 
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string? PreferredLanguage { get; set; }
 
     [Required]

@@ -298,7 +298,7 @@ export async function personEdit(id) {
     sub: p.lat + (p.arStored ? ' · ' + p.arStored : ''),
     body: (
       <>
-        <NameFields p={parts} requireArabic={false} />
+        <NameFields p={parts} />
         <div className="formgrid">
           <BirthDateField value={p.born} id="e_born" />
           <div className="formrow">
@@ -340,7 +340,7 @@ export async function personEdit(id) {
     onMount(el) {
       el.querySelector('#e_save').addEventListener('click', async e => {
         // The Arabic name is optional here: an empty one is saved as not recorded, never filled from the English.
-        const names = readNames(el, { requireArabic: false });
+        const names = readNames(el);
         if (names.problem) return toast(L('Check the name', 'تحقّق من الاسم'), names.problem, 'warning');
         const born = readBirthDate(el, 'e_born');
         if (born.problem) return toast(L('Check the date of birth', 'تحقّق من تاريخ الولادة'), born.problem, 'warning');

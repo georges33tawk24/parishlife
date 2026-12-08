@@ -1,8 +1,8 @@
-/* Editing one section of the parish website, in English, French and Arabic, and moving it through review.
+/* Editing one section of the parish website, in English and, optionally, Arabic, and moving it through review.
    Main functions: contentEdit (the editor), decidePrayer (a priest's decision on a prayer intention).
 
-   A section is saved as a draft (the live text stays online), submitted for review once all three
-   languages are written, and then a priest other than the author publishes or returns it. A live section is
+   A section is saved as a draft (the live text stays online), submitted for review once the English text
+   is written (Arabic is optional), and then a priest other than the author publishes or returns it. A live section is
    taken down with unpublish and a reason. The API keeps the live revision and the one being worked on, not
    a longer history. */
 import { useState } from 'react';

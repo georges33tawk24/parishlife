@@ -247,7 +247,6 @@ export function AccountPage() {
                     <option value="">{t('Not set', 'غير محدّدة')}</option>
                     <option value="en">English</option>
                     <option value="ar">العربية</option>
-                    <option value="fr">Français</option>
                   </Select>
                 </label>
                 {DETAIL_FIELDS.map(([k, en, ar, max, dir]) => (

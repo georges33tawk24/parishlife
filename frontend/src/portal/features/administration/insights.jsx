@@ -23,12 +23,7 @@ const KIND = {
   'parish.view': ['Parish page visits', 'زيارات صفحات الرعايا'],
   'request.start': ['Requests started', 'طلبات بدأت']
 };
-const LANG = {
-  en: ['English', 'الإنكليزية'],
-  fr: ['French', 'الفرنسية'],
-  ar: ['Arabic', 'العربية'],
-  unknown: ['Not stated', 'غير محددة']
-};
+const LANG = { en: ['English', 'الإنكليزية'], ar: ['Arabic', 'العربية'], unknown: ['Not stated', 'غير محددة'] };
 const STATUS = {
   Verified: ['Verified', 'موثّقة'],
   PendingVerification: ['Pending verification', 'بانتظار التوثيق'],

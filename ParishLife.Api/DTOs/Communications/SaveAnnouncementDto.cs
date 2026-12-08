@@ -39,7 +39,7 @@ public class SaveAnnouncementDto
     public string? Category { get; set; } = null;
 
     [Required]
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = "en";
 
     [RegularExpression("^(Normal|Urgent)$")]

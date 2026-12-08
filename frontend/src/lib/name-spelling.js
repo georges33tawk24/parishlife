@@ -493,7 +493,8 @@ export function suggestInto(source, people = []) {
   if (!pair) return;
   const scope = source.form || source.closest('[role="dialog"], .drawer, form') || document;
   const target = scope.querySelector(`#${CSS.escape(pair)}`) || scope.querySelector(`[name="${CSS.escape(pair)}"]`);
-  if (!target || (target.value.trim() && !target.dataset.suggested)) return;
+  // English input is never turned into Arabic on its own (owner, 8 December 2026): Arabic stays optional and typed by a person.
+  if (!target || target.dir === 'rtl' || (target.value.trim() && !target.dataset.suggested)) return;
   const value = source.value.trim()
     ? suggestName(source.value, target.dir === 'rtl' ? 'ar' : 'en', knownPairs(people))
     : '';

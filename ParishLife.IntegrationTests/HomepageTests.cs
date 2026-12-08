@@ -22,7 +22,6 @@ public class HomepageTests
         var texts = new Dictionary<string, HomepageTextDto> { ["en"] = new() { Title = title, Body = title + " body" } };
         if (all)
         {
-            texts["fr"] = new() { Title = title + " FR", Body = title + " corps" };
             texts["ar"] = new() { Title = title + " AR", Body = title + " نص" };
         }
         return new HomepageBlockDto { Id = id, Texts = texts, LinkUrl = link };
@@ -56,24 +55,31 @@ public class HomepageTests
         var saved = await home.SaveDraftAsync(Save(Content(complete: false)), default);
         var readiness = saved.Value.Readiness.ToDictionary(r => r.Language);
         Assert.True(readiness["en"].Complete);
-        Assert.False(readiness["fr"].Complete);
-        Assert.Equal(["hero.title", "hero.body"], readiness["fr"].Missing);
+        Assert.Equal(["en", "ar"], readiness.Keys.ToArray());
+        Assert.False(readiness["ar"].Complete);
         Assert.Equal(["hero.title", "hero.body"], readiness["ar"].Missing);
         // Singleton blocks take their section key as id, whatever the caller supplied.
         Assert.Equal("hero", saved.Value.Content.Hero!.Id);
 
         // Nothing is public until publication, even though a draft exists.
         Assert.Equal(FailureKind.NotFound, (await Assert.ThrowsAsync<DomainException>(() => home.PublicAsync("en", default))).Kind);
-        var publish = await Assert.ThrowsAsync<DomainException>(() => home.PublishAsync(new PublishHomepageDto { OperationId = Guid.NewGuid(), Version = saved.Version }, default));
-        Assert.Equal("homepage_translation_incomplete", publish.Code);
-        Assert.Equal(FailureKind.NotFound, (await Assert.ThrowsAsync<DomainException>(() => home.PublicAsync("en", default))).Kind);
 
-        // A section listed in Order but with no block is also reported as missing in every language.
+        // A section listed in Order but with no block is reported as missing in every language, and missing English blocks publication.
         var gap = Content();
         gap.Join = null;
         gap.Order = ["hero", "join"];
         var gapped = await home.SaveDraftAsync(Save(gap, saved.Version), default);
         Assert.All(gapped.Value.Readiness, r => Assert.Contains("join", r.Missing));
+        var publish = await Assert.ThrowsAsync<DomainException>(() => home.PublishAsync(new PublishHomepageDto { OperationId = Guid.NewGuid(), Version = gapped.Version }, default));
+        Assert.Equal("homepage_translation_incomplete", publish.Code);
+        Assert.Equal(FailureKind.NotFound, (await Assert.ThrowsAsync<DomainException>(() => home.PublicAsync("en", default))).Kind);
+
+        // Arabic is optional: a page complete in English publishes, and Arabic visitors read the English hero.
+        var englishOnly = await home.SaveDraftAsync(Save(Content(complete: false), gapped.Version), default);
+        await home.PublishAsync(new PublishHomepageDto { OperationId = Guid.NewGuid(), Version = englishOnly.Version }, default);
+        var arabic = await home.PublicAsync("ar", default);
+        Assert.Equal(("Welcome", "en"), (arabic.Blocks[0].Title, arabic.Blocks[0].Language));
+        Assert.Equal("About AR", arabic.Blocks[2].Title);
     }
 
     [Fact]
@@ -117,7 +123,6 @@ public class HomepageTests
         Assert.Equal("Welcome", english.Blocks[0].Title);
         Assert.Equal("/parishes", english.Blocks[0].LinkUrl);
         Assert.Equal("spring-pilgrimage", english.Blocks[1].Id);
-        Assert.Equal("Welcome FR", (await home.PublicAsync("fr", default)).Blocks[0].Title);
         Assert.Equal("Welcome AR", (await home.PublicAsync("ar", default)).Blocks[0].Title);
         // An unsupported language is served in English and says so.
         var unsupported = await home.PublicAsync("de", default);

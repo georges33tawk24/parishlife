@@ -39,7 +39,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
         var item = new RequestLetter
         {
             Id = op.Id, ParishId = parish, RequestId = source.Id, Reference = "L-" + op.Id[..10].ToUpperInvariant(), Version = 1,
-            Language = request.Language is "en" or "fr" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en, fr or ar."),
+            Language = request.Language is "en" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en or ar."),
             DraftedBy = actor.AccountId, DraftedAt = op.At, UpdatedAt = op.At, NotificationWorkIds = []
         };
         SetText(item, request.Title, request.Body, request.AddresseeName);

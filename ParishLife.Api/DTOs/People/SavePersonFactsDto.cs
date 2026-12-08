@@ -44,7 +44,7 @@ public class SavePersonFactsDto
     [MaxLength(20)]
     public string[] Skills { get; set; } = Array.Empty<string>();
 
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string? PreferredLanguage { get; set; } = null;
 
     // Every language the person speaks (two- or three-letter codes such as ar, en, fr); several are allowed.

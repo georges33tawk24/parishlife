@@ -14,7 +14,7 @@ public class NotificationPreferencesDto
     public string[] MutedTopics { get; set; } = Array.Empty<string>();
 
     [Required]
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = "en";
 
     public bool DigestOptional { get; set; }

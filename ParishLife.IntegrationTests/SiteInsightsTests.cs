@@ -100,7 +100,7 @@ public class SiteInsightsTests
         await using var fixture = f;
         var store = f.Services.GetRequiredService<ISiteMetricStore>();
         var day = DateOnly.FromDateTime(f.Clock.Now.UtcDateTime);
-        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => store.IncrementAsync(day, "home.view", "fr", null, default)));
+        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => store.IncrementAsync(day, "home.view", "ar", null, default)));
         Assert.Equal(results.Count(r => r), (await store.DayAsync(day, default)).Sum(m => m.Count));
         Assert.True(results.Count(r => r) > 0);
 

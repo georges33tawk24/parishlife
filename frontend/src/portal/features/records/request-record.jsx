@@ -132,7 +132,6 @@ export function OpenRecord({ dto, version, run, busy }) {
             <Select value={language} onChange={e => setLanguage(e.target.value)} aria-label={L('Language', 'اللغة')}>
               <option value="en">English</option>
               <option value="ar">العربية</option>
-              <option value="fr">Français</option>
             </Select>
             <input
               className="input"

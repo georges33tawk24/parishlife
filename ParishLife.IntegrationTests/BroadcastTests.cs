@@ -49,7 +49,7 @@ public class BroadcastTests
         f.As(author);
         var template = await service.SaveTemplateAsync(m.Parish, null, new SaveBroadcastTemplateDto
         {
-            OperationId = Guid.NewGuid(), Name = "Parish update", Title = "Parish update", Body = "Isolated template body", Language = "fr"
+            OperationId = Guid.NewGuid(), Name = "Parish update", Title = "Parish update", Body = "Isolated template body", Language = "ar"
         }, default);
         Assert.Equal("independent_approval_required", (await Assert.ThrowsAsync<DomainException>(async () =>
             await service.TemplateActionAsync(m.Parish, template.Id, await ActionAsync(service, m.Parish, template.Id, "approve", template: true), default))).Code);
@@ -62,7 +62,7 @@ public class BroadcastTests
 
         f.As(author);
         var draft = await service.SaveAsync(m.Parish, null, new SaveBroadcastDto { OperationId = Guid.NewGuid(), Audience = "Members", TemplateId = Guid.Parse(template.Id) }, default);
-        Assert.Equal(("Isolated template body", "fr", "Draft"), (draft.Body, draft.Language, draft.Status));
+        Assert.Equal(("Isolated template body", "ar", "Draft"), (draft.Body, draft.Language, draft.Status));
         Assert.All(draft.Channels, c => Assert.NotEqual("Stored", c.Status));
         Assert.Equal("independent_approval_required", (await Assert.ThrowsAsync<DomainException>(async () =>
             await service.ActionAsync(m.Parish, draft.Id, await ActionAsync(service, m.Parish, draft.Id, "approve"), default))).Code);

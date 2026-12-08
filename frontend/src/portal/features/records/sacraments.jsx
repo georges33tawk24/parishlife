@@ -865,7 +865,6 @@ sacraments.mount = host => {
               </label>
               <Select defaultValue={isAr() ? 'ar' : 'en'} id="req_language">
                 <option value="en">English</option>
-                <option value="fr">Français</option>
                 <option value="ar">العربية</option>
               </Select>
             </div>

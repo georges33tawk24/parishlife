@@ -57,7 +57,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
         item.Title = Guard.Text(request.Title, "Title", 300);
         item.Body = RichText.Sanitize(Guard.Text(request.Body, "Body", 20000)); // the public news view renders markup
         item.Category = string.IsNullOrWhiteSpace(request.Category) ? null : Guard.Text(request.Category, "Category", 100);
-        item.Language = request.Language is "en" or "fr" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en, fr or ar.");
+        item.Language = request.Language is "en" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en or ar.");
         (item.TitleAr, item.BodyAr) = ArabicVersion.Pair(request.TitleAr, request.BodyAr, item.Language, 20000);
         item.BodyAr = item.BodyAr is null ? null : RichText.Sanitize(item.BodyAr);
         item.Priority = request.Priority is null or "Normal" ? "Normal" : request.Priority == "Urgent" ? "Urgent" : throw new DomainException("invalid_input", "Use Normal or Urgent.");

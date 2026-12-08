@@ -31,7 +31,7 @@ import { pickPerson } from '../records/people-dialogs.jsx';
 
 const L = (en, ar) => t(en, ar);
 
-export const LANGUAGE_NAMES = { en: ['English', 'الإنكليزية'], fr: ['French', 'الفرنسية'], ar: ['Arabic', 'العربية'] };
+export const LANGUAGE_NAMES = { en: ['English', 'الإنكليزية'], ar: ['Arabic', 'العربية'] };
 
 /* After a workflow call: show what the API now holds. */
 export async function reload() {

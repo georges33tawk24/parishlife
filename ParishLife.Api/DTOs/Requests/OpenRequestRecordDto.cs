@@ -35,7 +35,7 @@ public class OpenRequestRecordDto
     [NotEmptyGuid]
     public Guid? SourceRecordId { get; set; } = null;
 
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = "en";
 
     [Range(1, 20)]

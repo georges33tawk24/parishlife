@@ -33,7 +33,7 @@ public class CommunicationsSchedulingTests
         var leaving = await GrantAsync(s, [Permissions.CommunicationsManage], f.Clock.Now.AddHours(1));
         var (member, _, _) = await s.LinkedApplicantAsync();
 
-        var draft = await ApprovedAsync(f, service, s.Parish, author, reviewer, "Feast day", "fr");
+        var draft = await ApprovedAsync(f, service, s.Parish, author, reviewer, "Feast day", "ar");
         f.As(author);
         var unapproved = await DraftAsync(service, s.Parish, "Not approved");
         Assert.Equal("invalid_broadcast_state", (await Assert.ThrowsAsync<DomainException>(async () =>

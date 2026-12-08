@@ -1,7 +1,7 @@
 /* Homepage editor (platform operators): the platform-wide wording of the public homepage, through the
    API's draft and publish routes (GET/PUT /api/administration/homepage/draft, POST .../publish,
    GET .../revisions). A draft never changes the live page; publishing sends the version that was saved,
-   and the API refuses it until every chosen section has its text in English, French and Arabic.
+   and the API refuses it until every chosen section has its text in English (Arabic is optional; Arabic visitors see English where it is missing).
    The Administration Homepage tab shows the editor with a live sketch of the page beside it (HomepageWorkspace, 2 December 2026).
    Main members: editHomepage (the editor in a drawer) and HomepageWorkspace. */
 import { useEffect, useState } from 'react';
@@ -12,7 +12,6 @@ import { HomepagePreview } from './homepage-preview.jsx';
 
 const LANGS = [
   ['en', 'English', 'ltr'],
-  ['fr', 'Français', 'ltr'],
   ['ar', 'العربية', 'rtl']
 ];
 const SECTIONS = [
@@ -205,7 +204,9 @@ function Editor({ initial, onContent }) {
             {readiness.map(r => (
               <li key={r.language}>
                 <b>{r.language.toUpperCase()}</b>{' '}
-                {r.complete ? t('complete', 'مكتملة') : `${t('missing', 'ناقص')}: ${r.missing.join(', ')}`}
+                {r.complete
+                  ? t('complete', 'مكتملة')
+                  : `${r.language === 'ar' ? t('optional; ', 'اختيارية؛ ') : ''}${t('missing', 'ناقص')}: ${r.missing.join(', ')}`}
               </li>
             ))}
           </ul>

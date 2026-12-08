@@ -14,7 +14,7 @@ namespace ParishLife.Api.Services.Publishing;
 
 public class HomepageService(IRecordTransactions records, IPlatformAccess platform, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock)
 {
-    internal static readonly string[] Languages = ["en", "fr", "ar"];
+    internal static readonly string[] Languages = ["en", "ar"];
     internal static readonly string[] Sections = ["hero", "announcement", "stories", "about", "join"];
     // A technical bound that protects payload size; it is not an agreed product maximum.
     internal const int MaximumStories = 50;
@@ -61,11 +61,12 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
         var draft = await records.ReadAsync<HomepageDraft>(Scope, "draft", ct) ?? throw Missing();
         if (draft.Version != Versions.Require(request.Version))
             throw new DomainException("write_conflict", "The homepage draft changed after it was reviewed; reload it before publishing.", FailureKind.Conflict);
-        var incomplete = Readiness(draft.Value.Content).Where(r => !r.Complete).Select(r => r.Language).ToArray();
+        // Only English is required; Arabic is optional and visitors asking for it fall back to English block by block.
+        var incomplete = Readiness(draft.Value.Content).Where(r => r.Language == "en" && !r.Complete).Select(r => r.Language).ToArray();
         if (draft.Value.Content.Order.Length == 0 || incomplete.Length > 0)
             throw new DomainException("homepage_translation_incomplete",
                 draft.Value.Content.Order.Length == 0 ? "Choose at least one section to publish."
-                    : "Complete every published block in English, French and Arabic first; incomplete: " + string.Join(", ", incomplete) + ".", FailureKind.Conflict);
+                    : "Complete every published block in English first.", FailureKind.Conflict);
 
         var revision = new HomepageRevision
         {
@@ -171,7 +172,7 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
     private static HomepageBlock Block(HomepageBlockDto dto, string id)
     {
         if (dto.Texts is null || dto.Texts.Keys.Any(language => !Languages.Contains(language)))
-            throw Invalid("Give homepage text in en, fr and/or ar only.");
+            throw Invalid("Give homepage text in en and/or ar only.");
         return new HomepageBlock
         {
             Id = id?.Trim() ?? string.Empty, LinkUrl = string.IsNullOrWhiteSpace(dto.LinkUrl) ? null : Link(dto.LinkUrl),

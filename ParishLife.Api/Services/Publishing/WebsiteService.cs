@@ -17,7 +17,7 @@ namespace ParishLife.Api.Services.Publishing;
 public class WebsiteService(IRecordTransactions records, IParishAccess access, IClergyAuthority clergy, MinistryAccess own, ICurrentActor actor,
     MfaAccountAccess proof, TimeProvider clock, IPlatformAccess superAdmin)
 {
-    private static readonly string[] Languages = ["en", "fr", "ar"];
+    private static readonly string[] Languages = ["en", "ar"];
     private static DomainException Missing() => new("resource_not_found", "The requested website content is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_website_state", message, FailureKind.Conflict);
 
@@ -41,7 +41,7 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return await SectionAsync(parish, key, ct);
         if (request.Texts is null || request.Texts.Count == 0 || request.Texts.Keys.Any(l => !Languages.Contains(l)))
-            throw new DomainException("invalid_input", "Give the section text in en, fr and/or ar.");
+            throw new DomainException("invalid_input", "Give the section text in en and/or ar.");
         var texts = request.Texts.ToDictionary(t => t.Key, t => new WebsiteText { Title = Guard.Text(t.Value.Title, "Title", 200), Body = RichText.Sanitize(Guard.Text(t.Value.Body, "Body", 20000)) });
         // Only one revision is worked on at a time; saving a draft never touches the live one.
         var pending = (await RevisionsAsync(parish, key, ct)).FirstOrDefault(r => r.Value.Status is "Draft" or "Returned" or "AwaitingReview");
@@ -89,8 +89,9 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
         switch (request.Action)
         {
             case "submit" when item.Status is "Draft" or "Returned":
-                if (Missing(item).Length > 0)
-                    throw State("Complete the English, French and Arabic versions before review.");
+                // English is required before review; Arabic is optional.
+                if (Missing(item).Contains("en"))
+                    throw State("Complete the English version before review.");
                 item.Status = "AwaitingReview";
                 break;
             case "return" when item.Status == "AwaitingReview":
@@ -144,12 +145,12 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
     public async Task<IReadOnlyList<PublicWebsiteSectionDto>> PublicAsync(string parish, string? language, CancellationToken ct)
     {
         await own.RootAsync(parish, ct);
-        var lang = language is null ? "en" : Languages.Contains(language) ? language : throw new DomainException("invalid_input", "Choose en, fr or ar.");
+        var lang = language is null ? "en" : Languages.Contains(language) ? language : throw new DomainException("invalid_input", "Choose en or ar.");
         var result = new List<PublicWebsiteSectionDto>();
         foreach (var section in await records.CollectAsync<WebsiteSection>(RecordScopes.Parish(parish), "websiteSection", ct, 200, new RecordCondition { Path = "status", Comparison = "eq", Value = "Published" }))
             if (section.Value.PublishedRevisionId is { } live && (await records.ReadAsync<WebsiteRevision>(RecordScopes.Parish(parish), "websiteRevision:" + live, ct))?.Value is { } revision
-                && revision.Texts.TryGetValue(lang, out var text))
-                result.Add(new PublicWebsiteSectionDto { Key = section.Value.Key, Language = lang, Title = text.Title, Body = text.Body, PublishedAt = revision.PublishedAt });
+                && (revision.Texts.TryGetValue(lang, out var text) || revision.Texts.TryGetValue("en", out text)))
+                result.Add(new PublicWebsiteSectionDto { Key = section.Value.Key, Language = revision.Texts.ContainsKey(lang) ? lang : "en", Title = text.Title, Body = text.Body, PublishedAt = revision.PublishedAt });
         return result.OrderBy(s => s.Key, StringComparer.Ordinal).ToArray();
     }
 

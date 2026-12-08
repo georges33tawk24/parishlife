@@ -42,7 +42,7 @@ export async function trackView(page, parish = '') {
       headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': await csrf() },
       body: JSON.stringify({
         kind,
-        language: ['en', 'fr', 'ar'].includes(language) ? language : null,
+        language: ['en', 'ar'].includes(language) ? language : null,
         ...(kind === 'home.view' ? {} : { parishId: parish })
       })
     });

@@ -289,8 +289,8 @@ public class NotificationService(IRecordTransactions records, ICurrentActor acto
     public async Task<NotificationPreferencesDto> SavePreferencesAsync(NotificationPreferencesDto request, CancellationToken ct)
     {
         if (request.MutedTopics is null || request.MutedTopics.Length > 30 || request.MutedTopics.Any(t => string.IsNullOrWhiteSpace(t) || t.Length > 60)
-            || request.Language is not ("en" or "fr" or "ar"))
-            throw new DomainException("invalid_input", "Use up to 30 short topic names and en, fr or ar.");
+            || request.Language is not ("en" or "ar"))
+            throw new DomainException("invalid_input", "Use up to 30 short topic names and en or ar.");
         var existing = await records.ReadAsync<NotificationPreferences>(RecordScopes.Account(actor.AccountId), PreferencesKey, ct);
         var prior = existing?.Value ?? new NotificationPreferences();
         var value = new NotificationPreferences

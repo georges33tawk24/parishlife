@@ -77,7 +77,7 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
         var item = new Certificate
         {
             Id = op.Id, ParishId = parish, Reference = "CERT-" + op.Id[..10].ToUpperInvariant(), Version = 1, PersonId = person, Kind = request.Sacrament,
-            RequestId = request.RequestId is { } r ? Guard.Id(r) : null, Language = request.Language is "en" or "fr" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en, fr or ar."),
+            RequestId = request.RequestId is { } r ? Guard.Id(r) : null, Language = request.Language is "en" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en or ar."),
             Quantity = request.Quantity is >= 1 and <= 20 ? request.Quantity : throw new DomainException("invalid_input", "Request 1–20 copies."),
             Purpose = string.IsNullOrWhiteSpace(request.Purpose) ? null : Guard.Text(request.Purpose, "Purpose", 300), CreatedBy = actor.AccountId, CreatedAt = op.At,
             NotificationWorkIds = []

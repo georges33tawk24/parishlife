@@ -75,8 +75,8 @@ public class AccountProfileService(IRecordTransactions records, MfaAccountAccess
         if (displayName.Any(char.IsControl))
             throw new DomainException("invalid_profile", "Personal display name must be one line of plain display text.");
         var language = request.PreferredLanguage;
-        if (language is not (null or "en" or "fr" or "ar"))
-            throw new DomainException("invalid_profile", "Choose English, French or Arabic, or leave the preference unset.");
+        if (language is not (null or "en" or "ar"))
+            throw new DomainException("invalid_profile", "Choose English or Arabic, or leave the preference unset.");
         var appearance = Normalize(request.Appearance);
         var details = Details(request);
         var version = Versions.Require(request.Version);

@@ -82,7 +82,7 @@ public class InboxAndNotificationTests
         var x = await CreateAsync(f);
         var applicant = await f.CreateVerifiedMemberAsync();
         f.As(applicant, mfa: false);
-        await x.Notifications.SavePreferencesAsync(new NotificationPreferencesDto { MutedTopics = ["request.update", "community.news"], Language = "fr" }, default);
+        await x.Notifications.SavePreferencesAsync(new NotificationPreferencesDto { MutedTopics = ["request.update", "community.news"], Language = "ar" }, default);
         var created = await x.Requests.SubmitAsync(x.Parish, new SubmitRequestDto
         {
             OperationId = Guid.NewGuid(), Kind = "Blessing", Summary = "House blessing", Details = new() { ["address"] = "Isolated street" }
@@ -103,7 +103,7 @@ public class InboxAndNotificationTests
 
         await x.Notifications.NotifyAsync(applicant, x.Parish, "community.news", "Optional parish news", null, required: false, "news:1", default);
         Assert.Single((await x.Notifications.ListAsync(null, 25, null, default)).Items);
-        Assert.Equal("fr", (await x.Notifications.PreferencesAsync(default)).Language);
+        Assert.Equal("ar", (await x.Notifications.PreferencesAsync(default)).Language);
     }
 
     private static async Task<Setup> CreateAsync(LocalBackendFixture f)

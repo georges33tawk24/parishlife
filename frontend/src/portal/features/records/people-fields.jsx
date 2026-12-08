@@ -79,8 +79,8 @@ function NameInput({ id, label, arabic, value, required, placeholder, pair }) {
   );
 }
 
-/* Four inputs: first and last name in English, then in Arabic. requireArabic marks the Arabic pair as required too. */
-export function NameFields({ p = {}, requireArabic = true }) {
+/* Four inputs: first and last name in English, then in Arabic. The Arabic pair is optional unless requireArabic is set. */
+export function NameFields({ p = {}, requireArabic = false }) {
   return (
     <div className="formgrid">
       {NAME_FIELDS.map(([key, en, ar, arabic, ph]) => (
@@ -100,17 +100,14 @@ export function NameFields({ p = {}, requireArabic = true }) {
 }
 
 /* { given, family, givenAr, familyAr, lat, ar, problem }: problem names the first field to correct, or ''. */
-export function readNames(el, { requireArabic = true } = {}) {
+export function readNames(el, { requireArabic = false } = {}) {
   const v = k => (el.querySelector(`#pf_${k}`)?.value || '').trim().replace(/\s+/g, ' ');
   const out = { given: v('given'), family: v('family'), givenAr: v('givenAr'), familyAr: v('familyAr') };
   out.lat = `${out.given} ${out.family}`.trim();
   out.ar = `${out.givenAr} ${out.familyAr}`.trim();
   out.problem = '';
   for (const [key, en, ar, arabic] of NAME_FIELDS) {
-    const why =
-      !out[key] && (!arabic || requireArabic || (key === 'familyAr' ? out.givenAr : out.familyAr))
-        ? t('Required.', 'مطلوب.')
-        : nameProblem(out[key], arabic);
+    const why = !out[key] && (!arabic || requireArabic) ? t('Required.', 'مطلوب.') : nameProblem(out[key], arabic);
     if (why) {
       out.problem = `${t(en, ar)}: ${why}`;
       el.querySelector(`#pf_${key}`)?.focus();

@@ -1,5 +1,5 @@
 /* Purpose: a live sketch of the public homepage beside its editor (owner, 2 December 2026: "editing the platform homepage should show a
-   live preview"). It draws the chosen sections in their order, in one language at a time (English, French or Arabic, right to left),
+   live preview"). It draws the chosen sections in their order, in one language at a time (English, or Arabic right to left),
    from the draft as it is being typed: the opening, the announcement, the stories, about ParishLife and the join call. The parish
    directory and figures the real page shows come from the parishes themselves and are drawn as grey placeholders.
    Main member: HomepagePreview ({ content }). */
@@ -8,7 +8,6 @@ import { t } from '../../../lib/i18n.js';
 
 const LANGS = [
   ['en', 'EN', 'ltr'],
-  ['fr', 'FR', 'ltr'],
   ['ar', 'ع', 'rtl']
 ];
 

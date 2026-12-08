@@ -26,10 +26,12 @@ public class WebsiteTests
         var site = f.Services.GetRequiredService<WebsiteService>();
 
         f.AsAppointment(f.Other, author.Id);
-        var section = await site.SaveDraftAsync(staff.Parish, "about", Draft(null, ("en", "About us")), default);
-        Assert.Equal(["fr", "ar"], section.Pending!.MissingLanguages);
+        // English is required before review; Arabic is optional.
+        var section = await site.SaveDraftAsync(staff.Parish, "about", Draft(null, ("ar", "من نحن")), default);
+        Assert.Equal(["en"], section.Pending!.MissingLanguages);
         Assert.Equal("invalid_website_state", (await Assert.ThrowsAsync<DomainException>(() => ActAsync(site, staff.Parish, section.Pending, "submit"))).Code);
-        section = await site.SaveDraftAsync(staff.Parish, "about", Draft(section.Pending.Version, ("en", "About us"), ("fr", "À propos"), ("ar", "من نحن")), default);
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => site.SaveDraftAsync(staff.Parish, "about", Draft(section.Pending.Version, ("fr", "À propos")), default))).Code);
+        section = await site.SaveDraftAsync(staff.Parish, "about", Draft(section.Pending.Version, ("en", "About us"), ("ar", "من نحن")), default);
         var draft = section.Pending!;
         section = await ActAsync(site, staff.Parish, draft, "submit");
         await Assert.ThrowsAsync<DomainException>(() => site.SaveDraftAsync(staff.Parish, "about", Draft(section.Pending!.Version, ("en", "Too early")), default));
@@ -47,15 +49,18 @@ public class WebsiteTests
         Assert.Equal("من نحن", Assert.Single(await site.PublicAsync(staff.Parish, "ar", default)).Title);
 
         f.AsAppointment(f.Other, author.Id);
-        section = await site.SaveDraftAsync(staff.Parish, "about", Draft(null, ("en", "About our parish"), ("fr", "Notre paroisse"), ("ar", "رعيتنا")), default);
+        section = await site.SaveDraftAsync(staff.Parish, "about", Draft(null, ("en", "About our parish")), default);
         Assert.Equal("About us", Assert.Single(await site.PublicAsync(staff.Parish, null, default)).Title);
         section = await ActAsync(site, staff.Parish, section.Pending!, "submit");
         f.AsAppointment(reviewerAccount, reviewer.Id);
         section = await ActAsync(site, staff.Parish, section.Pending!, "publish");
         Assert.Equal("About our parish", Assert.Single(await site.PublicAsync(staff.Parish, "en", default)).Title);
+        // The new revision has no Arabic, so Arabic visitors read it in English.
+        var arabic = Assert.Single(await site.PublicAsync(staff.Parish, "ar", default));
+        Assert.Equal(("About our parish", "en"), (arabic.Title, arabic.Language));
         Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => ActAsync(site, staff.Parish, section.Published!, "unpublish"))).Code);
         Assert.Equal("Unpublished", (await ActAsync(site, staff.Parish, section.Published!, "unpublish", "Being rewritten")).Status);
-        Assert.Empty(await site.PublicAsync(staff.Parish, "fr", default));
+        Assert.Empty(await site.PublicAsync(staff.Parish, "ar", default));
     }
 
     private static SaveWebsiteDraftDto Draft(string? version, params (string Lang, string Title)[] texts) => new()

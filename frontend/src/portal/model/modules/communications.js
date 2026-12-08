@@ -42,7 +42,7 @@ export const SECTIONS = [
   ['contact', 'contact'],
   ['sacraments', 'sacraments']
 ];
-export const LANGUAGES = ['en', 'fr', 'ar'];
+export const LANGUAGES = ['en', 'ar'];
 
 /* The capability as the session holds it in this parish (a priest's appointment carries its duties, which do not include
    communications.manage). The API decides in the end. */

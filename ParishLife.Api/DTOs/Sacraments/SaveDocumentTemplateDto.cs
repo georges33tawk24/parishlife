@@ -16,7 +16,7 @@ public class SaveDocumentTemplateDto
     public string Kind { get; set; } = string.Empty;
 
     [Required]
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = string.Empty;
 
     [Required]

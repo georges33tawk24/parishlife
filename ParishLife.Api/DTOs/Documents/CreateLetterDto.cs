@@ -20,7 +20,7 @@ public class CreateLetterDto
     public string Body { get; set; } = string.Empty;
 
     [Required]
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = "en";
 
     [Required]

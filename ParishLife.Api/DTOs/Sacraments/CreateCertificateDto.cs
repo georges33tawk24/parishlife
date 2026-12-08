@@ -25,7 +25,7 @@ public class CreateCertificateDto
     public Guid? RequestId { get; set; } = null;
 
     [Required]
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string Language { get; set; } = "en";
 
     [Range(1, 20)]

@@ -23,7 +23,7 @@ public class SiteInsightsService(ISiteMetricStore metrics, IParishRepository par
     {
         ["home.view"] = false, ["directory.view"] = false, ["parish.view"] = true, ["request.start"] = true
     };
-    internal static readonly string[] Languages = ["en", "fr", "ar"];
+    internal static readonly string[] Languages = ["en", "ar"];
     // A technical bound on one synchronous read, not a retention period.
     internal const int MaximumDays = 93;
 
@@ -41,7 +41,7 @@ public class SiteInsightsService(ISiteMetricStore metrics, IParishRepository par
         var kind = request.Kind?.Trim() ?? string.Empty;
         if (!Kinds.TryGetValue(kind, out var needsParish))
             throw new DomainException("invalid_input", "Use an allowlisted metric kind.");
-        var language = request.Language is null ? "unknown" : Languages.Contains(request.Language) ? request.Language : throw new DomainException("invalid_input", "Use en, fr or ar.");
+        var language = request.Language is null ? "unknown" : Languages.Contains(request.Language) ? request.Language : throw new DomainException("invalid_input", "Use en or ar.");
         string? parish = null;
         if (needsParish != request.ParishId is not null)
             throw new DomainException("invalid_input", needsParish ? "This metric needs the parish." : "This metric does not take a parish.");

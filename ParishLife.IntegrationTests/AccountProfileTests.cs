@@ -95,7 +95,7 @@ public class AccountProfileTests
         var first = await service.UpdateAsync(request, default);
         var second = Request(first.Current.Version);
         second.DisplayName = "Later personal display";
-        second.PreferredLanguage = "fr";
+        second.PreferredLanguage = "en";
         second.Appearance = new AccountAppearanceDto { Scheme = "navy", Mode = "light" };
         await service.UpdateAsync(second, default);
         var retry = await service.UpdateAsync(request, default);
@@ -103,14 +103,14 @@ public class AccountProfileTests
         Assert.Equal(first.AppliedAt, retry.AppliedAt);
         Assert.False(retry.RequestedValuesAreCurrent);
         Assert.Equal(second.DisplayName, retry.Current.Value.DisplayName);
-        Assert.Equal("fr", retry.Current.Value.PreferredLanguage);
+        Assert.Equal("en", retry.Current.Value.PreferredLanguage);
         request.DisplayName = "Different intent with reused operation";
         Assert.Equal("operation_reused", (await Assert.ThrowsAsync<DomainException>(() => service.UpdateAsync(request, default))).Code);
         Assert.Equal(2, (await f.Services.GetRequiredService<IRecordTransactions>().PageAsync<JsonElement>(Scope(f.Other), "operation", 100, null, default)).Items.Count);
         var reset = new ResetAccountAppearanceDto { OperationId = Guid.NewGuid(), Version = retry.Current.Version };
         var restored = await service.ResetAppearanceAsync(reset, default);
         Assert.Equal(second.DisplayName, restored.Current.Value.DisplayName);
-        Assert.Equal("fr", restored.Current.Value.PreferredLanguage);
+        Assert.Equal("en", restored.Current.Value.PreferredLanguage);
         Assert.Equal("forest", restored.Current.Value.Appearance.Scheme);
         Assert.Equal("light", restored.Current.Value.Appearance.Mode);
         Assert.Equal("#233B32", restored.Current.Value.Appearance.PrimaryColor);

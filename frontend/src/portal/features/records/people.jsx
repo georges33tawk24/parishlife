@@ -1163,7 +1163,7 @@ export function newPersonDrawer() {
           address,
           grants,
           languages,
-          lang: languages.find(l => ['ar', 'en', 'fr'].includes(l)) || '',
+          lang: languages.find(l => ['ar', 'en'].includes(l)) || '',
           occupation: el.querySelector('#newoccupation')?.value.trim() || '',
           channel: grants.includes('Communications') ? 'whatsapp' : '',
           skills: [],
@@ -1211,7 +1211,7 @@ export function newPersonDrawer() {
         }
         D.PARISH.people = PEOPLE.length;
         closeOverlays();
-        toast(t('Parishioner saved', 'حُفظ المؤمن'), `${names.lat} · ${names.ar}`, 'success');
+        toast(t('Parishioner saved', 'حُفظ المؤمن'), [names.lat, names.ar].filter(Boolean).join(' · '), 'success');
         if (addNext) {
           bus.refresh();
           newPersonDrawer();

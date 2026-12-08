@@ -711,7 +711,7 @@ assert.deepEqual(
 [method, path, body] = sent.find(([mth, p]) => mth === 'PUT' && p === `parishes/P/people/${rita.id}/facts`);
 assert.deepEqual(
   [body.languages, body.preferredLanguage, body.sector, body.district, body.townAr],
-  [['hy', 'fr', 'ar'], 'fr', 'Haret Sakhr', 'Keserwan', 'جونية']
+  [['hy', 'fr', 'ar'], 'ar', 'Haret Sakhr', 'Keserwan', 'جونية']
 );
 assert.deepEqual(
   ritaPost.consents,

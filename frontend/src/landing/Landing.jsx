@@ -631,8 +631,8 @@ export function Landing({ initialLang }) {
                 </h2>
                 <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
                   {L(
-                    'The Arabic name is what the certificate prints. The Latin transliteration is what the office searches by. Both are stored on every record, always, and both are always shown — the interface language only decides which one leads.',
-                    'الاسم العربي هو ما تطبعه الشهادة. الحرف اللاتيني هو ما يبحث به المكتب. الاثنان محفوظان على كل سجلّ دائماً، والاثنان يظهران دائماً — لغة الواجهة تقرّر فقط أيّهما يتصدّر.'
+                    'The Latin name is what the office searches by; an Arabic spelling can be added for certificates printed in Arabic. When both are kept, both are shown — the interface language only decides which one leads.',
+                    'الاسم اللاتيني هو ما يبحث به المكتب؛ ويمكن إضافة الكتابة العربية للشهادات التي تُطبع بالعربية. عند حفظ الاثنين يظهران معاً — لغة الواجهة تقرّر فقط أيّهما يتصدّر.'
                   )}
                 </p>
                 <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>

@@ -30,7 +30,7 @@ public class SaveBroadcastDto
     [StringLength(20000)]
     public string? Body { get; set; } = null;
 
-    [RegularExpression("^(en|fr|ar)$")]
+    [RegularExpression("^(en|ar)$")]
     public string? Language { get; set; } = null;
 
     [StringLength(300)]
