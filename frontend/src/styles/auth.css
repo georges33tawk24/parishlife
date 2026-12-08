@@ -8,7 +8,7 @@
 
 .account-auth{--night:#0E1A31;--night-deep:#08101F;--gilt:#D7A548;--gilt-hi:#F1C77A;--ink:#15203A;--ink-2:#4A5468;--hair:rgb(128 96 28 / .16);--field-line:#8F7A55;--mist:#F5F1E8;--lapis:#2A4A96;--danger:#B23A2B;
   --a-display:"Marcellus",Georgia,serif;--a-sans:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;--a-ease:cubic-bezier(.16,1,.3,1);
-  height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--mist);color:var(--ink);font:400 calc(17px * var(--fs,1))/1.55 var(--a-sans)}
+  height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--mist);color:var(--ink);font:400 17px/1.55 var(--a-sans)}
 /* The portal locks the page's own scrolling (its panels scroll inside), so this screen scrolls itself. */
 [dir=rtl] .account-auth{--a-display:"Amiri","Marcellus",serif;--a-sans:"Noto Sans Arabic","Source Sans 3",system-ui,sans-serif}
 .auth-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100%}
@@ -25,9 +25,9 @@
 .auth-art .sn-wall::after{background:radial-gradient(ellipse 80% 70% at 50% 38%,rgb(8 6 5 / 0) 0,rgb(8 6 5 / .55) 60%,rgb(5 4 3 / .92) 100%)}
 .auth-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgb(9 7 6 / .35),transparent 22%,transparent 64%,rgb(9 7 6 / .9))}
 .auth-quote{position:absolute;inset-inline:clamp(28px,5vw,64px);bottom:clamp(28px,6vh,64px);margin:0;color:#EEF1F6;animation:rise .7s .15s var(--a-ease) both}
-.auth-quote p{margin:0;max-width:16em;font:400 clamp(calc(28px * var(--fs,1)),1rem + 1.8vw,44px)/1.2 var(--a-display);text-wrap:balance}
+.auth-quote p{margin:0;max-width:16em;font:400 clamp(28px,1rem + 1.8vw,44px)/1.2 var(--a-display);text-wrap:balance}
 [dir=rtl] .auth-quote p{font-weight:700;line-height:1.5}
-.auth-quote cite{display:block;margin-top:14px;font:600 calc(17px * var(--fs,1)) var(--a-sans);font-style:normal;color:var(--gilt-hi)}
+.auth-quote cite{display:block;margin-top:14px;font:600 17px var(--a-sans);font-style:normal;color:var(--gilt-hi)}
 
 /* the form */
 .auth-main{display:grid;place-items:center;padding:clamp(24px,4vw,56px) clamp(16px,4vw,56px)}
@@ -36,37 +36,35 @@
 .auth-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:clamp(24px,4vh,40px)}
 .auth-brand{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;direction:ltr}
 .auth-brand svg{width:24px;height:30px}
-.auth-brand span{font:400 calc(23px * var(--fs,1))/1 "Marcellus",Georgia,serif}
+.auth-brand span{font:400 23px/1 "Marcellus",Georgia,serif}
 .auth-actions{display:flex;align-items:center;gap:10px}
 /* with larger text the bar wraps rather than pushing the form off the screen */
 .auth-main{grid-template-columns:minmax(0,1fr)}
 .auth-card{min-width:0}
 .auth-top{flex-wrap:wrap;row-gap:12px}
 /* on phones the word is clipped, not removed, so the button keeps its name for a screen reader */
-@media(max-width:700px){.auth-actions .ease-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.auth-actions .ease-toggle{padding-inline:10px}}
 .af input::placeholder{color:#6B6150;opacity:1}
-.auth-actions .ease-toggle{border-color:var(--hair);background:#fff;color:var(--ink)}
-.auth-lang{padding:8px 14px;border:1px solid var(--hair);border-radius:999px;background:#fff;color:var(--ink);font:500 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);transition:border-color .2s}
+.auth-lang{padding:8px 14px;border:1px solid var(--hair);border-radius:999px;background:#fff;color:var(--ink);font:500 17px var(--a-sans);cursor:var(--hand,pointer);transition:border-color .2s}
 .auth-lang:lang(ar){font-family:"Noto Sans Arabic",sans-serif}
 .auth-lang:lang(en){font-family:"Source Sans 3",sans-serif}
 .auth-lang:hover{border-color:var(--ink)}
-.auth-card h1{margin:0;font:400 clamp(calc(32px * var(--fs-d,1)),1rem + 1.8vw,42px)/1.1 var(--a-display);letter-spacing:0}
+.auth-card h1{margin:0;font:400 clamp(32px,1rem + 1.8vw,42px)/1.1 var(--a-display);letter-spacing:0}
 [dir=rtl] .auth-card h1{font-weight:700;line-height:1.35}
 .auth-lede{margin:10px 0 0;color:var(--ink-2)}
 .auth-note{margin:14px 0 0;padding:10px 12px;border:1px solid var(--border,#E2DCD0);border-radius:10px;background:var(--surface-2,transparent);color:var(--ink-2)}
 .auth-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:24px 0 22px;padding:4px;border-radius:999px;background:#ECE4D6}
-.auth-tabs button{position:relative;z-index:1;min-height:42px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font:600 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);transition:color .15s}
+.auth-tabs button{position:relative;z-index:1;min-height:42px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font:600 17px var(--a-sans);cursor:var(--hand,pointer);transition:color .15s}
 .auth-tabs button[aria-pressed=true]{color:#EEF1F6}
 .auth-tabs-ink{position:absolute;top:4px;bottom:4px;left:4px;border-radius:999px;background:var(--night);box-shadow:0 8px 18px -10px rgb(14 26 49 / .7)}
 .auth-tabs.is-ready .auth-tabs-ink{transition:transform .24s var(--a-ease),width .24s var(--a-ease)}
 .auth-form{display:grid;gap:14px}
 .af-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .af{display:grid;gap:6px;min-width:0}
-.account-auth.is-first .af,.account-auth.is-first .af-set,.account-auth.is-first .af-rules,.account-auth.is-first .af-forgot-row,.account-auth.is-first .af-check,.account-auth.is-first .auth-submit,.account-auth.is-first .auth-or,.account-auth.is-first .auth-passkey{animation:rise .4s calc(.04s + var(--i,0) * .03s) var(--a-ease) both}
-.af-label{font-size:calc(17px * var(--fs,1));font-weight:600;color:var(--ink)}
+.account-auth.is-first .af,.account-auth.is-first .af-set,.account-auth.is-first .af-rules,.account-auth.is-first .af-forgot-row,.account-auth.is-first .af-check,.account-auth.is-first .auth-submit,.account-auth.is-first .auth-or,.account-auth.is-first .auth-provider{animation:rise .4s calc(.04s + var(--i,0) * .03s) var(--a-ease) both}
+.af-label{font-size:17px;font-weight:600;color:var(--ink)}
 .af-label small{font-weight:400;color:var(--ink-2)}
 .af-box{position:relative;display:flex}
-.af input,.af select{width:100%;min-height:48px;padding:11px 15px;border-radius:14px;border:1px solid var(--hair);background:#fff;color:var(--ink);font:400 calc(17px * var(--fs,1)) var(--a-sans);transition:border-color .2s,box-shadow .2s}
+.af input,.af select{width:100%;min-height:48px;padding:11px 15px;border-radius:14px;border:1px solid var(--hair);background:#fff;color:var(--ink);font:400 17px var(--a-sans);transition:border-color .2s,box-shadow .2s}
 .af select{appearance:none;padding-inline:12px 30px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234A5468' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 9px center/17px;cursor:var(--hand,pointer)}
 [dir=rtl] .af select{background-position:left 9px center}
 .af input:focus,.af select:focus{outline:none;border-color:var(--lapis);box-shadow:0 0 0 4px rgb(42 74 150 / .13)}
@@ -75,17 +73,17 @@
 .af-eye svg{width:19px;height:19px}
 .af-eye:hover,.af-eye[aria-pressed=true]{color:var(--lapis);background:var(--mist)}
 .af-set{margin:4px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--hair);min-width:0}
-.af-set legend{padding:0;font:600 calc(17px * var(--fs,1)) var(--a-sans);color:var(--ink)}
-.af-help{margin:4px 0 12px;font-size:calc(17px * var(--fs,1));line-height:1.5;color:var(--ink-2)}
-.af-set legend small{font-weight:400;font-size:calc(17px * var(--fs,1));color:var(--ink-2)}
+.af-set legend{padding:0;font:600 17px var(--a-sans);color:var(--ink)}
+.af-help{margin:4px 0 12px;font-size:17px;line-height:1.5;color:var(--ink-2)}
+.af-set legend small{font-weight:400;font-size:17px;color:var(--ink-2)}
 .af-born legend{margin-bottom:8px}
 .af-date{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr) minmax(0,1fr);gap:10px}
 /* +961 in front of the phone field; the number reads left to right in both languages */
-.af-box.has-prefix .af-prefix{position:absolute;left:1px;top:1px;bottom:1px;display:grid;place-items:center;padding:0 10px 0 14px;border-radius:13px 0 0 13px;border-right:1px solid var(--hair);background:var(--mist);color:var(--ink-2);font:600 calc(17px * var(--fs,1)) var(--a-sans);pointer-events:none}
+.af-box.has-prefix .af-prefix{position:absolute;left:1px;top:1px;bottom:1px;display:grid;place-items:center;padding:0 10px 0 14px;border-radius:13px 0 0 13px;border-right:1px solid var(--hair);background:var(--mist);color:var(--ink-2);font:600 17px var(--a-sans);pointer-events:none}
 .af-box.has-prefix input{padding-left:calc(32px + 3.2em)}
 .af-box.has-prefix.has-code .af-prefix{display:none}
 .af-box.has-prefix.has-code input{padding-left:15px}
-.af-rules{display:grid;gap:5px;margin:-2px 0 0;padding:0;list-style:none;font-size:calc(17px * var(--fs,1));color:var(--ink-2)}
+.af-rules{display:grid;gap:5px;margin:-2px 0 0;padding:0;list-style:none;font-size:17px;color:var(--ink-2)}
 .af-rules li{display:flex;align-items:center;gap:8px}
 .af-rules svg{width:16px;height:16px;flex:none;padding:2px;border-radius:50%;border:1px solid var(--hair);color:transparent;transition:color .2s,background-color .2s,border-color .2s}
 .af-rules li.is-met{color:var(--ink)}
@@ -94,27 +92,35 @@
 .af-turnstile{min-height:66px}
 .af-turnstile[hidden]{display:none}
 /* a statement to tick (the age check at sign-up): the box sits on the first line of its words, 24px for a thumb */
-.af-check{display:flex;align-items:flex-start;gap:12px;font-size:calc(17px * var(--fs,1));line-height:1.5;color:var(--ink);cursor:var(--hand,pointer)}
+.af-check{display:flex;align-items:flex-start;gap:12px;font-size:17px;line-height:1.5;color:var(--ink);cursor:var(--hand,pointer)}
 .af-check input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:#8A6420;cursor:inherit}
 /* under the password, from its start: Forgot first, then Verify, smaller than the form (owner, 30 November 2026) */
 .af-forgot-row{display:flex;justify-content:flex-start;margin-top:-6px}
-.af-forgot-row .af-link{font-size:calc(14px * var(--fs,1));font-weight:500}
-.af-link{padding:4px 0;border:0;background:none;color:var(--lapis);font:600 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);text-decoration:underline;text-decoration-color:rgb(42 74 150 / .3);text-underline-offset:4px}
+.af-forgot-row .af-link{font-size:14px;font-weight:500}
+.af-link{padding:4px 0;border:0;background:none;color:var(--lapis);font:600 17px var(--a-sans);cursor:var(--hand,pointer);text-decoration:underline;text-decoration-color:rgb(42 74 150 / .3);text-underline-offset:4px}
 .af-link:hover{text-decoration-color:var(--lapis)}
-.af-forgot{padding:14px 16px;border-radius:14px;background:var(--mist);font-size:calc(17px * var(--fs,1));line-height:1.55;color:var(--ink-2)}
+.af-forgot{padding:14px 16px;border-radius:14px;background:var(--mist);font-size:17px;line-height:1.55;color:var(--ink-2)}
 .af-forgot[hidden]{display:none}
 .af-forgot p{margin:0}
 .af-forgot p+a,.af-forgot a+p{margin-top:8px}
 .af-forgot a{display:inline-block;color:var(--lapis);font-weight:600}
-.auth-or{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--ink-2);font-size:calc(15px * var(--fs,1))}
+.auth-or{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--ink-2);font-size:15px}
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--hair)}
-.auth-passkey{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border:1px solid rgb(21 32 58 / .25);border-radius:999px;background:#fff;color:var(--ink);font:600 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);transition:border-color .2s,transform .3s var(--a-ease)}
-.auth-passkey svg{width:20px;height:20px;color:var(--gilt-ink,#80601C)}
-.auth-passkey:hover{border-color:var(--ink);transform:translateY(-1px)}
-.auth-passkey:disabled{opacity:.6;cursor:progress;transform:none}
-.auth-error{margin:0;padding:10px 14px;border-radius:12px;background:rgb(178 58 43 / .08);color:var(--danger);font-weight:600;font-size:calc(17px * var(--fs,1))}
+/* Passkey, Google and Microsoft on one row (owner, 8 December 2026): equal buttons, a logo and the name; they wrap
+   two-and-one or stack on a narrow phone rather than shrinking their words. */
+.auth-providers{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.auth-age-ask{margin-top:12px;padding:14px 16px;border:1px solid var(--hair);border-radius:16px;background:#fff}
+.auth-age-ask p{margin:0 0 10px;font-size:16px;line-height:1.45}
+.auth-age-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.auth-age-actions .auth-submit{margin:0;padding:0 20px;min-height:46px}
+.auth-provider svg{flex:none}
+.auth-provider{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;min-height:50px;padding:0 14px;white-space:nowrap;border:1px solid rgb(21 32 58 / .25);border-radius:999px;background:#fff;color:var(--ink);font:600 17px var(--a-sans);cursor:var(--hand,pointer);transition:border-color .2s,transform .3s var(--a-ease)}
+.auth-provider svg{width:20px;height:20px;color:var(--gilt-ink,#80601C)}
+.auth-provider:hover{border-color:var(--ink);transform:translateY(-1px)}
+.auth-provider:disabled{opacity:.6;cursor:progress;transform:none}
+.auth-error{margin:0;padding:10px 14px;border-radius:12px;background:rgb(178 58 43 / .08);color:var(--danger);font-weight:600;font-size:17px}
 .auth-error[hidden]{display:none}
-.auth-submit{position:relative;overflow:hidden;overflow:clip;min-height:52px;margin-top:6px;border:0;border-radius:999px;background:var(--gilt);color:#1A1306;font:700 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);box-shadow:0 14px 30px -14px rgb(215 165 72 / .9);transition:background-color .25s,transform .35s var(--a-ease)}
+.auth-submit{position:relative;overflow:hidden;overflow:clip;min-height:52px;margin-top:6px;border:0;border-radius:999px;background:var(--gilt);color:#1A1306;font:700 17px var(--a-sans);cursor:var(--hand,pointer);box-shadow:0 14px 30px -14px rgb(215 165 72 / .9);transition:background-color .25s,transform .35s var(--a-ease)}
 .auth-submit::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgb(255 255 255 / .45) 50%,transparent 70%);transform:translateX(-120%);transition:transform .9s var(--a-ease)}
 .auth-submit:hover{background:var(--gilt-hi);transform:translateY(-2px)}
 .auth-submit:hover::after{transform:translateX(120%)}
@@ -143,8 +149,8 @@
   .auth-art::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgb(9 7 6 / .82) 0,rgb(9 7 6 / .5) 48%,rgb(9 7 6 / 0) 78%),linear-gradient(0deg,rgb(9 7 6 / .6),rgb(9 7 6 / 0) 60%)}
   [dir=rtl] .auth-art::after{background:linear-gradient(270deg,rgb(9 7 6 / .82) 0,rgb(9 7 6 / .5) 48%,rgb(9 7 6 / 0) 78%),linear-gradient(0deg,rgb(9 7 6 / .6),rgb(9 7 6 / 0) 60%)}
   .auth-quote{bottom:20px;z-index:1;text-shadow:0 1px 14px rgb(0 0 0 / .7)}
-  .auth-quote p{font-size:calc(24px * var(--fs,1));max-width:70%}
-  .auth-quote cite{margin-top:6px;font-size:calc(17px * var(--fs,1))}
+  .auth-quote p{font-size:24px;max-width:70%}
+  .auth-quote cite{margin-top:6px;font-size:17px}
   .auth-main{place-items:start center}
 }
 @media(max-width:520px){.af-row{grid-template-columns:minmax(0,1fr)}.auth-top{margin-bottom:22px}}
@@ -152,7 +158,7 @@
 @media(min-width:901px) and (max-height:860px){
   .auth-main{padding-block:20px}
   .auth-top{margin-bottom:18px}
-  .auth-card h1{font-size:calc(clamp(30px,1rem + 1.4vw,36px) * var(--fs-d,1))}
+  .auth-card h1{font-size:clamp(30px,1rem + 1.4vw,36px)}
   .auth-lede{margin-top:6px}
   .auth-tabs{margin:16px 0 14px}
   .auth-form{gap:11px}
@@ -168,8 +174,8 @@
 .auth-submit{background:linear-gradient(180deg,rgb(255 247 222 / .5),rgb(255 247 222 / .06) 46%,rgb(96 60 12 / 0) 54%,rgb(96 60 12 / .24)),#D4A24B url("/assets/images/gilt.webp") 0 0/240px 240px;text-shadow:0 1px 0 rgb(255 238 196 / .5);
   box-shadow:inset 0 1px 0 rgb(255 248 226 / .8),inset 0 -1.5px 0 rgb(96 60 12 / .42),inset 0 0 0 1px rgb(128 88 24 / .36),0 14px 30px -14px rgb(215 165 72 / .9)}
 .auth-submit:hover{background:linear-gradient(180deg,rgb(255 250 232 / .68),rgb(255 247 222 / .18) 46%,rgb(96 60 12 / 0) 56%,rgb(96 60 12 / .16)),#DDAE55 url("/assets/images/gilt.webp") 0 0/240px 240px}
-.auth-passkey:active,.auth-lang:active,.auth-tabs button:active,.af-link:active,.auth-back:active{transform:scale(.98)}
-@media(prefers-reduced-motion:reduce){.auth-passkey:active,.auth-lang:active,.auth-tabs button:active,.af-link:active,.auth-back:active{transform:none;filter:brightness(.94)}}
+.auth-provider:active,.auth-lang:active,.auth-tabs button:active,.af-link:active,.auth-back:active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){.auth-provider:active,.auth-lang:active,.auth-tabs button:active,.af-link:active,.auth-back:active{transform:none;filter:brightness(.94)}}
 .auth-submit:active{transform:translateY(0);box-shadow:inset 0 2px 7px rgb(96 60 12 / .38),inset 0 0 0 1px rgb(128 88 24 / .4)}
 .af input,.af select{background-color:#FFFDF8;border-color:var(--field-line);caret-color:#80601C}
 .af input:focus,.af select:focus{border-color:#A57B2C;background-color:#FFFEFA;box-shadow:0 0 0 4px rgb(215 165 72 / .22)}
@@ -183,7 +189,7 @@
   .account-auth :is(a[href],button:not(:disabled),label[for],.af-check,select,[role=tab],input:is([type=checkbox],[type=radio])){cursor:var(--hand)}
 }
 @media(prefers-reduced-motion:reduce){.auth-quote,.account-auth.is-first *{animation:none!important}.auth-tabs-ink,.auth-submit,.auth-submit::after{transition:none!important}}
-@media(hover:none){.auth-passkey:hover,.auth-submit:hover{transform:none}}
+@media(hover:none){.auth-provider:hover,.auth-submit:hover{transform:none}}
 
 /* ---------- A3 (owner, 28 November 2026: "same as the homepage") ----------
    The public site's look: a white page under the gold strip, wine headings in the serif, a photograph of a church
@@ -202,7 +208,7 @@
 .auth-brand svg{color:var(--wine)}
 .auth-card h1{color:var(--wine);font-family:var(--a-display);font-weight:700;line-height:1.12}
 .auth-lede{color:var(--ink-2)}
-.auth-lang,.auth-actions .ease-toggle{border:2px solid var(--hair);border-radius:6px;background:#FFFFFF;color:var(--ink)}
+.auth-lang{border:2px solid var(--hair);border-radius:6px;background:#FFFFFF;color:var(--ink)}
 .auth-lang:hover{border-color:var(--wine)}
 .auth-tabs{border-radius:8px;background:var(--cream)}
 .auth-tabs button{border-radius:6px;color:var(--ink-2)}
@@ -222,9 +228,9 @@
 .auth-submit:hover{background:var(--crimson-d);transform:none}
 .auth-submit::after{display:none}
 .auth-submit:active{box-shadow:none;filter:brightness(.95)}
-.auth-passkey{min-height:52px;border:2px solid var(--wine);border-radius:6px;color:var(--wine)}
-.auth-passkey svg{color:var(--wine)}
-.auth-passkey:hover{border-color:var(--wine);background:var(--mist);transform:none}
+.auth-provider{min-height:52px;border:2px solid var(--wine);border-radius:6px;color:var(--wine)}
+.auth-provider svg{color:var(--wine)}
+.auth-provider:hover{border-color:var(--wine);background:var(--mist);transform:none}
 .auth-back{color:var(--wine);text-decoration-color:rgb(122 31 46 / .35)}
 .auth-back:hover{text-decoration-color:var(--wine)}
 .account-auth :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -232,9 +238,8 @@
 @media(pointer:fine){.account-auth{cursor:auto}}
 @media(max-width:900px){.auth-art{background-position:center 40%}.auth-art::after{display:none}}
 .af-forgot-row{flex-wrap:wrap;gap:10px 20px}
-.auth-passkey+.auth-passkey{margin-top:10px}
 /* room under the sign-in buttons: the provider note, the way back, and the terms each stand apart (owner, 29 November 2026) */
-.auth-passkey ~ .af-help{margin-top:12px}
+.auth-providers ~ .af-help, .auth-age-ask ~ .af-help{margin-top:12px}
 .auth-back{margin-top:24px}
 .auth-back + .auth-legal{margin-top:14px}
 /* Terms of use and Privacy policy read as real links (owner, 2 December 2026) */
@@ -244,6 +249,6 @@
 .af-verify{display:grid;gap:8px}
 .af-verify-note{margin:0 0 6px}
 .af-with-link{position:relative}
-.af-with-link > .af-side{position:absolute;top:0;inset-inline-end:0;padding:0;font-size:calc(14px * var(--fs,1));font-weight:500;line-height:calc(17px * var(--fs,1) * 1.5)}
+.af-with-link > .af-side{position:absolute;top:0;inset-inline-end:0;padding:0;font-size:14px;font-weight:500;line-height:25.5px}
 .auth-form:has(.af-verify) .auth-submit{margin-top:0}
 .af-verify-back{margin:0}

@@ -319,7 +319,7 @@ export function PublicApp({ initialLang }) {
       <a className="skip-link" href="#app">
         {L('Skip to content', 'انتقل إلى المحتوى')}
       </a>
-      <Header L={L} lang={lang} onToggleLang={toggleLanguage} reading={view !== 'home'} />
+      <Header L={L} lang={lang} onToggleLang={toggleLanguage} />
       <main id="app" tabIndex="-1" aria-busy={!ready}>
         {!online && normal ? (
           <div className="wrap load-notice" role="status">

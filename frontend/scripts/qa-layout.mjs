@@ -95,7 +95,7 @@ function scan([minGap, textGap]) {
         iy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       // two buttons need a clear gap between them (8 px); other controls at least minGap
       const buttons =
-        a.el.matches('.btn,.auth-passkey,.auth-submit') && b.el.matches('.btn,.auth-passkey,.auth-submit');
+        a.el.matches('.btn,.auth-provider,.auth-submit') && b.el.matches('.btn,.auth-passkey,.auth-submit');
       const need = buttons ? Math.max(8, minGap) : minGap;
       let kind = '',
         gap = 0;

@@ -1,8 +1,7 @@
 /* The public site's header and footer (design A3): one white bar with the brand, the homepage's sections,
-   the text size, the language and Sign in, a menu on narrow screens; a simple dark footer of links.
+   the language and Sign in (no text-size control: owner, 8 December 2026), a menu on narrow screens; a simple dark footer of links.
    Main exports: Header, Footer, BrandArch. */
 import { useEffect, useState } from 'react';
-import { EasyReading } from '../../reading/EasyReading.jsx';
 import { A3Icon } from './a3.jsx';
 
 const COPY = {
@@ -54,7 +53,7 @@ function LanguageButton({ L, lang, onToggle, ...props }) {
   );
 }
 
-export function Header({ L, lang, onToggleLang, reading = true }) {
+export function Header({ L, lang, onToggleLang }) {
   const T = key => L(...COPY[key]);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -90,13 +89,6 @@ export function Header({ L, lang, onToggleLang, reading = true }) {
           ))}
         </nav>
         <div className="header-actions">
-          {/* not on the home page (owner, 2 December 2026); the other pages and sign-in keep the text size */}
-          {reading ? (
-            <>
-              <EasyReading lang={lang} />
-              <span className="tool-sep" aria-hidden="true"></span>
-            </>
-          ) : null}
           <LanguageButton id="lang" className="tool" L={L} lang={lang} onToggle={onToggleLang} />
           <a className="btn btn-red sign-in" href="index.html">
             <A3Icon name="person" />

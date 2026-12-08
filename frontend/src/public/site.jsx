@@ -297,6 +297,5 @@ export function Monogram({ name }) {
   );
 }
 
-/* With reduced motion (the system's, or Simple view) nothing glides. */
-export const still = () =>
-  matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-simple');
+/* With the system's reduced motion nothing glides. */
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -34,7 +34,7 @@ test('public pages and the sign-in page set only the necessary cookie and contac
   for (const cookie of cookies)
     expect([cookie.httpOnly, cookie.secure, cookie.sameSite]).toEqual([true, true, 'Strict']);
   const stored = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
-  expect(stored.filter(key => !['pl-lang', 'pl-text', 'pl-simple', 'pl-rail'].includes(key))).toEqual([]);
+  expect(stored.filter(key => !['pl-lang', 'pl-rail'].includes(key))).toEqual([]);
   expect(state.problems, state.problems.join('\n')).toEqual([]);
 });
 

@@ -1,8 +1,7 @@
 /* The public site's design (A3, agreed with Colin on 26 November 2026): a white page, wine headings in a serif,
    colour only on the small components (cards in rose, gold, sage and sky), photographs for the hero and the
    request band, and few animations. This file holds the tokens, the base, the header and footer, and the
-   components every page shares; a3-pages.css holds what one page uses. Sizes are in em from the body, so the
-   text-size control (html[data-text], reading.css) scales everything. */
+   components every page shares; a3-pages.css holds what one page uses. Sizes are in em from the body. */
 
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-ext-wght-normal.woff2") format("woff2");font-weight:200 900;font-style:normal;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -16,7 +15,7 @@
 /* ---------- base ---------- */
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-padding-top:calc(var(--header) + 12px);-webkit-text-size-adjust:100%}
-body{margin:0;background:#FFFFFF;color:var(--ink);font-family:var(--sans);font-size:calc(18px * var(--fs,1));line-height:1.6;overflow-wrap:break-word}
+body{margin:0;background:#FFFFFF;color:var(--ink);font-family:var(--sans);font-size:18px;line-height:1.6;overflow-wrap:break-word}
 [lang=ar] body,body:lang(ar){font-family:var(--arabic);line-height:1.7}
 a{color:var(--wine)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -162,22 +161,7 @@ fieldset{margin:0;padding:0;border:0;min-width:0}
 .mobile-nav{display:flex;flex-direction:column;padding:8px 16px 18px;border-top:1px solid var(--card-line);background:#FFFFFF}
 .mobile-nav a{display:flex;align-items:center;min-height:56px;border-bottom:1px solid var(--card-line);color:var(--ink);font-size:1.1em;font-weight:600;text-decoration:none}
 .mobile-nav a:last-child{border-bottom:0}
-/* the text-size control (reading/EasyReading.jsx), in the header's quiet style */
-.site-header .ease-toggle{min-height:48px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink);font:600 1em/1 var(--sans)}
-[lang=ar] .site-header .ease-toggle{font-family:var(--arabic)}
-.site-header .ease-glyph{font-family:var(--serif);font-weight:700}
-.site-header .ease-toggle[aria-expanded=true]{background:var(--hover);color:var(--wine)}
-.site-header .ease-panel{border-color:var(--line-2);border-top:3px solid var(--gold);border-radius:8px;box-shadow:0 14px 32px rgb(34 26 20 / .22);color:var(--ink)}
-.site-header .ease-title{font-family:var(--serif);font-weight:700;color:var(--wine)}
-[lang=ar] .site-header .ease-title{font-family:var(--arabic)}
-.site-header .ease-sizes button{border-color:var(--line-2);border-radius:8px;color:var(--ink)}
-.site-header .ease-sizes button[aria-pressed=true]{border-color:var(--wine);background:var(--wine);color:#FFFFFF;box-shadow:none}
-.site-header .ease-a{font-family:var(--serif)}
-.site-header .ease-simple{border-color:var(--line-2);border-radius:8px}
-.site-header .ease-simple input{accent-color:var(--wine)}
-.site-header .ease-toggle:focus-visible,.site-header .ease-sizes button:focus-visible,.site-header .ease-simple:focus-within{outline:3px solid var(--ink);outline-offset:3px}
 @media(max-width:1140px){.desktop-nav{display:none}.menu-toggle{display:flex}.header-actions{margin-inline-start:auto}}
-@media(max-width:1360px){html[data-text="2"] .desktop-nav,html[data-text="3"] .desktop-nav{display:none}html[data-text="2"] .menu-toggle,html[data-text="3"] .menu-toggle{display:flex}html[data-text="2"] .header-actions,html[data-text="3"] .header-actions{margin-inline-start:auto}}
 
 /* ---------- footer ---------- */
 .site-footer{background:var(--night);color:var(--cream)}
@@ -228,7 +212,7 @@ body.is-ready .page-loader{opacity:0;visibility:hidden}
   .btn-ghost:hover{background:rgb(255 255 255 / .14);color:#FFFFFF}
   .btn-cream:hover{background:rgb(240 215 155 / .16);color:#FFFFFF}
   .arrow:hover:not(:disabled){background:var(--rose)}
-  .tool:hover,.site-header .ease-toggle:hover{background:#EADFCB;color:var(--wine)}
+  .tool:hover{background:#EADFCB;color:var(--wine)}
   .desktop-nav a:hover{border-bottom-color:var(--wine);color:var(--wine)}
   .footer-links a:hover,.footer-links button:hover{color:var(--gold-cream);text-decoration:underline}
   .dd-btn:hover{border-color:var(--wine)}
@@ -249,8 +233,7 @@ body.is-ready .page-loader{opacity:0;visibility:hidden}
   .brand{font-size:1.2em}
   .brand svg{width:24px;height:30px}
   .sign-in{display:none}
-  .site-header .ease-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .tool,.site-header .ease-toggle{padding:0 8px}
+  .tool{padding:0 8px}
   .tool-sep{display:none}
   .fs{padding:20px}
   .panel{padding:26px 20px}

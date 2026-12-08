@@ -148,9 +148,15 @@ test('Google sign-up: a double press posts once and reaches Google', async ({ pa
     if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/auth/external/google/sign-up') posts.push(r);
   });
   await page.goto(M.baseUrl + '/index.html?signup');
-  const button = page.locator('[data-external="google"]');
-  await expect(button).toBeVisible();
-  await page.locator('[data-age]').check(); // accounts are for 13 and over (the API refuses sign-up without it)
+  const googleButton = page.locator('[data-external="google"]');
+  await expect(googleButton).toBeVisible();
+  // Passkey (sign-in only), Google and Microsoft sit on one row, logo and name only.
+  await expect(googleButton).toHaveText('Google');
+  await expect(googleButton).toHaveAccessibleName('Sign up with Google');
+  // Without the email form's box ticked, Google asks the 13+ question once, in one tap (the API refuses sign-up without it).
+  await googleButton.click();
+  const button = page.locator('[data-age-confirm]');
+  await expect(button).toBeFocused();
   if (M.turnstile) await turnstileToken(page);
   const google = page.waitForRequest(r => new URL(r.url()).host === 'accounts.google.com', { timeout: 30000 });
   await button.dblclick();

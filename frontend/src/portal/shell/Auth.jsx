@@ -23,7 +23,6 @@ import {
   postToProvider
 } from '../model/account.js';
 import { mountTurnstile } from '../../lib/turnstile.js';
-import { EasyReading } from '../../reading/EasyReading.jsx';
 
 /* What a provider round trip that did not sign anyone in came back with (ExternalSignInController.Complete). */
 export const externalMessage = status =>
@@ -98,6 +97,41 @@ const Key = () => (
     <path d="M12 12h9m-3 0v3m-3-3v2" />
   </svg>
 );
+/* The providers' own marks, as their sign-in branding guides draw them: Google's four-colour G and Microsoft's four squares. */
+const PROVIDER_NAMES = { google: 'Google', microsoft: 'Microsoft' };
+function ProviderLogo({ provider }) {
+  if (provider === 'google')
+    return (
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" className="auth-logo">
+        <path
+          fill="#EA4335"
+          d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+        />
+        <path
+          fill="#4285F4"
+          d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+        />
+        <path
+          fill="#FBBC05"
+          d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+        />
+        <path
+          fill="#34A853"
+          d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+        />
+      </svg>
+    );
+  if (provider === 'microsoft')
+    return (
+      <svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" className="auth-logo">
+        <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+        <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+        <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+        <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+      </svg>
+    );
+  return null;
+}
 const Tick = () => (
   <svg
     viewBox="0 0 24 24"
@@ -164,15 +198,22 @@ export function Auth({ enter, error = '', onLanguage }) {
     }
   });
   const [pass, setPass] = useState({ password: '', again: '' });
+  const [ageAsk, setAgeAsk] = useState(''); // the provider waiting for a 13+ confirmation on the sign-up tab
   const form = useRef(null),
     tabs = useRef(null),
     ink = useRef(null),
     box = useRef(null),
-    check = useRef(null);
+    check = useRef(null),
+    ageConfirm = useRef(null);
   const up = tab === 'signup',
     v = state.values,
     passkeys = features.passkeys && passkeysSupported();
   state.shown = true;
+  /* the age question takes the focus when it opens, and closes when the tab changes */
+  useEffect(() => {
+    if (ageAsk) ageConfirm.current?.focus();
+  }, [ageAsk]);
+  useEffect(() => setAgeAsk(''), [tab]);
   useEffect(() => {
     let live = true;
     loadCapabilities().then(c => live && setFeatures(featuresOf(c)));
@@ -295,9 +336,16 @@ export function Auth({ enter, error = '', onLanguage }) {
   /* Google or Microsoft, to sign in or (on the sign-up tab) to make an account: a real form post the browser
      follows to the provider, which sends the person back here (?external=...). The bot-check token rides in the form. */
   /* One press only: the buttons stay disabled while the browser leaves (the check's token works once). */
-  const continueWithProvider = async provider => {
+  /* On the sign-up tab, Google and Microsoft give no age (Google's sign-in token has no birthdate; its birthday needs a
+     sensitive extra permission and is self-entered; Microsoft has no reliable claim), so a person who has not ticked
+     the box confirms 13+ with one tap in a small question under the buttons. The API still refuses without it. */
+  const continueWithProvider = async (provider, ageConfirmed = false) => {
     if (busy.provider) return;
-    if (up && !ageTicked()) return setAlert(ageNeeded());
+    if (up && !ageConfirmed && !ageTicked()) {
+      setAlert('');
+      setAgeAsk(provider);
+      return;
+    }
     if (pending()) return setAlert(notChecked());
     setAlert('');
     setBusy(b => ({ ...b, provider: true }));
@@ -578,7 +626,6 @@ export function Auth({ enter, error = '', onLanguage }) {
                 <span>ParishLife</span>
               </a>
               <div className="auth-actions">
-                <EasyReading lang={isAr() ? 'ar' : 'en'} />
                 <button
                   type="button"
                   className="auth-lang"
@@ -887,43 +934,71 @@ export function Auth({ enter, error = '', onLanguage }) {
                 <div className="auth-or" style={{ '--i': n++ }}>
                   <span>{t('or', 'أو')}</span>
                 </div>
-                {!up && passkeys ? (
-                  <button
-                    type="button"
-                    className="auth-passkey"
-                    data-passkey
-                    style={{ '--i': n++ }}
-                    disabled={busy.passkey || busy.provider}
-                    onClick={signInWithKey}
-                  >
-                    <Key />
-                    <span>{t('Sign in with a passkey', 'الدخول بمفتاح مرور')}</span>
-                  </button>
+                {/* One row: Passkey | Google | Microsoft, each a logo and its name (owner, 8 December 2026); the full
+                    action is the button's accessible name. Narrow screens wrap the row rather than shrinking it. */}
+                <div className="auth-providers" data-providers style={{ '--i': n++ }}>
+                  {!up && passkeys ? (
+                    <button
+                      type="button"
+                      className="auth-provider"
+                      data-passkey
+                      aria-label={t('Sign in with a passkey', 'الدخول بمفتاح مرور')}
+                      disabled={busy.passkey || busy.provider}
+                      onClick={signInWithKey}
+                    >
+                      <Key />
+                      <span>{t('Passkey', 'مفتاح مرور')}</span>
+                    </button>
+                  ) : null}
+                  {features.external.map(provider => {
+                    const name = PROVIDER_NAMES[provider] || provider;
+                    return (
+                      <button
+                        type="button"
+                        className="auth-provider"
+                        data-external={provider}
+                        key={provider}
+                        aria-label={
+                          up
+                            ? t(`Sign up with ${name}`, `إنشاء حساب عبر ${name}`)
+                            : t(`Sign in with ${name}`, `الدخول عبر ${name}`)
+                        }
+                        aria-expanded={up && ageAsk === provider ? true : undefined}
+                        disabled={busy.provider}
+                        aria-busy={busy.provider}
+                        onClick={() => continueWithProvider(provider)}
+                      >
+                        <ProviderLogo provider={provider} />
+                        <span>{name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {up && ageAsk ? (
+                  <div className="auth-age-ask" role="group" aria-labelledby="auth-age-ask" data-age-ask={ageAsk}>
+                    <p id="auth-age-ask">
+                      {t(
+                        `ParishLife accounts are for people 13 or older. ${PROVIDER_NAMES[ageAsk] || ageAsk} does not tell us your age, so please confirm it.`,
+                        `حسابات ParishLife لمن هم في الثالثة عشرة أو أكثر. لا يخبرنا ${PROVIDER_NAMES[ageAsk] || ageAsk} بعمرك، فأكّده من فضلك.`
+                      )}
+                    </p>
+                    <div className="auth-age-actions">
+                      <button
+                        type="button"
+                        className="auth-submit"
+                        data-age-confirm
+                        ref={ageConfirm}
+                        disabled={busy.provider}
+                        onClick={() => continueWithProvider(ageAsk, true)}
+                      >
+                        {t("I'm 13 or older, continue", 'عمري ١٣ سنة أو أكثر، تابع')}
+                      </button>
+                      <button type="button" className="af-link" disabled={busy.provider} onClick={() => setAgeAsk('')}>
+                        {t('Cancel', 'إلغاء')}
+                      </button>
+                    </div>
+                  </div>
                 ) : null}
-                {features.external.map(provider => (
-                  <button
-                    type="button"
-                    className="auth-passkey"
-                    data-external={provider}
-                    key={provider}
-                    style={{ '--i': n++ }}
-                    disabled={busy.provider}
-                    aria-busy={busy.provider}
-                    onClick={() => continueWithProvider(provider)}
-                  >
-                    <span>
-                      {provider === 'google'
-                        ? up
-                          ? t('Sign up with Google', 'إنشاء حساب عبر Google')
-                          : t('Continue with Google', 'المتابعة عبر Google')
-                        : provider === 'microsoft'
-                          ? up
-                            ? t('Sign up with Microsoft', 'إنشاء حساب عبر Microsoft')
-                            : t('Continue with Microsoft', 'المتابعة عبر Microsoft')
-                          : provider}
-                    </span>
-                  </button>
-                ))}
                 {features.external.length ? (
                   <p className="af-help">
                     {up
