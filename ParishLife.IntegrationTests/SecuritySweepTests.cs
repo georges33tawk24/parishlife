@@ -142,6 +142,8 @@ public class SecuritySweepTests
     {
         await using var f = new LocalBackendFixture();
         await f.InitializeAsync();
+        // The HTTP host below runs on the real clock: the scenario's one-month coverage must start today, not on the fixture's fixed date.
+        f.Clock.Now = DateTimeOffset.UtcNow;
         var s = await MinistryScenario.CreateAsync(f);
         var publisher = await f.CreateVerifiedStaffAsync();
         f.As(f.FirstAdmin);
