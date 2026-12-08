@@ -2,7 +2,7 @@
    tasks, milestones and resources. */
 import { Fragment } from 'react';
 import { Select } from '../../ui/components.jsx';
-import { css, nodesOr } from '../../ui/html.js';
+import { nodesOr } from '../../ui/html.js';
 import { t, isAr, fmtDate, fmtLong } from '../../../lib/i18n.js';
 import { is, S, bus } from '../../model/store.js';
 import {
@@ -306,7 +306,7 @@ function groupDetail(id, tab) {
               <span className="sep">/</span>
               <span>{L(g.name, g.ar)}</span>
             </nav>{' '}
-            <h1 style={{ font: '600 26px/34px var(--sans)', letterSpacing: '-.02em' }}>
+            <h1 className="u-title-lg u-tight">
               {L(g.name, g.ar)}{' '}
               <Pill
                 label={L(
@@ -470,10 +470,8 @@ function groupDetail(id, tab) {
                 recorded = counts.present + counts.excused + counts.absent;
               return (
                 <>
-                  <div className="row" style={{ gap: '12px', alignItems: 'baseline' }}>
-                    <b style={{ font: '600 24px/30px var(--sans)' }}>
-                      {recorded ? Math.round((counts.present / recorded) * 100) + '%' : '—'}
-                    </b>{' '}
+                  <div className="row u-gap-12 u-baseline">
+                    <b className="u-title-xl">{recorded ? Math.round((counts.present / recorded) * 100) + '%' : '—'}</b>{' '}
                     <span className="t-caption dim">
                       {L('present among recorded statuses', 'حاضر من الحالات المسجّلة')}
                     </span>
@@ -493,8 +491,8 @@ function groupDetail(id, tab) {
     ),
     roster: () => (
       <>
-        <div className="toolbar" style={{ margin: '16px 0', gap: '8px', flexWrap: 'wrap' }}>
-          <div className="search" style={{ maxWidth: '300px' }}>
+        <div className="toolbar u-mx-0 u-mt-16 u-mb-16 u-gap-8 u-wrap">
+          <div className="search u-maxw-300">
             <Icon name="search" size={16} />
             <input
               className="input"
@@ -504,7 +502,7 @@ function groupDetail(id, tab) {
               aria-label={L('Search members', 'البحث عن الأعضاء')}
             />
           </div>{' '}
-          <Select data-roster-filter="" aria-label={L('Filter roster', 'تصفية اللائحة')} style={{ maxWidth: '230px' }}>
+          <Select utility="u-maxw-230" data-roster-filter="" aria-label={L('Filter roster', 'تصفية اللائحة')}>
             <option value="all">{L('All roles', 'كل الأدوار')}</option>
             <option value="leaders">{L('People in charge', 'المسؤولون')}</option>
             <option value="members">{L('Members', 'الأعضاء')}</option>
@@ -735,7 +733,7 @@ function groupDetail(id, tab) {
         <div className="stack u-gap-16">
           <Panel title={L('Announcements', 'الإعلانات')}>
             <C.RichText body="" />{' '}
-            <button className="btn btn-primary btn-dense" style={{ margin: '12px 0' }} data-act="post-add">
+            <button className="btn btn-primary btn-dense u-mx-0 u-mt-12 u-mb-12" data-act="post-add">
               {L('Post', 'نشر')}
             </button>
             <div className="divider" />
@@ -744,7 +742,7 @@ function groupDetail(id, tab) {
                 <div className="row u-gap-12">
                   <Avatar p={person(p.by)} cls="avatar-sm" />{' '}
                   <span>
-                    <b style={{ font: '500 13px/18px var(--sans)' }}>{isAr() ? person(p.by).ar : person(p.by).lat}</b>{' '}
+                    <b className="u-meta">{isAr() ? person(p.by).ar : person(p.by).lat}</b>{' '}
                     <small className="t-caption dim u-block">{fmtDate(p.at)}</small>
                   </span>
                 </div>{' '}
@@ -855,13 +853,7 @@ function groupDetail(id, tab) {
                       ) : (
                         ''
                       )}
-                      {r.description ? (
-                        <p className="t-caption dim" style={{ margin: '8px 0' }}>
-                          {r.description}
-                        </p>
-                      ) : (
-                        ''
-                      )}{' '}
+                      {r.description ? <p className="t-caption dim u-mx-0 u-mt-8 u-mb-8">{r.description}</p> : ''}{' '}
                       <div className="row u-gap-8 u-wrap">
                         <C.IconBtn ico="edit" label={L('Edit', 'تعديل')} data-resource-edit={r.id} />
                         <C.IconBtn ico="trash" label={L('Delete', 'حذف')} data-resource-delete={r.id} />
@@ -880,7 +872,7 @@ function groupDetail(id, tab) {
             <p className="help">{L('No matching resources.', 'لا موارد مطابقة.')}</p>
           )}
         </Paged>{' '}
-        <h3 style={{ margin: '24px 0 10px' }}>{L('Loans', 'الإعارات')}</h3>{' '}
+        <h3 className="u-mx-0 u-mt-24 u-mb-8">{L('Loans', 'الإعارات')}</h3>{' '}
         <Table
           cols={[
             { label: L('Item', 'الصنف') },
@@ -975,7 +967,7 @@ function groupDetail(id, tab) {
                     <Icon name={tk.kind === 'note' ? 'notes' : 'check'} size={17} />
                   </button>
                   <span className="grow">
-                    <b style={css(tk.done ? 'text-decoration:line-through' : '')}>{L(tk.what, tk.whatAr || tk.what)}</b>
+                    <b className={tk.done ? 'u-strike' : undefined}>{L(tk.what, tk.whatAr || tk.what)}</b>
                     <small>
                       {tk.kind === 'note' ? L('Note', 'ملاحظة') : L('Task', 'مهمة')}
                       {tk.due ? ` · ${L('Due', 'حتى')} ${fmtDate(tk.due)}` : ''}
@@ -1025,7 +1017,7 @@ function groupDetail(id, tab) {
         ) : (
           ''
         )}
-        <div className="toolbar" style={{ margin: '16px 0' }}>
+        <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
           <span className="t-caption dim">
             {d.milestones.length} {L('milestones', 'محطات')}
           </span>{' '}
@@ -1042,7 +1034,7 @@ function groupDetail(id, tab) {
           </button>
         </div>{' '}
         {d.roster.length && d.milestones.length ? (
-          <details className="panel formation-progress" style={{ margin: '12px 0' }}>
+          <details className="panel formation-progress u-mx-0 u-mt-12 u-mb-12">
             <summary className="panel-h">
               <b>{L('Member progress', 'تقدّم الأعضاء')}</b>
               <span className="more">
@@ -1124,7 +1116,7 @@ function groupDetail(id, tab) {
                           )}
                         </div>
                       ))}
-                    <div className="row" style={{ gap: '8px', flexWrap: 'wrap', margin: '10px 0' }}>
+                    <div className="row u-gap-8 u-wrap u-mx-0 u-mt-8 u-mb-8">
                       <Pill label={`${names.length} ${L('named completions', 'إنجازات بالأسماء')}`} tone="success" />{' '}
                       {m.legacyCount ? (
                         <Pill
@@ -1180,7 +1172,7 @@ function groupDetail(id, tab) {
       </>
     ),
     history: () => (
-      <div style={{ maxWidth: '720px' }}>
+      <div className="u-maxw-720">
         <Panel title={L('Membership and leadership history', 'سجل العضوية والمسؤوليات')}>
           <div className="timeline">
             {d.history.map(([en, ar, when], i) => (
@@ -1481,19 +1473,8 @@ groups.mount = host => {
       ),
       body: (
         <>
-          <div style={{ display: 'grid', placeItems: 'center', padding: '8px 0' }}>
-            <div
-              style={{
-                width: '150px',
-                height: '150px',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--r-card)',
-                display: 'grid',
-                placeItems: 'center',
-                background: 'var(--muted)',
-                color: 'var(--text-3)'
-              }}
-            >
+          <div className="u-grid u-place-center u-py-8 u-px-0">
+            <div className="u-w-150 u-h-150 u-bordered u-r-card u-grid u-place-center u-bg-muted u-text-3">
               <Icon name="qr" size={64} />
             </div>
           </div>{' '}

@@ -132,7 +132,7 @@ function SectionEditor({ portalKey, apiKey }) {
         </p>
       ) : null}
       {LANGUAGES.map(lang => (
-        <fieldset key={lang} className="formrow" disabled={waiting} style={{ border: 0, padding: 0 }}>
+        <fieldset key={lang} className="formrow u-border-0 u-p-0" disabled={waiting}>
           <span className="label">{L(...LANGUAGE_NAMES[lang])}</span>
           <input
             className="input"

@@ -80,7 +80,7 @@ export function volunteers(tab = '') {
           title={L('Ministry volunteers', 'متطوعو الخدمة')}
           sub={L('Members and attendance in the groups you lead.', 'الأعضاء والحضور في المجموعات التي تقودها.')}
         />
-        <div className="stats" style={{ margin: '20px 0' }}>
+        <div className="stats u-mx-0 u-mt-16 u-mb-16">
           <Stat k={L('Members', 'الأعضاء')} v={unique.length} d={L('across my groups', 'في مجموعاتي')} />{' '}
           <Stat k={L('Groups', 'المجموعات')} v={managed.length} d={L('I lead', 'أقودها')} />{' '}
           <Stat k={L('Meetings held', 'اجتماعات أُقيمت')} v={held.length} d={L('across my groups', 'في مجموعاتي')} />
@@ -214,7 +214,7 @@ export function volunteers(tab = '') {
               rows={VOLUNTEERS.map(v => ({
                 cells: [
                   <Who p={person(v.p)} />,
-                  <span className="row" style={{ gap: '4px', flexWrap: 'wrap' }}>
+                  <span className="row u-gap-4 u-wrap">
                     {(isAr() ? v.skillsAr : v.skills).map((s, i) => (
                       <span key={i} className="chip">
                         {s}
@@ -288,9 +288,9 @@ export function volunteers(tab = '') {
             <section key={i} className="panel">
               <div className="panel-b">
                 <div className="row u-gap-12 u-wrap">
-                  <div style={{ flex: 1, minWidth: '200px' }}>
-                    <b style={{ font: '600 15px/21px var(--sans)' }}>{L(s.what, s.whatAr)}</b>{' '}
-                    <div className="t-caption dim" style={{ marginTop: '3px' }}>
+                  <div className="u-grow u-minw-200">
+                    <b className="u-strong">{L(s.what, s.whatAr)}</b>{' '}
+                    <div className="t-caption dim u-mt-4">
                       {L('closes', 'يقفل')} {fmtDate(s.deadline)}
                     </div>
                   </div>{' '}
@@ -370,7 +370,7 @@ export function volunteers(tab = '') {
   return (
     <>
       {head}
-      <div className="stats" style={{ margin: '20px 0 24px' }}>
+      <div className="stats u-mx-0 u-mt-16 u-mb-24">
         <Stat k={L('Upcoming places', 'المراكز القادمة')} v={places.length} d={L('roles to fill', 'أدوار للتغطية')} />{' '}
         <Stat
           k={L('Confirmed', 'مؤكَّد')}

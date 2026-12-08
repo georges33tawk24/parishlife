@@ -40,7 +40,7 @@ export function audit() {
         )}
       />{' '}
       <div className="toolbar">
-        <div className="grow" style={{ maxWidth: '300px' }}>
+        <div className="grow u-maxw-300">
           <C.SearchClear ph={L('Action', 'الإجراء')} id="asearch" data-find="" />
         </div>{' '}
         <C.BGroup

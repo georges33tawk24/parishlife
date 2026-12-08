@@ -46,7 +46,7 @@ function LinkBody({ result, href }) {
               'لم يُرسل بريد من هنا: أرسل إليه هذا الرابط بنفسك (واتساب أو بريد).'
             )}
       </p>
-      <ul style={{ margin: '0 0 16px', paddingInlineStart: 20, display: 'grid', gap: 4 }}>
+      <ul className="u-mx-0 u-mt-0 u-mb-16 u-ps-16 u-grid u-gap-4">
         <li>
           {L(
             'They open the link and sign up with this email and their own password.',
@@ -64,17 +64,15 @@ function LinkBody({ result, href }) {
           <input
             ref={field}
             id="staff-invite-link"
-            className="value"
+            className="value u-border-0 u-bg-none u-min0 u-mono-sm"
             readOnly
             dir="ltr"
             value={href}
             onClick={e => e.target.select()}
-            style={{ border: 0, background: 'none', minWidth: 0, font: '400 13px/1 var(--mono)' }}
           />
           <button
             type="button"
-            className="iconbtn"
-            style={{ alignSelf: 'center', marginInlineEnd: 4 }}
+            className="iconbtn u-self-center u-me-4"
             aria-label={L('Copy the link', 'نسخ الرابط')}
             title={L('Copy the link', 'نسخ الرابط')}
             onClick={copy}

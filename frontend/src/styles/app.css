@@ -449,6 +449,11 @@ html[lang="ar"] .formrow:has(> .input[data-suggested])::after{content:"تهجئ�
 .attendance-table .attendance-name{position:sticky;inset-inline-start:0;z-index:1;min-width:180px;max-width:260px;background:var(--surface)}
 .attendance-table thead .attendance-name{z-index:3;background:var(--muted)}
 .attendance-table .attendance-cell{min-width:118px}
+/* Meeting columns are centred dates; member rows are separated by a top rule; tick cells sit tight. */
+.attendance-table thead th:not(.attendance-name){min-width:138px;padding:8px;text-align:center}
+.attendance-table thead .attendance-name{min-width:200px;padding:10px}
+.attendance-table tbody .attendance-name{padding:9px 10px;border-top:1px solid var(--border)}
+.attendance-table tbody td{padding:4px;border-top:1px solid var(--border);text-align:center}
 .attendance-table tbody tr:hover .attendance-name,.attendance-table tbody tr:hover td{background:var(--primary-subtle)}
 @media (max-width:700px){.attendance-table .attendance-name{min-width:140px;max-width:180px}.attendance-table .attendance-cell{min-width:104px}}
 

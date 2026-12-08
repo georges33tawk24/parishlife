@@ -870,9 +870,7 @@ export function facilities(tab = '') {
         {head}
         <div className="tabbody">
           <Notice area="facilities" />
-          <h3 className="t-ui" style={{ margin: '4px 0 10px' }}>
-            {L('Planned maintenance', 'الصيانة المقرّرة')}
-          </h3>
+          <h3 className="t-ui u-mx-0 u-mt-4 u-mb-8">{L('Planned maintenance', 'الصيانة المقرّرة')}</h3>
           <Table
             cols={[
               { label: L('Room', 'القاعة') },
@@ -931,13 +929,11 @@ export function facilities(tab = '') {
               />
             }
           />{' '}
-          <button className="btn btn-secondary" style={{ margin: '16px 0 24px' }} id="newblock">
+          <button className="btn btn-secondary u-mx-0 u-mt-16 u-mb-24" id="newblock">
             <Icon name="plus" size={17} />
             {L('Plan maintenance', 'تقرير صيانة')}
           </button>
-          <h3 className="t-ui" style={{ margin: '4px 0 10px' }}>
-            {L('Out of service', 'خارج الخدمة')}
-          </h3>
+          <h3 className="t-ui u-mx-0 u-mt-4 u-mb-8">{L('Out of service', 'خارج الخدمة')}</h3>
           <Table
             cols={[
               { label: L('Room', 'القاعة') },
@@ -1090,21 +1086,12 @@ export function facilities(tab = '') {
     return (
       <section key={i} className="panel">
         <div className="panel-b">
-          <div
-            style={{
-              height: '96px',
-              margin: '-24px -24px 16px',
-              background: 'linear-gradient(135deg,var(--primary-subtle),var(--muted))',
-              display: 'grid',
-              placeItems: 'center',
-              color: 'var(--primary)'
-            }}
-          >
+          <div className="room-banner">
             <Icon name="rooms" size={30} />
           </div>{' '}
           <div className="row u-gap-12 u-top">
             <div className="u-grow u-min0">
-              <b style={{ display: 'block', font: '600 16px/22px var(--sans)' }}>{L(v.name, v.ar)}</b>{' '}
+              <b className="u-block u-title-sm">{L(v.name, v.ar)}</b>{' '}
               <small className="t-caption dim">
                 {L(v.kind, v.kindAr)} · {L('seats', 'يتّسع لـ')} <span className="tnum">{v.cap}</span>
               </small>
@@ -1121,20 +1108,11 @@ export function facilities(tab = '') {
           {v.desc ? <p className="t-caption dim u-mt-8">{L(v.desc, v.descAr || v.desc)}</p> : null}{' '}
           <div className="divider" />{' '}
           <div className="row u-gap-8">
-            <button
-              className="btn btn-secondary"
-              style={{ flex: 1, minHeight: '34px', fontSize: '13px' }}
-              data-avail={v.id}
-            >
+            <button className="btn btn-secondary u-grow u-minh-34 u-meta-size" data-avail={v.id}>
               <Icon name="events" size={15} />
               {L('Availability', 'التوفّر')}
             </button>{' '}
-            <button
-              className="btn btn-secondary"
-              style={{ flex: 1, minHeight: '34px', fontSize: '13px' }}
-              data-request={v.id}
-              disabled={blocked}
-            >
+            <button className="btn btn-secondary u-grow u-minh-34 u-meta-size" data-request={v.id} disabled={blocked}>
               <Icon name="plus" size={15} />
               {L('Request', 'طلب')}
             </button>
@@ -1354,7 +1332,7 @@ function availabilityDrawer(vid) {
                   <span key={i}>{String(h).padStart(2, '0')}:00</span>
                 ))}
               </div>{' '}
-              <p className="t-caption dim" style={{ margin: '10px 0 8px' }}>
+              <p className="t-caption dim u-mx-0 u-mt-8 u-mb-8">
                 {items.length
                   ? L(
                       `${items.length} busy stretch${items.length === 1 ? '' : 'es'} · ${gaps.length} free slot${gaps.length === 1 ? '' : 's'} between 07:00 and 23:00. Busy includes the room’s ${v.setup} min set-up and ${v.cleanup} min clean-up.`,
@@ -1391,7 +1369,7 @@ function availabilityDrawer(vid) {
               </ol>
               {named.length ? (
                 <>
-                  <h4 className="t-ui" style={{ margin: '14px 0 6px' }}>
+                  <h4 className="t-ui u-mx-0 u-mt-12 u-mb-4">
                     {L('Reservations holding the room', 'الحجوزات التي تحجز القاعة')}
                   </h4>
                   <ul className="blocklist">
@@ -1409,7 +1387,7 @@ function availabilityDrawer(vid) {
               ) : null}
               {asking.length ? (
                 <>
-                  <h4 className="t-ui" style={{ margin: '14px 0 6px' }}>
+                  <h4 className="t-ui u-mx-0 u-mt-12 u-mb-4">
                     {L('Requests waiting (they do not hold the room yet)', 'طلبات بانتظار القرار (لا تحجز القاعة بعد)')}
                   </h4>
                   <ul className="blocklist">
@@ -1426,7 +1404,7 @@ function availabilityDrawer(vid) {
                 </>
               ) : null}
               {past ? (
-                <p className="t-caption dim" style={{ margin: '10px 0 0' }}>
+                <p className="t-caption dim u-mx-0 u-mt-8 u-mb-0">
                   <Icon name="info" size={14} />{' '}
                   {L('This day has passed — it is shown for reference.', 'مضى هذا اليوم — يُعرض للاطّلاع.')}
                 </p>

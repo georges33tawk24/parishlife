@@ -154,7 +154,7 @@ export function Reach() {
     setBusy('');
   };
   const Switch = ({ channel, label, disabled }) => (
-    <label className="formrow" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+    <label className="formrow u-flex u-gap-8 u-center">
       <input
         type="checkbox"
         data-channel={channel}

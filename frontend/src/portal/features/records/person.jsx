@@ -118,7 +118,7 @@ export function personView(id, tab = '') {
       <PersonLoader id={id} />
       <div className="pagehead">
         <div className="entityhead u-w-full">
-          <span style={{ marginTop: '22px', display: 'flex' }}>
+          <span className="u-mt-24 u-flex">
             <Avatar p={p} cls="avatar-xl" />
           </span>{' '}
           <div className="id">
@@ -127,7 +127,7 @@ export function personView(id, tab = '') {
               <span className="sep">/</span>
               <span>{label(p)}</span>
             </nav>{' '}
-            <h1 style={{ font: '600 26px/34px var(--sans)', letterSpacing: '-.02em' }}>
+            <h1 className="u-title-lg u-tight">
               {label(p)} <Status k={p.status} />
               {p.rite ? <span className="pill">{riteLabel(p.rite)}</span> : ''}
               {onlineNew(p)}
@@ -184,7 +184,7 @@ export function personView(id, tab = '') {
       const fact = (en, ar, value, props = {}) => (
         <div className="person-fact u-min0">
           <div className="t-caption dim">{t(en, ar)}</div>
-          <div style={{ overflowWrap: 'anywhere' }} {...props}>
+          <div className="u-break" {...props}>
             {value || '—'}
           </div>
         </div>
@@ -193,29 +193,26 @@ export function personView(id, tab = '') {
       return (
         <div className="stack u-gap-16 u-mt-16">
           <Panel title={t('Record', 'السجل')}>
-            <div
-              data-person-record=""
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px 24px' }}
-            >
+            <div className="u-grid u-cols-200 u-gap-y-16 u-gap-x-24" data-person-record="">
               {fact('First name', 'الاسم الأول', p.given || p.lat)}
               {fact('Last name', 'اسم العائلة', p.family)}
               {/* bdi keeps the Arabic text under its label instead of pushing it to the far side of the cell */}
               {fact(
                 'First name in Arabic',
                 'الاسم الأول بالعربية',
-                p.givenAr ? <bdi style={{ fontFamily: 'var(--arabic)', fontSize: '16px' }}>{p.givenAr}</bdi> : ''
+                p.givenAr ? <bdi className="u-arabic u-base">{p.givenAr}</bdi> : ''
               )}
               {fact(
                 'Last name in Arabic',
                 'اسم العائلة بالعربية',
-                p.familyAr ? <bdi style={{ fontFamily: 'var(--arabic)', fontSize: '16px' }}>{p.familyAr}</bdi> : ''
+                p.familyAr ? <bdi className="u-arabic u-base">{p.familyAr}</bdi> : ''
               )}
               {fact('Date of birth', 'تاريخ الولادة', isoToDmy(p.born), { dir: 'ltr', className: 'mono' })}
               {fact(
                 'Phone numbers',
                 'أرقام الهاتف',
                 p.phones?.length ? (
-                  <span className="stack" style={{ gap: '2px' }}>
+                  <span className="stack u-gap-4">
                     {p.phones.map(n => (
                       <span key={n.number}>
                         <bdi dir="ltr" className="mono">
@@ -253,7 +250,7 @@ export function personView(id, tab = '') {
               )}
             </div>
           </Panel>{' '}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+          <div className="u-grid u-cols-300 u-gap-16">
             <Panel
               title={t('Skills and languages', 'المهارات واللغات')}
               more={
@@ -694,7 +691,7 @@ export function personView(id, tab = '') {
       </div>
     ),
     files: () => (
-      <div style={{ maxWidth: '720px' }}>
+      <div className="u-maxw-720">
         <Panel title={t('Attachments', 'المرفقات')}>
           <p className="help u-mb-12">
             {t(
@@ -707,7 +704,7 @@ export function personView(id, tab = '') {
       </div>
     ),
     consent: () => (
-      <div className="stack" style={{ maxWidth: '720px', gap: '16px' }}>
+      <div className="stack u-maxw-720 u-gap-16">
         <ConsentPanel id={p.id} />
         <MedicalPanel id={p.id} />
       </div>

@@ -215,13 +215,12 @@ function RateBody({ canEdit, typed, setTyped, input }) {
       <div className="field">
         <span className="prefix">L.L / $</span>
         <input
-          className="value"
+          className="value u-border-0 u-bg-none u-w-full"
           id="rateinput"
           defaultValue={num(RATE.value)}
           disabled={!canEdit}
           dir="ltr"
           ref={input}
-          style={{ border: 0, background: 'none', width: '100%' }}
           inputMode="numeric"
           onInput={e => setTyped(e.target.value)}
         />
@@ -655,14 +654,13 @@ function ParishChoices({ onPick }) {
     <>
       {all.length > 8 ? (
         <input
-          className="input"
+          className="input u-mb-12"
           type="search"
           data-parish-search=""
           aria-label={t('Search churches', 'ابحث عن كنيسة')}
           placeholder={t('Search churches', 'ابحث عن كنيسة')}
           value={q}
           onChange={e => setQ(e.target.value)}
-          style={{ marginBlockEnd: 'var(--s-3, 12px)' }}
         />
       ) : null}
       {shown.slice(0, 200).map(x => (
@@ -1137,10 +1135,10 @@ export function Portal() {
             </>
           ) : null}
           <div className="msep"></div>
-          <div className="syncline" style={{ padding: '8px 12px' }}>
+          <div className="syncline u-py-8 u-px-12">
             {saveFailed ? (
               <>
-                <span className="dot" style={{ background: 'var(--danger)' }}></span>
+                <span className="dot u-bg-danger"></span>
                 {t('Save failed', 'تعذّر الحفظ')}
               </>
             ) : (
@@ -1293,9 +1291,8 @@ export function Portal() {
       <div id="app" className={'app' + (collapsed ? ' collapsed' : '') + (railOpen ? ' railopen' : '')}>
         <aside className="rail" id="rail" aria-label={t('Parish navigation', 'تنقّل الرعية')}>
           <button
-            className="rail-parish"
+            className="rail-parish u-w-full u-border-0 u-bg-none u-pointer u-text-start"
             id="parishbtn"
-            style={{ width: '100%', border: 0, background: 'none', cursor: 'pointer', textAlign: 'start' }}
             onClick={parishSwitcher}
           >
             {PHOTOS.parish ? (

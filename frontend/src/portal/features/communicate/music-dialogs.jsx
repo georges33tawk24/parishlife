@@ -43,9 +43,7 @@ export function setlistOpen(id) {
       const m = D.MUSIC.find(x => x.id === mid);
       return m ? (
         <div key={i} className="listrow u-px-0">
-          <span className="mono dim" style={{ width: '22px' }}>
-            {i + 1}
-          </span>
+          <span className="mono dim u-w-22">{i + 1}</span>
           <span className="grow">
             <b>{m.title}</b>{' '}
             <small className="u-arabic">

@@ -96,7 +96,7 @@ export function notices() {
                 .slice(0, 8)
                 .map((m, i) => (
                   <div key={i} className="listrow u-px-0">
-                    <span className="mono dim" style={{ width: '94px', flex: 'none' }}>
+                    <span className="mono dim u-w-94 u-no-shrink">
                       {m.d} · {m.t}
                     </span>{' '}
                     <span className="grow">
@@ -173,17 +173,7 @@ notices.mount = host => {
           <div className="a4bar">
             <C.BGroup items={[L('A4 preview', 'معاينة A4'), L('Phone preview', 'معاينة الهاتف')]} sel={0} />
           </div>
-          <div
-            className="a4"
-            id="bulletin-preview"
-            style={{
-              maxWidth: 'none',
-              aspectRatio: 'auto',
-              padding: '32px',
-              alignItems: 'stretch',
-              textAlign: 'start'
-            }}
-          />
+          <div className="a4 a4-fluid" id="bulletin-preview" />
         </>
       ),
       foot: (
@@ -222,7 +212,7 @@ notices.mount = host => {
           paint(
             page,
             <>
-              <div style={{ textAlign: 'center' }}>
+              <div className="u-text-center">
                 <div className="ttl">{L(PARISH.name, PARISH.nameAr)}</div>
                 <div className="ttl-ar">
                   {L('Weekly bulletin', 'النشرة الأسبوعية')} · {from} – {through}

@@ -82,8 +82,13 @@ export function BGroup({ items, sel = 0, k = '' }) {
   );
 }
 
-export const IconBtn = ({ ico, label, ...props }) => (
-  <button className="btn-icon dense" data-tip={label} aria-label={label} {...props}>
+export const IconBtn = ({ ico, label, className = '', ...props }) => (
+  <button
+    className={'btn-icon dense' + (className ? ' ' + className : '')}
+    data-tip={label}
+    aria-label={label}
+    {...props}
+  >
     <Icon name={ico} size={17} />
   </button>
 );
@@ -107,8 +112,7 @@ export function Field({
 }) {
   const auto = useId(),
     fid = id || (label ? 'f' + auto.replace(/[^a-z0-9]/gi, '') : undefined); // every labelled field is named by its label
-  if (state === 'loading')
-    tail = tail || <span className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }}></span>;
+  if (state === 'loading') tail = tail || <span className="spinner u-w-15 u-h-15 u-bw-2"></span>;
   return (
     <div className="formrow">
       {label ? (
@@ -121,12 +125,11 @@ export function Field({
       <div className="fieldwrap">
         <input
           id={fid}
-          className={state === 'ok' ? 'input ok' : 'input'}
+          className={(state === 'ok' ? 'input ok' : 'input') + (ar ? ' u-arabic' : '')}
           type={type}
           defaultValue={value}
           placeholder={ph}
           dir={dir || undefined}
-          style={ar ? { fontFamily: 'var(--arabic)' } : undefined}
           aria-invalid={state === 'error' ? 'true' : undefined}
           disabled={state === 'disabled' || undefined}
           {...input}
@@ -146,13 +149,12 @@ export function Textarea({ label, value = '', ph = '', max = 500, help = '', ar 
         {label}
       </label>
       <textarea
-        className="textarea"
+        className={ar ? 'textarea u-arabic' : 'textarea'}
         id={id}
         data-max={max}
         placeholder={ph}
         defaultValue={value}
         dir={ar ? 'rtl' : undefined}
-        style={ar ? { fontFamily: 'var(--arabic)' } : undefined}
         {...input}
         onInput={e => {
           setLength(e.target.value.length);
@@ -211,19 +213,17 @@ export function SearchClear({ ph, id = 'sc', ...input }) {
         <Icon name="search" size={17} />
       </span>
       <input
-        className="input"
+        className="input u-pi-search"
         id={id}
         type="search"
         placeholder={ph}
         aria-label={ph}
-        style={{ paddingInline: '36px 34px' }}
         ref={field}
         {...input}
       />
       <span className="tail">
         <button
-          className="iconbtn"
-          style={{ width: 22, height: 22 }}
+          className="iconbtn u-w-22 u-h-22"
           data-clear={id}
           aria-label={t('Clear', 'مسح')}
           onClick={() => {
@@ -263,15 +263,14 @@ export function CurrencyField({ label = t('Amount', 'المبلغ'), value = '1,
         <span className="prefix">{state.lira ? 'L.L' : 'USD'}</span>
         <input
           id={id}
-          className="value"
+          className="value u-border-0 u-bg-none u-w-full"
           data-usd
-          style={{ border: 0, background: 'none', width: '100%' }}
           value={state.value}
           dir="ltr"
           onChange={e => setState({ ...state, value: e.target.value, note: '' })}
         />
       </div>
-      <div className="row" style={{ gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+      <div className="row u-gap-12 u-mt-4 u-wrap">
         <span className="help mono" data-conv>
           {conv}
         </span>
@@ -280,7 +279,7 @@ export function CurrencyField({ label = t('Amount', 'المبلغ'), value = '1,
         </button>
       </div>
       {stale ? (
-        <div className="alert alert-warning" style={{ marginTop: 10 }}>
+        <div className="alert alert-warning u-mt-8">
           <Icon name="warn" size={18} />
           <span>
             {t('The parish rate was last set 6 days ago.', 'آخر ضبط لسعر الرعية قبل ٦ أيام.')}
@@ -299,25 +298,23 @@ export function CurrencyField({ label = t('Amount', 'المبلغ'), value = '1,
 export const SplitCurrency = () => (
   <div className="formrow">
     <label className="label">{t('Given in both currencies', 'مُعطى بالعملتين')}</label>
-    <div className="formgrid" style={{ gap: 10 }}>
+    <div className="formgrid u-gap-12">
       <div className="field">
         <span className="prefix">$</span>
         <input
-          className="value"
+          className="value u-border-0 u-bg-none u-w-full"
           aria-label={t('Amount given in dollars', 'المبلغ المُعطى بالدولار')}
           defaultValue="900.00"
           dir="ltr"
-          style={{ border: 0, background: 'none', width: '100%' }}
         />
       </div>
       <div className="field">
         <span className="prefix">L.L</span>
         <input
-          className="value"
+          className="value u-border-0 u-bg-none u-w-full"
           aria-label={t('Amount given in lira', 'المبلغ المُعطى بالليرة')}
           defaultValue="31,325,000"
           dir="ltr"
-          style={{ border: 0, background: 'none', width: '100%' }}
         />
       </div>
     </div>
@@ -348,15 +345,14 @@ export function PhoneField({
         <span className="prefix">+961</span>
         <input
           id={id}
-          className="value"
+          className="value u-border-0 u-bg-none u-w-full"
           defaultValue={value}
           dir="ltr"
-          style={{ border: 0, background: 'none', width: '100%' }}
           data-phone
           onInput={e => setTyped(e.target.value)}
         />
         {typed == null && ok && value ? (
-          <span style={{ display: 'flex', alignItems: 'center', paddingInlineEnd: 10 }}>
+          <span className="u-flex u-center u-pe-8">
             <span className="pill pill-success">
               <span className="dot"></span>
               {t('Mobile', 'جوّال')}
@@ -672,8 +668,8 @@ export const TimeField = () => (
     <label className="label" htmlFor="tf_time">
       {t('Service time', 'وقت الخدمة')}
     </label>
-    <div className="row" style={{ gap: 8 }}>
-      <input id="tf_time" className="input mono" defaultValue="10:30" style={{ maxWidth: 110 }} dir="ltr" />
+    <div className="row u-gap-8">
+      <input id="tf_time" className="input mono u-maxw-110" defaultValue="10:30" dir="ltr" />
       <BGroup items={['AM', 'PM']} sel={0} />
     </div>
     <span className="help">{t('The clock icon never mirrors in RTL.', 'أيقونة الساعة لا تنعكس في العربية أبداً.')}</span>
@@ -695,14 +691,8 @@ export function DateRange() {
       <label className="label" htmlFor="dr_range">
         {t('Date range', 'المدى الزمني')}
       </label>
-      <input
-        id="dr_range"
-        className="input mono"
-        defaultValue="1 Jan – 30 Sep 2026"
-        dir="ltr"
-        style={{ maxWidth: 260 }}
-      />
-      <div className="presets" style={{ marginTop: 10 }}>
+      <input id="dr_range" className="input mono u-maxw-260" defaultValue="1 Jan – 30 Sep 2026" dir="ltr" />
+      <div className="presets u-mt-8">
         {presets.map((l, i) => (
           <button key={i} aria-pressed={i === on} onClick={() => setOn(i)}>
             {l}
@@ -840,7 +830,7 @@ export function Dropzone({ id = 'dz', scope = '', ownerId = '', readOnly = false
           }}
         >
           <Icon name="export" size={26} />
-          <b style={{ marginTop: 8 }}>
+          <b className="u-mt-8">
             {t('Drop the file here, or', 'أفلت الملف هنا، أو')}{' '}
             <label className="linkbtn">
               {t('choose a file', 'اختر ملفاً')}
@@ -877,7 +867,7 @@ export function AvatarUpload({ k = 'specimen' }) {
   const ph = PHOTOS[k],
     label = k === 'parish' ? 'P' : k === 'new' || k === 'specimen' ? 'GH' : initials(person(k));
   return (
-    <div className="row" style={{ gap: 16, alignItems: 'flex-start' }} data-photo={k}>
+    <div className="row u-gap-16 u-top" data-photo={k}>
       <span
         className={'avatar avatar-xl ' + (ph ? 'has-photo' : '')}
         style={ph ? { backgroundImage: `url(${ph})` } : undefined}
@@ -885,7 +875,7 @@ export function AvatarUpload({ k = 'specimen' }) {
         {ph ? '' : label}
       </span>
       <div>
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="row u-gap-8 u-wrap">
           <button className="btn btn-secondary btn-dense" data-act={`avatar-upload:${k}`}>
             <Icon name="export" size={16} />
             {ph ? t('Change photo', 'تغيير الصورة') : t('Upload photo', 'رفع صورة')}
@@ -896,7 +886,7 @@ export function AvatarUpload({ k = 'specimen' }) {
             </button>
           ) : null}
         </div>
-        <p className="help" style={{ marginTop: 8, maxWidth: '38ch' }}>
+        <p className="help u-mt-8 u-ch-38">
           {t(
             'Initials are the fallback and are generated from the English name. Square crop, 1:1, minimum 200px.',
             'الأحرف الأولى هي البديل وتُولَّد من الاسم الإنكليزي. قصّ مربّع ١:١، ٢٠٠ بكسل كحدّ أدنى.'
@@ -925,7 +915,7 @@ function LinkPopover({ range }) {
     document.execCommand('createLink', false, url);
   };
   return (
-    <div style={{ padding: 12 }}>
+    <div className="u-p-12">
       <label className="label" htmlFor="rtel">
         {t('Link address', 'عنوان الرابط')}
       </label>
@@ -942,7 +932,7 @@ function LinkPopover({ range }) {
           }
         }}
       />
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+      <div className="u-flex u-gap-8 u-mt-8">
         <button className="btn btn-primary btn-dense u-push" id="rtego" onClick={apply}>
           {t('Add link', 'إضافة رابط')}
         </button>
@@ -963,7 +953,7 @@ export const RichText = forwardRef(function RichText({ body = '' }, ref) {
     if (kind === 'emoji') {
       openPopover(
         button,
-        <div style={{ display: 'flex', gap: 6, padding: 10 }}>
+        <div className="u-flex u-gap-8 u-p-8">
           {['🙏', '❤️', '✨', '🎵', '📅', '😊'].map(value => (
             <button
               key={value}
@@ -1047,24 +1037,14 @@ export const RichText = forwardRef(function RichText({ body = '' }, ref) {
 export function FilterMenu({ title, opts }) {
   const box = useRef(null);
   return (
-    <div className="menu" style={{ position: 'static', width: 260 }} ref={box}>
+    <div className="menu u-static u-w-260" ref={box}>
       <div className="head">{title}</div>
-      <div style={{ padding: '0 4px 6px' }}>
+      <div className="u-pt-0 u-px-4 u-pb-8">
         <SearchClear ph={t('Search status', 'ابحث في الحالات')} id="fm" />
       </div>
       {opts.map(([l, n, on]) => (
         <label key={l} className="opt">
-          <input
-            type="checkbox"
-            defaultChecked={on}
-            style={{
-              appearance: 'none',
-              width: 16,
-              height: 16,
-              border: '1.5px solid var(--border-strong)',
-              borderRadius: 4
-            }}
-          />
+          <input type="checkbox" defaultChecked={on} className="check-box" />
           {l}
           <span className="n">{num(n)}</span>
         </label>
@@ -1082,7 +1062,7 @@ export function FilterMenu({ title, opts }) {
 }
 
 export const KebabMenu = () => (
-  <div className="menu" style={{ position: 'static', width: 230 }}>
+  <div className="menu u-static u-w-230">
     <button data-act="person-edit:p1">
       <Icon name="edit" size={16} />
       {t('Edit record', 'تعديل السجل')}
@@ -1137,11 +1117,9 @@ export const BulkBar = ({ n }) => (
 );
 
 export const RatePopover = ({ amount = 50 }) => (
-  <div className="popover" style={{ position: 'static', width: 'auto', padding: '14px 16px' }}>
-    <b style={{ display: 'block', font: '600 13px/18px var(--sans)', marginBottom: 10 }}>
-      {t('How the LBP figure is worked out', 'كيف يُحتسب المبلغ بالليرة')}
-    </b>
-    <dl className="dl" style={{ fontSize: 13 }}>
+  <div className="popover u-static u-w-auto u-py-12 u-px-16">
+    <b className="u-block u-meta-strong u-mb-8">{t('How the LBP figure is worked out', 'كيف يُحتسب المبلغ بالليرة')}</b>
+    <dl className="dl u-meta-size">
       <dt>{t('Amount', 'المبلغ')}</dt>
       <dd className="mono">{usd(amount)}</dd>
       <dt>{t('Parish rate', 'سعر الرعية')}</dt>
@@ -1149,7 +1127,7 @@ export const RatePopover = ({ amount = 50 }) => (
       <dt>{t('In LBP', 'بالليرة')}</dt>
       <dd className="mono">{num(amount * RATE.value)}</dd>
     </dl>
-    <p className="t-caption dim" style={{ marginTop: 10 }}>
+    <p className="t-caption dim u-mt-8">
       {t(`Set by ${RATE.setBy || 'the parish office'}.`, `ضبطه ${RATE.setBy || 'مكتب الرعية'}.`)}{' '}
       <a href="#/settings">{t('Rate history', 'سجل الأسعار')}</a>
     </p>
@@ -1171,10 +1149,10 @@ export const InlineAlert = ({ tone, title, body, actions }) => (
 export const SkeletonRows = ({ n = 4 }) =>
   Array.from({ length: n }, (_, i) => (
     <div key={i} className="skel-row">
-      <span className="skel" style={{ width: 28, height: 28, borderRadius: 99 }}></span>
-      <span className="skel" style={{ width: '32%', height: 12 }}></span>
-      <span className="skel" style={{ width: '18%', height: 12 }}></span>
-      <span className="skel" style={{ width: '14%', height: 12, marginInlineStart: 'auto' }}></span>
+      <span className="skel u-w-28 u-h-28 u-round"></span>
+      <span className="skel u-w-p32 u-h-12"></span>
+      <span className="skel u-w-p18 u-h-12"></span>
+      <span className="skel u-w-p14 u-h-12 u-push"></span>
     </div>
   ));
 
@@ -1226,10 +1204,10 @@ export const BarChart = ({ rows }) =>
             </div>
             <div className="track">
               <i className={pct > 100 ? 'over' : ''} style={{ width: Math.min(100, pct) + '%' }}></i>
-              {pct > 100 ? <span className="goal" style={{ insetInlineStart: '100%' }}></span> : null}
+              {pct > 100 ? <span className="goal u-at-end"></span> : null}
             </div>
             {pct > 100 ? (
-              <div className="t-caption" style={{ color: 'var(--danger-ink)', marginTop: 4 }}>
+              <div className="t-caption u-danger u-mt-4">
                 {pct}% — {t('over budget', 'تجاوز الموازنة')}
               </div>
             ) : null}
@@ -1451,7 +1429,12 @@ function DropList({ sel, btn, onClose }) {
   );
 }
 
-export const Select = forwardRef(function Select({ className = 'select', children, style, id, ...props }, ref) {
+export const Select = forwardRef(function Select(
+  { className = 'select', utility = '', children, style, id, ...props },
+  ref
+) {
+  // utility: shared u-* classes (width, max-width) applied to the native select and to the visible trigger alike.
+  const extra = utility ? ' ' + utility : '';
   const sel = useRef(null),
     btn = useRef(null);
   useImperativeHandle(ref, () => sel.current);
@@ -1500,7 +1483,7 @@ export const Select = forwardRef(function Select({ className = 'select', childre
   };
   if (!enhanced)
     return (
-      <select ref={sel} className={className} id={id} style={style} {...props}>
+      <select ref={sel} className={className + extra} id={id} style={style} {...props}>
         {children}
       </select>
     );
@@ -1508,7 +1491,7 @@ export const Select = forwardRef(function Select({ className = 'select', childre
     <>
       <select
         ref={sel}
-        className={className + ' dd-native'}
+        className={className + ' dd-native' + extra}
         id={id}
         style={style}
         tabIndex={-1}
@@ -1524,7 +1507,7 @@ export const Select = forwardRef(function Select({ className = 'select', childre
       </select>
       <button
         type="button"
-        className="select dd-trigger"
+        className={'select dd-trigger' + extra}
         id={btnId}
         role="combobox"
         aria-haspopup="listbox"

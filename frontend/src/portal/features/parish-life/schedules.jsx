@@ -201,7 +201,7 @@ function scheduleDialog({ priest }) {
           </Select>
         </div>{' '}
         <p className="t-caption dim u-mt-16" id="pw_count" />
-        <div id="pw_preview" className="panel" style={{ marginTop: '12px', maxHeight: '280px', overflow: 'auto' }} />
+        <div id="pw_preview" className="panel u-mt-12 u-maxh-280 u-scroll" />
       </>
     ),
     foot: (

@@ -68,11 +68,11 @@ export function checkin(tab = '') {
           )
         }
       />
-      <div className="toolbar" style={{ margin: '18px 0' }}>
+      <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
         <label className="label" htmlFor="checkin-event">
           {L('Check-in event', 'حدث تسجيل الوصول')}
         </label>{' '}
-        <Select defaultValue={chosenEvent?.id} id="checkin-event" style={{ maxWidth: '380px' }}>
+        <Select utility="u-maxw-380" defaultValue={chosenEvent?.id} id="checkin-event">
           <option value="">{L('Select event', 'اختر حدثاً')}</option>
           {selectableCheckinEvents().map(e => (
             <option key={e.id} value={e.id}>
@@ -330,7 +330,7 @@ export function checkin(tab = '') {
   return (
     <>
       {head}
-      <div className="stats" style={{ margin: '20px 0 24px' }}>
+      <div className="stats u-mx-0 u-mt-16 u-mb-24">
         <Stat k={L('Present now', 'الحاضرون الآن')} v={present} d={`${L('confirmed', 'مؤكّد')} ${people.length}`} />{' '}
         <Stat k={L('Not arrived', 'لم يصلوا')} v={people.filter(r => r.presence === 'NotArrived').length} d="" />{' '}
         <Stat k={L('Left', 'غادروا')} v={left} d="" />

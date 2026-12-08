@@ -155,7 +155,7 @@ export function ReviewsTab({ parishId }) {
           body={L('Reports you may handle appear here.', 'تظهر هنا البلاغات التي يحق لك معالجتها.')}
         />
       )}
-      <h2 style={{ marginTop: '24px' }}>{L('Review requests', 'طلبات المراجعة')}</h2>
+      <h2 className="u-mt-24">{L('Review requests', 'طلبات المراجعة')}</h2>
       {queue.reviews.length ? (
         queue.reviews.map(({ value: v, version }) => (
           <div key={v.id} className="listrow u-top">

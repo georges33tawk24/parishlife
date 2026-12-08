@@ -192,7 +192,7 @@ function Times() {
               </p>
             </>
           ) : (
-            <p className="cream-2" style={{ marginTop: 14 }}>
+            <p className="cream-2 u-mt-12">
               {L(
                 'No parish has published its Mass times yet. Parish offices add them under Website content in ParishLife, and they appear here and on the parish’s page.',
                 'لم تنشر أي رعية مواعيد قداديسها بعد. تضيفها مكاتب الرعايا ضمن محتوى الموقع في ParishLife، فتظهر هنا وفي صفحة الرعية.'
@@ -226,7 +226,7 @@ function Times() {
               {L('Nothing more has been published for today.', 'لم يُنشر شيء آخر لهذا اليوم.')}
             </p>
           )}
-          <div className="acts" style={{ marginTop: 22 }}>
+          <div className="acts u-mt-24">
             <a href="#directory" className="btn btn-cream">
               {L('Find a parish', 'ابحث عن رعية')}
             </a>
@@ -350,7 +350,7 @@ function Week() {
             ))}
           </div>
           {inWeek.length > 6 && !more ? (
-            <button type="button" className="text-button" style={{ marginTop: 14 }} onClick={() => setMore(true)}>
+            <button type="button" className="text-button u-mt-12" onClick={() => setMore(true)}>
               {L(`Show all ${inWeek.length} this week`, `عرض الكل هذا الأسبوع (${c.number(inWeek.length)})`)}
             </button>
           ) : null}
@@ -718,7 +718,7 @@ function Directory() {
     <section id="directory" className="dir-sec" aria-labelledby="directory-title">
       <div className="strip" aria-hidden="true"></div>
       <div className="wrap">
-        <h2 id="directory-title" className="h2" style={{ marginBottom: 26 }}>
+        <h2 id="directory-title" className="h2 u-mb-24">
           {L('Find a parish', 'ابحث عن رعية')}
         </h2>
         <form className="dir-filters t-gold" role="search" onSubmit={e => e.preventDefault()}>

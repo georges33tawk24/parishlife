@@ -6,11 +6,11 @@
    Signed letters on the tracking page and releasing a file to the applicant's link are not connected:
    the API shows a guest only the case's status, its applicant-visible messages and the office's reply,
    and its files are private to the office and signed-in applicants. */
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { MEMBER_REQUESTS } from '../../model/data.js';
 import { bus } from '../../model/store.js';
-import { PageHead, CollectionPages } from '../../ui/ui.jsx';
+import { PageHead, Table } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { openRequestCase, caseStatus } from './requests-case.jsx';
 
@@ -28,7 +28,6 @@ const STATUSES = [
 export function GuestRequests() {
   const [q, setQ] = useState(''),
     [status, setStatus] = useState('');
-  const table = useRef(null);
   const requests = MEMBER_REQUESTS.filter(r => r.origin === 'Guest');
   const query = q.toLowerCase().trim();
   return (
@@ -68,60 +67,46 @@ export function GuestRequests() {
             ))}
           </Select>
         </div>
-        <div className="tablewrap" ref={table}>
-          <div className="tablescroll">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  {[
-                    t('Applicant', 'مقدّم الطلب'),
-                    t('Request', 'الطلب'),
-                    t('Contact', 'التواصل'),
-                    t('Status', 'الحالة'),
-                    t('Received', 'الاستلام'),
-                    t('Review', 'مراجعة')
-                  ].map((x, i) => (
-                    <th key={i}>{x}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map(r => {
-                  const dto = r.api.dto;
-                  const text = [dto.requesterName, dto.summary, dto.requesterContact, dto.reference]
-                    .join(' ')
-                    .toLowerCase();
-                  return (
-                    <tr
-                      key={r.id}
-                      data-search-text={text}
-                      data-request-status={dto.status}
-                      hidden={!text.includes(query) || (!!status && dto.status !== status)}
-                    >
-                      <td>{dto.requesterName}</td>
-                      <td>{dto.summary}</td>
-                      <td>{dto.requesterContact}</td>
-                      <td>{caseStatus(dto.status)}</td>
-                      <td>{String(dto.receivedAt).slice(0, 10)}</td>
-                      <td>
-                        <button
-                          className="btn btn-secondary btn-dense"
-                          data-review={r.id}
-                          onClick={() => openRequestCase(r.id, () => bus.refresh())}
-                        >
-                          {t('Review', 'مراجعة')}
-                          {dto.claimantAccountId ? ' · ' + t('account link', 'ربط حساب') : ''}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <CollectionPages target={table} body={c => c.querySelector('tbody')} />
-        {requests.length ? null : <p>{t('No guest requests yet.', 'لا طلبات زوّار بعد.')}</p>}
+        <Table
+          id="guest-requests"
+          cols={[
+            { label: t('Applicant', 'مقدّم الطلب') },
+            { label: t('Request', 'الطلب') },
+            { label: t('Contact', 'التواصل') },
+            { label: t('Status', 'الحالة') },
+            { label: t('Received', 'الاستلام') },
+            { label: t('Review', 'مراجعة') }
+          ]}
+          empty={<p>{t('No guest requests yet.', 'لا طلبات زوّار بعد.')}</p>}
+          rows={requests.map(r => {
+            const dto = r.api.dto;
+            const text = [dto.requesterName, dto.summary, dto.requesterContact, dto.reference].join(' ').toLowerCase();
+            return {
+              key: r.id,
+              props: {
+                'data-search-text': text,
+                'data-request-status': dto.status,
+                hidden: !text.includes(query) || (!!status && dto.status !== status)
+              },
+              cells: [
+                dto.requesterName,
+                dto.summary,
+                dto.requesterContact,
+                caseStatus(dto.status),
+                String(dto.receivedAt).slice(0, 10),
+                <button
+                  key="review"
+                  className="btn btn-secondary btn-dense"
+                  data-review={r.id}
+                  onClick={() => openRequestCase(r.id, () => bus.refresh())}
+                >
+                  {t('Review', 'مراجعة')}
+                  {dto.claimantAccountId ? ' · ' + t('account link', 'ربط حساب') : ''}
+                </button>
+              ]
+            };
+          })}
+        />
       </div>
     </>
   );

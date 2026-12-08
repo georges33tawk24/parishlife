@@ -133,7 +133,7 @@ export function giving(tab = '') {
       <>
         {head}
         <div className="tabbody">
-          <div className="grid g2" style={{ marginBottom: '20px' }}>
+          <div className="grid g2 u-mb-16">
             <C.Kpi
               k={L('Given this month', 'المعطى هذا الشهر')}
               v={fmt(dollars, 'USD')}
@@ -226,7 +226,7 @@ export function giving(tab = '') {
                   <span className="dim">{fundName(p.fund)}</span>,
                   <span className="num">{fmt(p.pledged, p.currency)}</span>,
                   <span className="num">{fmt(p.paid, p.currency)}</span>,
-                  <span style={{ display: 'block', minWidth: '130px' }}>
+                  <span className="u-block u-minw-130">
                     <span className="t-caption dim tnum">{pct}%</span>{' '}
                     <span className="meter u-mt-8">
                       <i style={css(`width:${pct}%`)} />
@@ -398,7 +398,7 @@ export function giving(tab = '') {
                 <section key={i} className="panel">
                   <div className="panel-b">
                     <div className="row u-gap-12 u-top">
-                      <b style={{ font: '600 16px/22px var(--sans)', flex: 1, minWidth: 0 }}>{L(c.name, c.ar)}</b>
+                      <b className="u-title-sm u-grow u-min0">{L(c.name, c.ar)}</b>
                       {can('finance.approve') ? (
                         <button className="btn btn-ghost btn-dense" data-money={`campaign-edit:${c.id}`}>
                           {L('Edit', 'تعديل')}
@@ -412,7 +412,7 @@ export function giving(tab = '') {
                         {L('of', 'من')} {amounts(c.targets)}
                       </span>
                     </div>{' '}
-                    <span className="meter" style={{ marginTop: '12px', height: '8px' }}>
+                    <span className="meter u-mt-12 u-h-8">
                       <i style={css(`width:${pct}%`)} />
                     </span>{' '}
                     <div className="row u-gap-12 u-mt-8">
@@ -512,7 +512,7 @@ export function giving(tab = '') {
                 <input className="input" id="stmty" type="number" defaultValue={new Date().getFullYear()} />
               </div>
               {/* the two statement buttons and the note between them, evenly spaced */}
-              <div style={{ display: 'grid', gap: '12px' }}>
+              <div className="u-grid u-gap-12">
                 <button className="btn btn-secondary u-w-full" data-money="statement">
                   <Icon name="doc" size={17} />
                   {L('Statement for this giver', 'كشف لهذا المتبرّع')}
@@ -586,11 +586,11 @@ export function giving(tab = '') {
           : ''}
         {BATCH.postedBy ? ` · ${L('posted by', 'قيّدها')} ${nameOf(session.parishId, BATCH.postedBy) || '—'}` : ''}
       </p>
-      <div className="grid g2" style={{ margin: '20px 0 24px', alignItems: 'start' }}>
+      <div className="grid g2 u-mx-0 u-mt-16 u-mb-24 u-top">
         <Panel title={L('Counted so far', 'المعدود حتى الآن')}>
           <dl className="dl">
             {Object.entries(totals).map(([currency, value]) => (
-              <span key={currency} style={{ display: 'contents' }}>
+              <span className="u-contents" key={currency}>
                 <dt>{currency}</dt>
                 <dd className="mono tnum">{fmt(value, currency)}</dd>
               </span>
@@ -681,7 +681,7 @@ export function giving(tab = '') {
         foot={
           <>
             <b>{L('Total', 'المجموع')}</b>{' '}
-            <span style={{ marginInlineStart: 'auto', display: 'flex', gap: '28px' }}>
+            <span className="u-push u-flex u-gap-32">
               <span className="mono tnum">{amounts(totals)}</span>
             </span>
           </>

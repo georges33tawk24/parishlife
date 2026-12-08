@@ -171,55 +171,46 @@ export function servicePlanNew(templateId = '') {
 /* One line of a template's order of service. Its fields keep their own text; Save reads them back. */
 function TemplateRow({ item, rowKey, onMove, onRemove }) {
   return (
-    <div
-      className="card card-flat"
-      data-st-row=""
-      data-st-key={rowKey}
-      style={{ padding: '10px', marginBottom: '8px' }}
-    >
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
+    <div className="card card-flat u-py-8 u-px-8 u-mb-8" data-st-row="" data-st-key={rowKey}>
+      <div className="u-flex u-wrap u-gap-8">
         <input
-          className="input"
+          className="input u-w-70 u-no-shrink"
           data-st-dur=""
           type="number"
           min="1"
           defaultValue={item.dur || '3'}
           aria-label={L('Minutes', 'الدقائق')}
           title={L('Minutes', 'الدقائق')}
-          style={{ width: '70px', flex: 'none' }}
         />{' '}
         <input
-          className="input"
+          className="input u-minw-140 u-flex-140"
           data-st-title=""
           defaultValue={item.t || ''}
           placeholder={L('Item name', 'اسم البند')}
           aria-label={L('Item name', 'اسم البند')}
-          style={{ minWidth: '140px', flex: '1 1 140px' }}
         />{' '}
       </div>{' '}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginTop: '7px', alignItems: 'center' }}>
+      <div className="u-flex u-wrap u-gap-8 u-mt-8 u-center">
         <input
-          className="input"
+          className="input u-minw-140 u-flex-140"
           data-st-role=""
           defaultValue={item.role || ''}
           placeholder={L('Role (optional)', 'الدور (اختياري)')}
           aria-label={L('Responsible role', 'الدور المسؤول')}
-          style={{ minWidth: '140px', flex: '1 1 140px' }}
         />{' '}
         <input
-          className="input"
+          className="input u-minw-140 u-flex-140"
           data-st-note=""
           defaultValue={item.note || ''}
           placeholder={L('Instruction (optional)', 'تعليمات (اختياري)')}
           aria-label={L('Instruction', 'تعليمات')}
-          style={{ minWidth: '140px', flex: '1 1 140px' }}
         />{' '}
-        <span className="row" style={{ gap: '2px' }}>
+        <span className="row u-gap-4">
           <C.IconBtn
             ico="chevD"
             label={L('Move up', 'نقل للأعلى')}
             data-st-move="-1"
-            style={{ transform: 'rotate(180deg)' }}
+            className="u-flip"
             onClick={() => onMove(-1)}
           />{' '}
           <C.IconBtn ico="chevD" label={L('Move down', 'نقل للأسفل')} data-st-move="1" onClick={() => onMove(1)} />{' '}
@@ -261,7 +252,7 @@ function TemplateItems({ order }) {
   };
   return (
     <div ref={box}>
-      <div className="row" style={{ justifyContent: 'space-between', margin: '12px 0 8px' }}>
+      <div className="row u-between u-mx-0 u-mt-12 u-mb-8">
         <b>{L('Order of service', 'ترتيب الخدمة')}</b>{' '}
         <button className="btn btn-secondary btn-dense" id="st_add" onClick={add}>
           <Icon name="plus" size={15} />

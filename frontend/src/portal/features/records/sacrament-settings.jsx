@@ -201,11 +201,7 @@ function SignatureImage() {
       {preview ? (
         <div className="formrow">
           <span className="label">{L('Current image', 'الصورة الحالية')}</span>
-          <img
-            src={preview}
-            alt={L('Your signature image', 'صورة توقيعك')}
-            style={{ maxWidth: '100%', maxHeight: '120px' }}
-          />
+          <img className="u-maxw-full u-maxh-120" src={preview} alt={L('Your signature image', 'صورة توقيعك')} />
         </div>
       ) : current ? (
         <p className="help">{L('You have no signature image.', 'لا صورة توقيع لديك.')}</p>

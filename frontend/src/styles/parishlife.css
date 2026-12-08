@@ -793,15 +793,25 @@ tr.flash > td,.listrow.flash{animation:pl-flash-bg 1.6s var(--ease)}
 .rte-foot{padding:8px 14px;border-top:1px solid var(--border);font:400 12px/16px var(--sans);color:var(--text-2)}
 
 /* ---------- filter dropdown / kebab / bulk bar / popover ---------- */
-.menu .opt{
+:is(.menu,.menu-list) .opt{
   display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 10px;border-radius:var(--r-input);
   cursor:pointer;font:400 14px/20px var(--sans)
 }
-.menu .opt:hover{background:var(--muted)}
-.menu .opt .n{margin-inline-start:auto;font:400 12px/1 var(--mono);color:var(--text-3)}
-.menu .head{padding:8px 10px 4px;font:500 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)}
-.menu .foot{display:flex;gap:8px;padding:8px 6px 2px;border-top:1px solid var(--border);margin-top:6px}
+:is(.menu,.menu-list) .opt:hover{background:var(--muted)}
+:is(.menu,.menu-list) .opt .n{margin-inline-start:auto;font:400 12px/1 var(--mono);color:var(--text-3)}
+:is(.menu,.menu-list) .head{padding:8px 10px 4px;font:500 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)}
+:is(.menu,.menu-list) .foot{display:flex;gap:8px;padding:8px 6px 2px;border-top:1px solid var(--border);margin-top:6px}
 .menu .sub{position:relative}
+/* A square checkbox drawn by CSS inside filter menus. */
+.check-box{appearance:none;width:16px;height:16px;border:1.5px solid var(--border-strong);border-radius:4px;flex:none}
+.check-box:checked{background:var(--primary);border-color:var(--primary)}
+/* Message template thumbnail (Messaging > Templates): dark card with the parish name above the title. */
+.tpl-thumb{height:110px;background:var(--ink);display:grid;place-items:center;color:var(--on-dark);font:600 14px/1 var(--sans);text-align:center;padding:10px}
+.tpl-thumb-kicker{display:block;font-size:12px;opacity:.7;letter-spacing:.1em;text-transform:uppercase}
+/* An A4 sheet that fills its container (bulletin preview). */
+.a4.a4-fluid{max-width:none;aspect-ratio:auto;padding:var(--s5);align-items:stretch;text-align:start}
+/* Room card banner (Spaces > Facilities): bleeds to the panel edge above the card body. */
+.room-banner{height:96px;margin:-24px -24px var(--s3);background:linear-gradient(135deg,var(--primary-subtle),var(--muted));display:grid;place-items:center;color:var(--primary)}
 .menu .sub > .menu{position:absolute;top:-6px;inset-inline-start:100%;margin-inline-start:4px}
 
 .bulkbar{
@@ -953,14 +963,231 @@ button.savedview[aria-pressed=false]:hover{border-color:var(--border-strong);col
 
 /* Shared utility classes (owner, 8 December 2026: one design system, no inline styles). They replace the one-off
    style={{...}} that screens repeated; !important because they stand in for inline styles, which won over component rules.
-   Spacing keeps to three steps (8, 12, 16 px), gaps likewise. */
-.u-push{margin-inline-start:auto!important}
+   Spacing snaps to the --s scale (4, 8, 16, 24, 32, 48, 64) plus 12 px. Generated from the classes the screens use:
+   add a class here before using it. */
+.u-absolute{position:absolute!important}
+.u-accent{accent-color:var(--primary)!important}
+.u-ar-18{font:600 18px/1.6 var(--arabic)!important}
+.u-ar-20{font:600 20px/1.6 var(--arabic)!important}
+.u-ar-26{font:600 26px/1.5 var(--arabic)!important}
+.u-arabic{font-family:var(--arabic)!important}
+.u-at-end{inset-inline-start:100%!important}
+.u-base{font-size:16px!important}
+.u-baseline{align-items:baseline!important}
+.u-basis-full{flex-basis:100%!important}
+.u-between{justify-content:space-between!important}
+.u-bg-danger{background:var(--danger)!important}
+.u-bg-muted{background:var(--muted)!important}
+.u-bg-none{background:none!important}
 .u-block{display:block!important}
-.u-mt-8{margin-top:var(--s2)!important}.u-mt-12{margin-top:12px!important}.u-mt-16{margin-top:var(--s3)!important}
-.u-mb-8{margin-bottom:var(--s2)!important}.u-mb-12{margin-bottom:12px!important}.u-mb-16{margin-bottom:var(--s3)!important}
-.u-gap-8{gap:var(--s2)!important}.u-gap-12{gap:12px!important}.u-gap-16{gap:var(--s3)!important}
-.u-px-0{padding-inline:0!important}.u-m-0{margin:0!important}
-.u-w-auto{width:auto!important}.u-w-full{width:100%!important}
-.u-pre{white-space:pre-wrap!important}.u-arabic{font-family:var(--arabic)!important}
-.u-end{justify-content:flex-end!important}.u-wrap{flex-wrap:wrap!important}.u-top{align-items:flex-start!important}
-.u-grow{flex:1!important}.u-min0{min-width:0!important}.u-small{font-size:14px!important}
+.u-border-0{border:0!important}
+.u-border-success{border-color:var(--success-border)!important}
+.u-bordered{border:1px solid var(--border)!important}
+.u-break{overflow-wrap:anywhere!important}
+.u-bw-2{border-width:2px!important}
+.u-caps{letter-spacing:.06em!important;text-transform:uppercase!important}
+.u-center{align-items:center!important}
+.u-ch-20{max-width:20ch!important}
+.u-ch-22{max-width:22ch!important}
+.u-ch-24{max-width:24ch!important}
+.u-ch-26{max-width:26ch!important}
+.u-ch-30{max-width:30ch!important}
+.u-ch-38{max-width:38ch!important}
+.u-clip{overflow:hidden!important}
+.u-code-lg{font-size:28px!important;letter-spacing:4px!important}
+.u-col{flex-direction:column!important}
+.u-col-full{grid-column:1/-1!important}
+.u-cols-160{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))!important}
+.u-cols-170{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))!important}
+.u-cols-200{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))!important}
+.u-cols-220{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important}
+.u-cols-300{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))!important}
+.u-contents{display:contents!important}
+.u-cover{object-fit:cover!important}
+.u-danger{color:var(--danger)!important}
+.u-em-120{font-size:1.2em!important}
+.u-end{justify-content:flex-end!important}
+.u-faded{opacity:.75!important}
+.u-fine{font-size:12px!important;line-height:18px!important}
+.u-flex{display:flex!important}
+.u-flex-140{flex:1 1 140px!important}
+.u-flip{transform:rotate(180deg)!important}
+.u-fs-19{font-size:19px!important}
+.u-fs-20{font-size:20px!important}
+.u-fw-400{font-weight:400!important}
+.u-fw-500{font-weight:500!important}
+.u-fw-600{font-weight:600!important}
+.u-gap-4{gap:var(--s1)!important}
+.u-gap-8{gap:var(--s2)!important}
+.u-gap-12{gap:12px!important}
+.u-gap-16{gap:var(--s3)!important}
+.u-gap-24{gap:var(--s4)!important}
+.u-gap-32{gap:var(--s5)!important}
+.u-gap-64{gap:var(--s7)!important}
+.u-gap-x-16{column-gap:var(--s3)!important}
+.u-gap-x-24{column-gap:var(--s4)!important}
+.u-gap-y-8{row-gap:var(--s2)!important}
+.u-gap-y-16{row-gap:var(--s3)!important}
+.u-grid{display:grid!important}
+.u-grow{flex:1!important}
+.u-h-8{height:8px!important}
+.u-h-12{height:12px!important}
+.u-h-15{height:15px!important}
+.u-h-16{height:16px!important}
+.u-h-20{height:20px!important}
+.u-h-22{height:22px!important}
+.u-h-28{height:28px!important}
+.u-h-44{height:44px!important}
+.u-h-56{height:56px!important}
+.u-h-150{height:150px!important}
+.u-justify-center{justify-content:center!important}
+.u-label{font:500 14px/20px var(--sans)!important}
+.u-lh-22{line-height:22px!important}
+.u-lh-24{line-height:24px!important}
+.u-list-none{list-style:none!important}
+.u-m-0{margin:0!important}
+.u-m-4{margin:var(--s1)!important}
+.u-maxh-120{max-height:120px!important}
+.u-maxh-280{max-height:280px!important}
+.u-maxh-none{max-height:none!important}
+.u-maxw-110{max-width:110px!important}
+.u-maxw-160{max-width:160px!important}
+.u-maxw-220{max-width:220px!important}
+.u-maxw-230{max-width:230px!important}
+.u-maxw-240{max-width:240px!important}
+.u-maxw-260{max-width:260px!important}
+.u-maxw-290{max-width:290px!important}
+.u-maxw-300{max-width:300px!important}
+.u-maxw-320{max-width:320px!important}
+.u-maxw-360{max-width:360px!important}
+.u-maxw-380{max-width:380px!important}
+.u-maxw-700{max-width:700px!important}
+.u-maxw-720{max-width:720px!important}
+.u-maxw-760{max-width:760px!important}
+.u-maxw-860{max-width:860px!important}
+.u-maxw-full{max-width:100%!important}
+.u-maxw-p60{max-width:60%!important}
+.u-maxw-p80{max-width:80%!important}
+.u-mb-0{margin-bottom:0!important}
+.u-mb-4{margin-bottom:var(--s1)!important}
+.u-mb-8{margin-bottom:var(--s2)!important}
+.u-mb-12{margin-bottom:12px!important}
+.u-mb-16{margin-bottom:var(--s3)!important}
+.u-mb-24{margin-bottom:var(--s4)!important}
+.u-me-4{margin-inline-end:var(--s1)!important}
+.u-measure{max-width:52ch!important}
+.u-meta{font:500 13px/18px var(--sans)!important}
+.u-meta-size{font-size:13px!important}
+.u-meta-strong{font:600 13px/18px var(--sans)!important}
+.u-min0{min-width:0!important}
+.u-minh-34{min-height:34px!important}
+.u-minh-70{min-height:70px!important}
+.u-minw-44{min-width:44px!important}
+.u-minw-76{min-width:76px!important}
+.u-minw-130{min-width:130px!important}
+.u-minw-140{min-width:140px!important}
+.u-minw-150{min-width:150px!important}
+.u-minw-190{min-width:190px!important}
+.u-minw-200{min-width:200px!important}
+.u-minw-220{min-width:220px!important}
+.u-mono-sm{font:400 13px/1 var(--mono)!important}
+.u-ms-4{margin-inline-start:var(--s1)!important}
+.u-ms-8{margin-inline-start:var(--s2)!important}
+.u-mt-0{margin-top:0!important}
+.u-mt-4{margin-top:var(--s1)!important}
+.u-mt-8{margin-top:var(--s2)!important}
+.u-mt-12{margin-top:12px!important}
+.u-mt-16{margin-top:var(--s3)!important}
+.u-mt-24{margin-top:var(--s4)!important}
+.u-mt-32{margin-top:var(--s5)!important}
+.u-mt-48{margin-top:var(--s6)!important}
+.u-mt-auto{margin-top:auto!important}
+.u-mx-0{margin-inline:0!important}
+.u-mx-auto{margin-inline:auto!important}
+.u-no-shrink{flex-shrink:0!important}
+.u-note{font:400 12px/16px var(--sans)!important}
+.u-nowrap{white-space:nowrap!important}
+.u-on-dark-3{color:rgba(255,255,255,.6)!important}
+.u-opaque{opacity:1!important}
+.u-p-0{padding:0!important}
+.u-p-8{padding:var(--s2)!important}
+.u-p-12{padding:12px!important}
+.u-p-24{padding:var(--s4)!important}
+.u-p-32{padding:var(--s5)!important}
+.u-pb-8{padding-bottom:var(--s2)!important}
+.u-pb-16{padding-bottom:var(--s3)!important}
+.u-pb-48{padding-bottom:var(--s6)!important}
+.u-pe-8{padding-inline-end:var(--s2)!important}
+.u-pi-search{padding-inline:36px 34px!important}
+.u-place-center{place-items:center!important}
+.u-pointer{cursor:pointer!important}
+.u-pre{white-space:pre-wrap!important}
+.u-primary-ink{color:var(--primary)!important}
+.u-ps-16{padding-inline-start:var(--s3)!important}
+.u-ps-24{padding-inline-start:var(--s4)!important}
+.u-pt-0{padding-top:0!important}
+.u-pt-12{padding-top:12px!important}
+.u-pt-48{padding-top:var(--s6)!important}
+.u-push{margin-inline-start:auto!important}
+.u-px-0{padding-inline:0!important}
+.u-px-4{padding-inline:var(--s1)!important}
+.u-px-8{padding-inline:var(--s2)!important}
+.u-px-12{padding-inline:12px!important}
+.u-px-16{padding-inline:var(--s3)!important}
+.u-py-4{padding-block:var(--s1)!important}
+.u-py-8{padding-block:var(--s2)!important}
+.u-py-12{padding-block:12px!important}
+.u-py-16{padding-block:var(--s3)!important}
+.u-r-0{border-radius:0!important}
+.u-r-card{border-radius:var(--r-card)!important}
+.u-round{border-radius:99px!important}
+.u-sans{font-family:var(--sans)!important}
+.u-scroll{overflow:auto!important}
+.u-self-center{align-self:center!important}
+.u-self-start{align-self:flex-start!important}
+.u-shadow-0{box-shadow:none!important}
+.u-shadow-2{box-shadow:var(--e2)!important}
+.u-small{font-size:14px!important}
+.u-static{position:static!important}
+.u-strong{font:600 15px/22px var(--sans)!important}
+.u-success{color:var(--success)!important}
+.u-text{color:var(--text)!important}
+.u-text-2{color:var(--text-2)!important}
+.u-text-3{color:var(--text-3)!important}
+.u-text-center{text-align:center!important}
+.u-text-sm{font:400 14px/22px var(--sans)!important}
+.u-text-start{text-align:start!important}
+.u-tight{letter-spacing:-.02em!important}
+.u-title-lg{font:600 26px/34px var(--sans)!important;letter-spacing:-.02em!important}
+.u-title-sm{font:600 16px/22px var(--sans)!important}
+.u-title-xl{font:600 24px/30px var(--sans)!important}
+.u-tnum{font-variant-numeric:tabular-nums!important}
+.u-top{align-items:flex-start!important}
+.u-w-0{width:0!important}
+.u-w-15{width:15px!important}
+.u-w-16{width:16px!important}
+.u-w-20{width:20px!important}
+.u-w-22{width:22px!important}
+.u-w-26{width:26px!important}
+.u-w-28{width:28px!important}
+.u-w-44{width:44px!important}
+.u-w-46{width:46px!important}
+.u-w-56{width:56px!important}
+.u-w-70{width:70px!important}
+.u-w-94{width:94px!important}
+.u-w-150{width:150px!important}
+.u-w-220{width:220px!important}
+.u-w-230{width:230px!important}
+.u-w-260{width:260px!important}
+.u-w-320{width:320px!important}
+.u-w-auto{width:auto!important}
+.u-w-full{width:100%!important}
+.u-w-p14{width:14%!important}
+.u-w-p18{width:18%!important}
+.u-w-p32{width:32%!important}
+.u-w-p60{width:60%!important}
+.u-w-p86{width:86%!important}
+.u-wrap{flex-wrap:wrap!important}
+.u-ws-normal{white-space:normal!important}
+.u-xsmall{font-size:12px!important}
+/* End of shared utility classes. */

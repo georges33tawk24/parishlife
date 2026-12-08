@@ -39,20 +39,14 @@ export function pickPerson({ title, sub = '', cta, onPick, exclude = [], allow =
         <C.SearchClear ph={L('Type a name in either script', 'اكتب الاسم بأي حرف')} id="ppq" />{' '}
         <div className="stack u-mt-12" id="pplist">
           {list.map((p, i) => (
-            <label
-              key={i}
-              className="listrow"
-              style={{ paddingInline: '4px', cursor: 'pointer' }}
-              data-name={`${p.lat} ${p.ar} ${p.phone}`}
-            >
-              <input type="radio" name="pp" defaultValue={p.id} style={{ accentColor: 'var(--primary)' }} />{' '}
-              <Who p={p} />
+            <label key={i} className="listrow u-px-4 u-pointer" data-name={`${p.lat} ${p.ar} ${p.phone}`}>
+              <input className="u-accent" type="radio" name="pp" defaultValue={p.id} /> <Who p={p} />
               <span className="grow" />
               <span className="t-caption dim">{L(p.town, p.townAr)}</span>
             </label>
           ))}
         </div>{' '}
-        <p className="dim" id="ppnone" hidden style={{ padding: '18px 4px' }}>
+        <p className="dim u-py-16 u-px-4" id="ppnone" hidden>
           {L(
             'Nobody by that name. Try the other script, or part of the name.',
             'لا أحد بهذا الاسم. جرّب الحرف الآخر أو جزءاً من الاسم.'
@@ -171,7 +165,7 @@ export function portalCompare(id) {
   const col = (label, text) => (
     <div className="card card-flat">
       <div className="overline">{label}</div>{' '}
-      <p style={{ font: '400 14px/22px var(--sans)', marginTop: '6px' }}>
+      <p className="u-text-sm u-mt-4">
         {text ? text : <span className="dim">{L('Nothing on record yet', 'لا شيء في السجل بعد')}</span>}
       </p>
     </div>
@@ -629,7 +623,7 @@ export function familyAdd(hid, pid) {
               value={fixedP?.familyAr || ''}
               maxLength={200}
             />
-            <p className="help" style={{ gridColumn: '1/-1' }}>
+            <p className="help u-col-full">
               {L(
                 'The household is created with this person in it, and takes their town.',
                 'تُنشأ العائلة وهذا الشخص فيها، وتأخذ بلدته.'

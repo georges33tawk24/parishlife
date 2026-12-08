@@ -276,7 +276,7 @@ export function HomepageWorkspace() {
       {content ? <HomepagePreview content={content} /> : null}
       <div className="hp-fields">
         <Editor initial={draft} onContent={setContent} />
-        <a className="btn btn-secondary" href="public.html" target="_blank" rel="noopener" style={{ marginTop: 12 }}>
+        <a className="btn btn-secondary u-mt-12" href="public.html" target="_blank" rel="noopener">
           {t('View the live homepage', 'عرض الصفحة الرئيسية المنشورة')}
         </a>
       </div>

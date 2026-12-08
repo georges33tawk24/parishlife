@@ -7,7 +7,7 @@
 import { Fragment } from 'react';
 import { markup } from '../../ui/html.js';
 import { t, isAr, fmtDate } from '../../../lib/i18n.js';
-import { toast, openModal, closeOverlays } from '../../ui/ui.jsx';
+import { toast, openModal, closeOverlays, DocTable } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { session } from '../../model/api.js';
@@ -44,40 +44,34 @@ function statementHTML(result, name) {
         {name || L('Household', 'عائلة')} · {D.PARISH.name}
       </p>
       <div className="rule" />{' '}
-      <table>
-        <thead>
-          <tr>
-            <th>{L('Date', 'التاريخ')}</th>
-            <th>{L('Fund', 'الصندوق')}</th>
-            <th>{L('Method', 'الطريقة')}</th>
-            <th className="num">{L('Amount', 'المبلغ')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {gifts.map((g, i) => (
-            <tr key={i}>
-              <td>{fmtDate(g.receivedOn)}</td>
-              <td>{fundName(g.fundId)}</td>
-              <td>{g.method}</td>
-              <td className="num">
-                {fmt(g.amount, g.currency)}
-                {g.status === 'Reversed'
-                  ? ` (${L('reversed', 'معكوسة')})`
-                  : g.status === 'Reversal'
-                    ? ` (${L('reversal', 'قيد عكسي')})`
-                    : ''}
-              </td>
-            </tr>
-          ))}
-          <tr>
+      <DocTable
+        cols={[
+          { label: L('Date', 'التاريخ') },
+          { label: L('Fund', 'الصندوق') },
+          { label: L('Method', 'الطريقة') },
+          { label: L('Amount', 'المبلغ'), cls: 'num' }
+        ]}
+        rows={gifts.map(g => [
+          fmtDate(g.receivedOn),
+          fundName(g.fundId),
+          g.method,
+          <>
+            {fmt(g.amount, g.currency)}
+            {g.status === 'Reversed'
+              ? ` (${L('reversed', 'معكوسة')})`
+              : g.status === 'Reversal'
+                ? ` (${L('reversal', 'قيد عكسي')})`
+                : ''}
+          </>
+        ])}
+        foot={
+          <>
             <th colSpan="3">{L('Total', 'المجموع')}</th>
             <th className="num">{amounts(result.totals)}</th>
-          </tr>
-        </tbody>
-      </table>{' '}
-      <p className="muted" style={{ marginTop: '18px', fontSize: '12px' }}>
-        {result.notice}
-      </p>
+          </>
+        }
+      />{' '}
+      <p className="muted u-mt-16 u-xsmall">{result.notice}</p>
     </div>
   );
 }
@@ -142,7 +136,7 @@ export function statementsAll() {
           </span>
         </div>{' '}
         <span className="progress u-mt-12">
-          <i id="sgbar" style={{ width: '0%' }} />
+          <i className="u-w-0" id="sgbar" />
         </span>
       </>
     ),

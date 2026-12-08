@@ -62,28 +62,20 @@ export function styleguide(tab = '') {
     <section className="panel">
       <div className="panel-h">
         <h2>{title}</h2>
-        {note ? (
-          <span className="t-caption dim" style={{ marginInlineStart: 'auto' }}>
-            {note}
-          </span>
-        ) : (
-          ''
-        )}
+        {note ? <span className="t-caption dim u-push">{note}</span> : ''}
       </div>{' '}
       <div className="panel-b">{body}</div>
     </section>
   );
   const swatch = (name, hex, use) => (
-    <div className="card card-flat" style={{ padding: 0, overflow: 'hidden' }}>
+    <div className="card card-flat u-p-0 u-clip">
       <div style={css(`height:64px;background:${hex};border-bottom:1px solid var(--border)`)} />{' '}
-      <div style={{ padding: '12px 14px' }}>
-        <b style={{ font: '500 13px/18px var(--sans)' }}>{name}</b>{' '}
+      <div className="u-py-12 u-px-12">
+        <b className="u-meta">{name}</b>{' '}
         <div className="mono t-caption dim" dir="ltr">
           {hex}
         </div>{' '}
-        <div className="t-caption dimmer" style={{ marginTop: '4px' }}>
-          {use}
-        </div>
+        <div className="t-caption dimmer u-mt-4">{use}</div>
       </div>
     </div>
   );
@@ -97,7 +89,7 @@ export function styleguide(tab = '') {
             'الأخضر الداكن والمريمي والأبيض الدافئ في جميع أجزاء التطبيق'
           ),
           <>
-            <Paged className="gridcards" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))' }}>
+            <Paged className="gridcards u-cols-170">
               {swatch(
                 L('Forest green', 'أخضر داكن'),
                 '#233B32',
@@ -121,7 +113,7 @@ export function styleguide(tab = '') {
               )}
             </Paged>{' '}
             <div className="divider" />{' '}
-            <Paged className="gridcards" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))' }}>
+            <Paged className="gridcards u-cols-170">
               {swatch(L('Warm white', 'أبيض دافئ'), '#F7F7F2', L('Page background', 'خلفية الصفحة'))}{' '}
               {swatch(
                 L('Paper', 'لون الورق'),
@@ -136,7 +128,7 @@ export function styleguide(tab = '') {
               {swatch(L('Sage border', 'حدّ مريمي'), '#9BAC9F', L('Control outlines', 'حدود الضوابط'))}
             </Paged>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '10px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-12 u-wrap">
               <Status k="approved" />
               <Status k="failed" />
               <Status k="pending" />
@@ -146,7 +138,7 @@ export function styleguide(tab = '') {
               <Status k="scheduled" />
               <Pill label={L('Paused', 'متوقّف')} tone="warning" mark="st-pause" />
             </div>{' '}
-            <p className="t-caption dim" style={{ marginTop: '14px' }}>
+            <p className="t-caption dim u-mt-12">
               {L(
                 'Status is never carried by colour alone: every status pill pairs an icon with a word, every alert pairs a tint with an icon and a heading.',
                 'الحالة لا تُحمَل باللون وحده أبداً: كل شارة حالة تجمع أيقونة وكلمة، وكل تنبيه يجمع لوناً وأيقونة وعنواناً.'
@@ -190,9 +182,7 @@ export function styleguide(tab = '') {
                         <span className={cls}>{en}</span>
                       </td>
                       <td>
-                        <span className={cls} style={{ fontFamily: 'var(--arabic)' }}>
-                          {ar}
-                        </span>
+                        <span className={cls + ' u-arabic'}>{ar}</span>
                       </td>
                       <td>
                         <span className="mono t-caption dim">{sp}</span>
@@ -203,22 +193,22 @@ export function styleguide(tab = '') {
               </table>
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '28px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-32 u-wrap">
               <div>
                 <div className="t-caption dim">{L('Numerals', 'الأرقام')}</div>{' '}
-                <div className="mono tnum" style={{ fontSize: '20px' }} dir="ltr">
+                <div className="mono tnum u-fs-20" dir="ltr">
                   1,240,000 · 04/10/2026
                 </div>
               </div>{' '}
               <div>
                 <div className="t-caption dim">{L('Weights in use', 'الأوزان المستعملة')}</div>{' '}
-                <div style={{ fontSize: '16px' }}>
-                  <span style={{ fontWeight: 400 }}>400</span> · <span style={{ fontWeight: 500 }}>500</span> ·{' '}
-                  <span style={{ fontWeight: 600 }}>600</span>
+                <div className="u-base">
+                  <span className="u-fw-400">400</span> · <span className="u-fw-500">500</span> ·{' '}
+                  <span className="u-fw-600">600</span>
                 </div>
               </div>
             </div>{' '}
-            <p className="t-caption dim" style={{ marginTop: '12px' }}>
+            <p className="t-caption dim u-mt-12">
               {L(
                 'Tabular figures in every table, amount and register number, in both languages. Western digits throughout. No italics anywhere — italic Arabic does not exist.',
                 'أرقام جدولية في كل جدول ومبلغ ورقم قيد، وباللغتين. أرقام غربية في كل مكان. ولا مائل في أي موضع — فالمائل العربي غير موجود.'
@@ -230,11 +220,9 @@ export function styleguide(tab = '') {
           L('Space, radius, elevation', 'المسافة والاستدارة والارتفاع'),
           L('Everything lands on 8', 'كل شيء على مضاعفات ٨'),
           <>
-            <div className="grid g3" style={{ gap: '24px' }}>
+            <div className="grid g3 u-gap-24">
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Spacing scale', 'سلّم المسافات')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-8">{L('Spacing scale', 'سلّم المسافات')}</div>{' '}
                 {[
                   [4, L('icon → label', 'أيقونة ← تسمية')],
                   [8, L('field → helper', 'حقل ← نص مساعد')],
@@ -244,26 +232,22 @@ export function styleguide(tab = '') {
                   [48, L('between sections', 'بين الأقسام')],
                   [64, L('page top / bottom', 'أعلى الصفحة وأسفلها')]
                 ].map(([n, u], i) => (
-                  <div key={i} className="row" style={{ gap: '10px', marginBottom: '6px' }}>
-                    <span className="mono t-caption" style={{ width: '26px' }}>
-                      {n}
-                    </span>{' '}
+                  <div key={i} className="row u-gap-12 u-mb-4">
+                    <span className="mono t-caption u-w-26">{n}</span>{' '}
                     <span style={css(`height:8px;width:${n * 1.6}px;background:var(--primary);border-radius:2px`)} />{' '}
                     <span className="t-caption dimmer">{u}</span>
                   </div>
                 ))}
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Radius', 'الاستدارة')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-8">{L('Radius', 'الاستدارة')}</div>{' '}
                 {[
                   ['6px', L('inputs', 'الحقول')],
                   ['10px', L('cards, buttons', 'البطاقات والأزرار')],
                   ['14px', L('modals, drawers', 'النوافذ والأدراج')],
                   ['999px', L('pills, avatars', 'الشارات والصور الرمزية')]
                 ].map(([r, u], i) => (
-                  <div key={i} className="row" style={{ gap: '10px', marginBottom: '8px' }}>
+                  <div key={i} className="row u-gap-12 u-mb-8">
                     <span
                       style={css(
                         `width:34px;height:26px;border:1px solid var(--border-strong);border-radius:${r};background:var(--surface)`
@@ -275,16 +259,14 @@ export function styleguide(tab = '') {
                 ))}
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Elevation', 'الارتفاع')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-8">{L('Elevation', 'الارتفاع')}</div>{' '}
                 {[
                   ['0 · line', 'none', L('1px border', 'حدّ ١px')],
                   ['1 · card', 'var(--e1)', L('cards', 'البطاقات')],
                   ['2 · menu', 'var(--e2)', L('menus, popovers', 'القوائم والنوافذ المنبثقة')],
                   ['3 · modal', 'var(--e3)', L('modals', 'النوافذ')]
                 ].map(([n, sh, u], i) => (
-                  <div key={i} className="row" style={{ gap: '10px', marginBottom: '10px' }}>
+                  <div key={i} className="row u-gap-12 u-mb-8">
                     <span
                       style={css(
                         `width:34px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--surface);box-shadow:${sh}`
@@ -297,7 +279,7 @@ export function styleguide(tab = '') {
               </div>
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '28px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-32 u-wrap">
               {[
                 [40, L('button height', 'ارتفاع الزرّ')],
                 [40, L('input height', 'ارتفاع الحقل')],
@@ -309,10 +291,7 @@ export function styleguide(tab = '') {
                 [20, L('icon, 1.5 stroke', 'أيقونة، سماكة ١٫٥')]
               ].map(([n, u], i) => (
                 <div key={i}>
-                  <div className="mono" style={{ fontSize: '19px', fontVariantNumeric: 'tabular-nums' }}>
-                    {n}
-                  </div>{' '}
-                  <div className="t-caption dim">{u}</div>
+                  <div className="mono tnum u-tnum u-fs-19">{n}</div> <div className="t-caption dim">{u}</div>
                 </div>
               ))}
             </div>
@@ -326,7 +305,7 @@ export function styleguide(tab = '') {
           L('Buttons', 'الأزرار'),
           '40px · 10px radius · 14/500',
           <>
-            <div className="row" style={{ gap: '10px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-12 u-wrap">
               <button className="btn btn-primary" data-act="spec-save">
                 {L('Save record', 'حفظ السجل')}
               </button>{' '}
@@ -345,20 +324,20 @@ export function styleguide(tab = '') {
               <button className="btn btn-primary" disabled>
                 {L('Disabled', 'معطّل')}
               </button>{' '}
-              <button className="btn btn-primary" disabled aria-busy="true" style={{ opacity: 1 }}>
+              <button className="btn btn-primary u-opaque" disabled aria-busy="true">
                 <span className="spin" />
                 {L('Saving…', 'يُحفظ…')}
               </button>
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="row u-gap-12 u-wrap u-center">
               <C.SplitBtn label={L('New parishioner', 'مؤمن جديد')} id="sg1" />{' '}
               <C.BGroup items={[L('Month', 'شهر'), L('Week', 'أسبوع'), L('Day', 'يوم')]} sel={0} />{' '}
               <C.IconBtn ico="print" label={L('Print certificate', 'طباعة الشهادة')} data-act="print" />{' '}
               <C.IconBtn ico="trash" label={L('Archive', 'أرشفة')} data-act="archive-specimen" />
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="row u-gap-12 u-wrap u-center">
               <button className="btn btn-secondary btn-dense" data-act="spec-save">
                 32 {L('dense', 'كثيف')}
               </button>{' '}
@@ -397,7 +376,7 @@ export function styleguide(tab = '') {
                 help={L('Available.', 'متاح.')}
                 helpTone="help-ok"
                 tail={
-                  <span style={{ color: 'var(--success)' }}>
+                  <span className="u-success">
                     <Icon name="check" size={16} />
                   </span>
                 }
@@ -458,12 +437,10 @@ export function styleguide(tab = '') {
               tags={[L('Choir', 'الجوقة'), L('Youth', 'الشبيبة'), L('Catechism G4', 'تعليم ٤')]}
             />{' '}
             <div className="divider" />{' '}
-            <div className="grid g3" style={{ gap: '20px' }}>
+            <div className="grid g3 u-gap-24">
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Marital status', 'الحالة الاجتماعية')}
-                </div>{' '}
-                <div className="stack" style={{ gap: '8px' }}>
+                <div className="t-caption dim u-mb-8">{L('Marital status', 'الحالة الاجتماعية')}</div>{' '}
+                <div className="stack u-gap-8">
                   <C.CheckRow label={L('Married', 'متزوّج')} type="radio" checked={true} />{' '}
                   <C.CheckRow label={L('Single', 'أعزب')} type="radio" />{' '}
                   <C.CheckRow label={L('Widowed', 'أرمل')} type="radio" />{' '}
@@ -475,20 +452,16 @@ export function styleguide(tab = '') {
                 </div>
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Consent', 'الموافقة')}
-                </div>{' '}
-                <div className="stack" style={{ gap: '8px' }}>
+                <div className="t-caption dim u-mb-8">{L('Consent', 'الموافقة')}</div>{' '}
+                <div className="stack u-gap-8">
                   <C.CheckRow label={L('Announcements on WhatsApp', 'الإعلانات على واتساب')} checked={true} />{' '}
                   <C.CheckRow label={L('Printed parish directory', 'الدليل المطبوع')} />{' '}
                   <C.CheckRow label={L('Some family members opted in', 'وافق بعض أفراد العائلة')} indet={true} />
                 </div>
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Toggles', 'المفاتيح')}
-                </div>{' '}
-                <div className="stack" style={{ gap: '10px' }}>
+                <div className="t-caption dim u-mb-8">{L('Toggles', 'المفاتيح')}</div>{' '}
+                <div className="stack u-gap-12">
                   <C.SwitchRow label={L('Show in member portal', 'الظهور في البوّابة')} checked={true} />{' '}
                   <C.SwitchRow label={L('Weekly giving digest', 'ملخّص التقدمات')} checked={true} />{' '}
                   <C.SwitchRow label={L('Card gateway', 'بوابة البطاقات')} note={L('not connected', 'غير موصولة')} />
@@ -501,7 +474,7 @@ export function styleguide(tab = '') {
           L('Dates, time and uploads', 'التواريخ والوقت والرفع'),
           L('Gregorian, feast days marked', 'ميلادية، مع علامات الأعياد'),
           <>
-            <div className="grid g2" style={{ gap: '24px', alignItems: 'start' }}>
+            <div className="grid g2 u-gap-24 u-top">
               <div>
                 <C.DatePicker y={2026} m={9} sel={4} />
               </div>{' '}
@@ -520,7 +493,7 @@ export function styleguide(tab = '') {
           L('Dropdowns and menus', 'القوائم المنسدلة'),
           L('8px offset · 10px radius · elevation 2', 'إزاحة ٨ · استدارة ١٠ · ارتفاع ٢'),
           <>
-            <div className="grid g3" style={{ gap: '20px', alignItems: 'start' }}>
+            <div className="grid g3 u-gap-24 u-top">
               <C.FilterMenu
                 title={L('Status', 'الحالة')}
                 opts={[
@@ -535,21 +508,19 @@ export function styleguide(tab = '') {
             </div>{' '}
             <div className="divider" />
             <C.BulkBar n={14} /> <div className="divider" />{' '}
-            <div className="grid g2" style={{ gap: '20px', alignItems: 'start' }}>
+            <div className="grid g2 u-gap-24 u-top">
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
+                <div className="t-caption dim u-mb-8">
                   {L('Searchable combobox — grouped, keyboard-driven', 'صندوق بحث — مجمَّع، بالكيبورد')}
                 </div>{' '}
-                <div className="ac-list" style={{ position: 'static', maxHeight: 'none' }}>
+                <div className="ac-list u-static u-maxh-none">
                   <div className="ac-group">{L('Sacraments', 'الأسرار')}</div>{' '}
                   <button className="ac-opt" aria-selected="true" data-go="sacraments">
                     <Icon name="sacr" size={17} />{' '}
                     <span>
                       <b>{L('Baptism register', 'سجل المعمودية')}</b>
                     </span>
-                    <span className="kbd" style={{ marginInlineStart: 'auto' }}>
-                      ↵
-                    </span>
+                    <span className="kbd u-push">↵</span>
                   </button>{' '}
                   <button className="ac-opt" data-go="sacraments">
                     <Icon name="plus" size={17} />
@@ -565,22 +536,17 @@ export function styleguide(tab = '') {
                     </span>
                   </button>
                 </div>{' '}
-                <p className="t-caption dimmer" style={{ marginTop: '8px' }}>
+                <p className="t-caption dimmer u-mt-8">
                   ↑↓ {L('move', 'تنقّل')} · ↵ {L('open', 'فتح')} · esc {L('close', 'إغلاق')}
                 </p>
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '10px' }}>
-                  {L('Command palette', 'لوحة الأوامر')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-8">{L('Command palette', 'لوحة الأوامر')}</div>{' '}
                 <button className="btn btn-secondary" id="sgcmd">
                   <Icon name="search" size={17} />
-                  {L('Open it', 'افتحها')}{' '}
-                  <span className="kbd" style={{ marginInlineStart: '6px' }}>
-                    ⌘K
-                  </span>
+                  {L('Open it', 'افتحها')} <span className="kbd u-ms-4">⌘K</span>
                 </button>{' '}
-                <p className="t-caption dimmer" style={{ marginTop: '8px' }}>
+                <p className="t-caption dimmer u-mt-8">
                   {L('Searches people, records, pages and actions.', 'تبحث في الأشخاص والسجلات والصفحات والإجراءات.')}
                 </p>
               </div>
@@ -597,7 +563,7 @@ export function styleguide(tab = '') {
           <>
             <C.CurrencyField label={L('Amount', 'المبلغ')} value="1,250.00" stale={true} id="sgcur" />{' '}
             <C.SplitCurrency /> <div className="divider" />{' '}
-            <div className="row" style={{ gap: '28px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-32 u-wrap">
               <Amount dollars={1250} showRate={true} cls="amount-lg" /> <Amount dollars={50} showRate={true} />{' '}
               <Amount dollars={50} cls="amount-sm" />
             </div>
@@ -628,25 +594,19 @@ export function styleguide(tab = '') {
           L('Channel order and direction', 'ترتيب القنوات والاتجاه'),
           '',
           <>
-            <div className="row" style={{ gap: '10px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-12 u-wrap">
               <span className="chip chip-on">
-                WhatsApp{' '}
-                <span className="t-caption" style={{ marginInlineStart: '6px', opacity: '.75' }}>
-                  {L('default', 'افتراضي')}
-                </span>
+                WhatsApp <span className="t-caption u-ms-8 u-faded">{L('default', 'افتراضي')}</span>
               </span>{' '}
               <Icon name="arrowR" size={16} cls="dimmer" />
               <span className="chip">
-                SMS{' '}
-                <span className="t-caption" style={{ marginInlineStart: '6px', opacity: '.75' }}>
-                  {L('fallback', 'احتياط')}
-                </span>
+                SMS <span className="t-caption u-ms-8 u-faded">{L('fallback', 'احتياط')}</span>
               </span>{' '}
               <Icon name="arrowR" size={16} cls="dimmer" />
               <span className="chip">{L('Email — last', 'بريد — أخيراً')}</span>
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '10px' }}>
+            <div className="row u-gap-12">
               <span className="chip mono" dir="ltr">
                 dir=ltr
               </span>
@@ -654,7 +614,7 @@ export function styleguide(tab = '') {
                 dir=rtl
               </span>
             </div>{' '}
-            <p className="t-caption dim" style={{ marginTop: '12px' }}>
+            <p className="t-caption dim u-mt-12">
               {L(
                 'Arabic mirrors the sidebar side, table column order, chart axis, drawer entry edge, chevrons and progress fill. Clocks, logos, media controls and the play triangle never flip. Numerals and amounts stay left-to-right in both.',
                 'العربية تعكس جهة الشريط وترتيب الأعمدة ومحور الرسم وحافة الدرج والأسهم وامتلاء التقدّم. الساعات والشعارات وأزرار الوسائط ومثلّث التشغيل لا تنعكس أبداً. والأرقام والمبالغ تبقى من اليسار إلى اليمين.'
@@ -670,7 +630,7 @@ export function styleguide(tab = '') {
           L('Toasts and alerts', 'التنبيهات'),
           L('Every mutation toasts; reversible ones carry Undo', 'كل تعديل يُنبّه؛ والقابل للتراجع يحمل «تراجع»'),
           <>
-            <div className="stack" style={{ gap: '10px' }}>
+            <div className="stack u-gap-12">
               <C.InlineAlert
                 tone="warning"
                 title={L('This family has two records', 'لهذه العائلة سجلّان')}
@@ -706,7 +666,7 @@ export function styleguide(tab = '') {
               />
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-8 u-wrap">
               <button className="btn btn-secondary btn-dense" id="tst1">
                 {L('Toast — archived, with Undo', 'تنبيه — أُرشف، مع تراجع')}
               </button>{' '}
@@ -726,7 +686,7 @@ export function styleguide(tab = '') {
           L('Modals, drawers, guards', 'النوافذ والأدراج والحواجز'),
           '',
           <>
-            <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-8 u-wrap">
               <button className="btn btn-secondary" id="sgm1">
                 {L('Confirmation modal', 'نافذة تأكيد')}
               </button>{' '}
@@ -744,7 +704,7 @@ export function styleguide(tab = '') {
               </button>
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="row u-gap-24 u-wrap u-center">
               <C.IconBtn ico="print" label={L('Print certificate', 'طباعة الشهادة')} data-act="print" />{' '}
               <span className="t-caption dim">
                 {L(
@@ -759,31 +719,22 @@ export function styleguide(tab = '') {
           L('Progress, spinner, skeleton', 'التقدّم والدوران والهيكل'),
           L('Skeletons mirror the real 48px row height', 'الهياكل تطابق ارتفاع الصف ٤٨ بكسل'),
           <>
-            <div className="grid g3" style={{ gap: '20px', alignItems: 'start' }}>
+            <div className="grid g3 u-gap-24 u-top">
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '8px' }}>
-                  {L('Importing — step 3 of 4', 'الاستيراد — الخطوة ٣ من ٤')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-8">{L('Importing — step 3 of 4', 'الاستيراد — الخطوة ٣ من ٤')}</div>{' '}
                 <span className="progress">
-                  <i style={{ width: '60%' }} />
+                  <i className="u-w-p60" />
                 </span>{' '}
-                <div className="mono t-caption dim" style={{ marginTop: '6px' }}>
-                  248 / 412
-                </div>
+                <div className="mono t-caption dim u-mt-4">248 / 412</div>
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '8px' }}>
-                  {L('Budget consumed', 'الموازنة المستهلكة')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-8">{L('Budget consumed', 'الموازنة المستهلكة')}</div>{' '}
                 <span className="progress accent">
-                  <i style={{ width: '86%' }} />
+                  <i className="u-w-p86" />
                 </span>
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '8px' }}>
-                  {L('Loading', 'جارٍ التحميل')}
-                </div>{' '}
-                <span className="spinner" />
+                <div className="t-caption dim u-mb-8">{L('Loading', 'جارٍ التحميل')}</div> <span className="spinner" />
               </div>
             </div>{' '}
             <div className="divider" />{' '}
@@ -795,7 +746,7 @@ export function styleguide(tab = '') {
         {spec(
           L('Empty, error, denied, offline', 'فارغ وخطأ وممنوع وبلا اتصال'),
           L('Four different problems, four different answers', 'أربع مشكلات وأربع إجابات'),
-          <div className="grid g2" style={{ gap: '16px' }}>
+          <div className="grid g2 u-gap-16">
             <div className="card card-flat">
               <Empty
                 glyph="people"
@@ -844,9 +795,7 @@ export function styleguide(tab = '') {
                     <button className="btn btn-secondary btn-dense" data-act="spec-retry">
                       {L('Try again', 'إعادة المحاولة')}
                     </button>{' '}
-                    <span className="mono t-caption dimmer" style={{ display: 'block', marginTop: '8px' }}>
-                      ref 8f21c4 · 09:41
-                    </span>
+                    <span className="mono t-caption dimmer u-block u-mt-8">ref 8f21c4 · 09:41</span>
                   </>
                 }
               />
@@ -872,23 +821,20 @@ export function styleguide(tab = '') {
           L('Page furniture', 'أثاث الصفحة'),
           L('Breadcrumbs, entity header, tabs with counts', 'مسار وعنوان كيان وتبويبات بعدّاد'),
           <>
-            <nav
-              className="crumbs"
-              style={{ display: 'flex', gap: '7px', font: '400 12px/16px var(--sans)', color: 'var(--text-2)' }}
-            >
+            <nav className="crumbs u-flex u-gap-8 u-note u-text-2">
               <a href="#/people">{L('People', 'المؤمنون')}</a>
               <span className="sep">/</span> <a href="#/people">{L('Parishioners', 'المؤمنون')}</a>
               <span className="sep">/</span>
               <span>Georges Haddad</span>
             </nav>{' '}
-            <div className="entityhead" style={{ marginTop: '12px' }}>
+            <div className="entityhead u-mt-12">
               <span className="avatar avatar-lg">GH</span>{' '}
               <div className="id">
-                <h1 style={{ font: '600 24px/32px var(--sans)', letterSpacing: '-.02em' }}>
+                <h1 className="t-heading">
                   Georges Haddad <Status k="member" />
                   <span className="pill">{L('Maronite', 'ماروني')}</span>
                 </h1>{' '}
-                <div className="meta" style={{ fontFamily: 'var(--arabic)' }}>
+                <div className="meta u-arabic">
                   جورج حدّاد · {L('Envelope', 'مظروف')} <span className="mono">0142</span> ·{' '}
                   {L('Demo Town', 'البلدة التجريبية')}
                 </div>
@@ -902,7 +848,7 @@ export function styleguide(tab = '') {
                 </button>
               </div>
             </div>{' '}
-            <div style={{ marginTop: '16px' }}>
+            <div className="u-mt-16">
               <TabBar
                 base="styleguide/patterns"
                 items={[
@@ -945,7 +891,7 @@ export function styleguide(tab = '') {
                   ['p4', 'Baabda', '0088', 'member', 120]
                 ].map(([pid, town, env, st, gift]) => ({
                   detail: (
-                    <div className="grid g4" style={{ gap: '20px' }}>
+                    <div className="grid g4 u-gap-24">
                       <dl className="dl">
                         <dt>{L('Household', 'العائلة')}</dt>
                         <dd>Nassar — 4 {L('members', 'أفراد')}</dd>
@@ -965,7 +911,7 @@ export function styleguide(tab = '') {
                     </div>
                   ),
                   cells: [
-                    <span className="row" style={{ gap: '6px' }}>
+                    <span className="row u-gap-8">
                       <C.IconBtn ico="chevR" label={L('Expand', 'توسيع')} data-expand="" aria-expanded="false" />
                       <Who p={person(pid)} />
                     </span>,
@@ -990,7 +936,7 @@ export function styleguide(tab = '') {
                 foot={
                   <>
                     <span>1–3 {L('of', 'من')} 1,380</span>{' '}
-                    <span className="savedview" style={{ marginInlineStart: 'auto' }}>
+                    <span className="savedview u-push">
                       <Icon name="check" size={14} />
                       {L('Saved: Envelope holders', 'محفوظ: أصحاب المظاريف')}
                     </span>
@@ -1004,13 +950,13 @@ export function styleguide(tab = '') {
           L('Display parts', 'أجزاء العرض'),
           '',
           <>
-            <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-8 u-wrap">
               <Status k="member" />
               <Status k="visitor" />
               <Status k="pending" />
               <Status k="failed" /> <span className="pill">{L('Archived', 'مؤرشف')}</span>
             </div>{' '}
-            <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
+            <div className="row u-gap-8 u-wrap u-mt-12">
               <span className="chip">{L('Maronite', 'ماروني')}</span>
               <span className="chip">{L('Choir', 'الجوقة')}</span>{' '}
               <span className="chip">{L('Envelope holder', 'صاحب مظروف')}</span>{' '}
@@ -1019,7 +965,7 @@ export function styleguide(tab = '') {
               </button>
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="row" style={{ gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="row u-gap-24 u-center u-wrap">
               <span className="avatar-stack">
                 {['p1', 'p4', 'p3'].map((i, k) => (
                   <span key={k} className="avatar">
@@ -1029,9 +975,7 @@ export function styleguide(tab = '') {
                       .slice(0, 2)}
                   </span>
                 ))}{' '}
-                <span className="avatar" style={{ background: 'var(--muted)', color: 'var(--text-2)' }}>
-                  +9
-                </span>
+                <span className="avatar u-bg-muted u-text-2">+9</span>
               </span>{' '}
               {['avatar-sm', '', 'avatar-lg', 'avatar-xl'].map((c, i) => (
                 <span key={i} className={`avatar ${c}`}>
@@ -1045,7 +989,7 @@ export function styleguide(tab = '') {
           L('KPI, sparkline, bar and donut', 'المؤشرات والرسوم'),
           L('RTL flips the axis', 'العربية تعكس المحور'),
           <>
-            <div className="grid g3" style={{ gap: '16px' }}>
+            <div className="grid g3 u-gap-16">
               <C.Kpi
                 k={L('Given this month', 'المعطى هذا الشهر')}
                 v={usd(8420)}
@@ -1068,17 +1012,13 @@ export function styleguide(tab = '') {
               />
             </div>{' '}
             <div className="divider" />{' '}
-            <div className="grid g2" style={{ gap: '24px', alignItems: 'start' }}>
+            <div className="grid g2 u-gap-24 u-top">
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '12px' }}>
-                  {L('Budget vs actual, by fund', 'الموازنة مقابل الفعلي')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-12">{L('Budget vs actual, by fund', 'الموازنة مقابل الفعلي')}</div>{' '}
                 <C.BarChart rows={FUNDS.map(f => ({ label: L(f.name, f.ar), v: f.actual, max: f.budget }))} />
               </div>{' '}
               <div>
-                <div className="t-caption dim" style={{ marginBottom: '12px' }}>
-                  {L('How people give', 'كيف يُعطي الناس')}
-                </div>{' '}
+                <div className="t-caption dim u-mb-12">{L('How people give', 'كيف يُعطي الناس')}</div>{' '}
                 <C.Donut segments={PAYMENT_MIX.map(p => ({ ...p, label: isAr() ? p.labelAr : p.label }))} />
               </div>
             </div>
@@ -1087,10 +1027,10 @@ export function styleguide(tab = '') {
         {spec(
           L('Key-value list and activity timeline', 'قائمة مفتاح-قيمة وسجل النشاط'),
           '',
-          <div className="grid g2" style={{ gap: '24px', alignItems: 'start' }}>
+          <div className="grid g2 u-gap-24 u-top">
             <dl className="dl">
               <dt>{L('Arabic name', 'الاسم العربي')}</dt>
-              <dd style={{ fontFamily: 'var(--arabic)' }}>جورج حدّاد</dd>
+              <dd className="u-arabic">جورج حدّاد</dd>
               <dt>{L('Rite', 'الطقس')}</dt>
               <dd>{L('Maronite', 'ماروني')}</dd>
               <dt>{L('Born', 'الولادة')}</dt>
@@ -1167,7 +1107,7 @@ styleguide.mount = host => {
     openModal({
       title: L('Archive Georges Haddad?', 'أرشفة جورج حدّاد؟'),
       body: (
-        <p className="t-body dim" style={{ fontSize: '14px', lineHeight: '22px' }}>
+        <p className="t-body dim u-small u-lh-22">
           {L(
             'He will disappear from lists, groups and messaging. Sacrament records, giving history and certificates are all kept and can be restored at any time.',
             'سيختفي من اللوائح والمجموعات والمراسلة. وتبقى سجلات الأسرار وتاريخ التقدمات والشهادات محفوظة وقابلة للاسترجاع في أي وقت.'
@@ -1179,7 +1119,7 @@ styleguide.mount = host => {
           <button className="btn btn-secondary" data-close="">
             {L('Cancel', 'إلغاء')}
           </button>{' '}
-          <button className="btn btn-danger" style={{ marginInlineStart: 'auto' }} data-act="archive-specimen">
+          <button className="btn btn-danger u-push" data-act="archive-specimen">
             {L('Archive', 'أرشفة')}
           </button>
         </>
@@ -1215,9 +1155,7 @@ styleguide.mount = host => {
           <button className="btn btn-secondary" data-close="">
             {L('Cancel', 'إلغاء')}
           </button>{' '}
-          <span className="t-caption dim" style={{ marginInlineStart: 'auto' }}>
-            {L('Draft saved', 'حُفظت المسوّدة')}
-          </span>{' '}
+          <span className="t-caption dim u-push">{L('Draft saved', 'حُفظت المسوّدة')}</span>{' '}
           <button className="btn btn-primary" data-act="env-add">
             {L('Save & add next', 'حفظ وإضافة التالي')}
           </button>
@@ -1255,7 +1193,7 @@ styleguide.mount = host => {
     openModal({
       title: L('Leave without saving?', 'المغادرة بلا حفظ؟'),
       body: (
-        <p className="t-body dim" style={{ fontSize: '14px', lineHeight: '22px' }}>
+        <p className="t-body dim u-small u-lh-22">
           {L(
             'You changed the Arabic name and the rite. A draft is kept on this computer for 7 days.',
             'غيّرتَ الاسم العربي والطقس. وتُحفظ مسوّدة على هذا الحاسوب ٧ أيام.'
@@ -1270,7 +1208,7 @@ styleguide.mount = host => {
           <button className="btn btn-secondary" data-close="">
             {L('Keep editing', 'متابعة التعديل')}
           </button>{' '}
-          <button className="btn btn-primary" style={{ marginInlineStart: 'auto' }} data-act="save">
+          <button className="btn btn-primary u-push" data-act="save">
             {L('Save & leave', 'حفظ ومغادرة')}
           </button>
         </>

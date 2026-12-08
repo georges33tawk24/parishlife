@@ -28,7 +28,7 @@ export function CalendarPage({ p, d }) {
         {L(`${f.name} calendar`, `رزنامة رعية ${f.name}`)}
       </h1>
       {f.events.length ? null : (
-        <p className="empty-note" style={{ marginBottom: 20 }}>
+        <p className="empty-note u-mb-16">
           {L(
             'The parish has not published any events yet. They appear here as soon as the parish office adds them to its calendar.',
             'لم تنشر الرعية أي مناسبات بعد. تظهر هنا فور إضافتها إلى رزنامة مكتب الرعية.'
@@ -43,7 +43,7 @@ export function CalendarPage({ p, d }) {
         place={[f.name, f.town].filter(Boolean).join(', ')}
         link={e => c.eventURL(p.id, e.id)}
         side={
-          <a className="btn btn-soft" href={c.profileURL(p.id)} style={{ alignSelf: 'flex-start' }}>
+          <a className="btn btn-soft u-self-start" href={c.profileURL(p.id)}>
             {L('Back to the parish page', 'العودة إلى صفحة الرعية')}
           </a>
         }

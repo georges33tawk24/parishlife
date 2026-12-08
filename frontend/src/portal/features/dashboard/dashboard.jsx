@@ -136,9 +136,7 @@ const newOnline = () => {
 function todayPanel() {
   const rows = todayEvents().map((e, i) => (
     <a key={i} className="listrow" href="#/calendar">
-      <span className="mono dim" style={{ width: '46px', flex: 'none' }}>
-        {e.t}
-      </span>{' '}
+      <span className="mono dim u-w-46 u-no-shrink">{e.t}</span>{' '}
       <span className="grow">
         <b>{t(e.title, e.titleAr)}</b> <small>{t(venue(e.venue)?.name || '', venue(e.venue)?.ar || '')}</small>
       </span>{' '}
@@ -452,7 +450,7 @@ function treasurer() {
       <div key={i} className="listrow u-top">
         <span className="grow">
           <b>{t(f.name, f.ar)}</b>{' '}
-          <small dir="ltr" style={{ textAlign: 'start' }}>
+          <small className="u-text-start" dir="ltr">
             {usd(f.actual)} {t('of', 'من')} {usd(f.budget)} · {pct}%
           </small>{' '}
           <span className="meter u-mt-8">
@@ -520,11 +518,11 @@ function treasurer() {
       </div>{' '}
       <div className="grid g2">
         <Panel title={`${t('Counting session', 'جلسة العدّ')}${BATCH.ref ? ' · ' + BATCH.ref : ''}`}>
-          <div className="row" style={{ gap: '24px', flexWrap: 'wrap' }}>
+          <div className="row u-gap-24 u-wrap">
             <div>
               <Amount dollars={total} showRate={true} cls="amount-lg" />
             </div>{' '}
-            <div style={{ marginInlineStart: 'auto', display: 'flex', gap: '8px' }}>
+            <div className="u-push u-flex u-gap-8">
               <button className="btn btn-secondary" data-go="giving">
                 {t('Add a gift', 'إضافة عطاء')}
               </button>{' '}
@@ -575,7 +573,7 @@ function leader() {
             <Icon name="groups" size={17} />
           </span>{' '}
           <span>
-            <b style={{ display: 'block', font: '600 15px/22px var(--sans)' }}>{t(g.name, g.ar)}</b>{' '}
+            <b className="u-block u-strong">{t(g.name, g.ar)}</b>{' '}
             <small className="dim t-caption">{t(g.meets, g.meetsAr)}</small>
           </span>{' '}
           <span className="badge badge-quiet u-push">{g.members}</span>

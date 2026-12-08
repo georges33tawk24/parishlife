@@ -89,7 +89,7 @@ export function BundlesPage() {
   return (
     <PlainPage className="fp">
       <PhotoHero L={L} image="img-light" crumbs={[['ParishLife', 'public.html'], [L('For parishes', 'للرعايا')]]}>
-        <div className="hero-gap" style={{ maxWidth: 700 }}>
+        <div className="hero-gap u-maxw-700">
           <h1 id="pg-title" className="h1">
             {L('Choose what your parish needs', 'اختر ما تحتاجه رعيتك')}
           </h1>
@@ -169,7 +169,7 @@ export function BundlesPage() {
       </section>
       <section className="votive dark img-votive" aria-labelledby="fp-join">
         <div className="votive-shade" aria-hidden="true"></div>
-        <div className="wrap votive-inner" style={{ maxWidth: 860 }}>
+        <div className="wrap votive-inner u-maxw-860">
           <h2 id="fp-join" className="votive-title">
             {L('Light your parish on the map', 'أضئ رعيتك على الخريطة')}
           </h2>
@@ -179,7 +179,7 @@ export function BundlesPage() {
               'كل رعية على ParishLife نورٌ ذهبي على خريطة لبنان، ولها صفحتها ورزنامتها وطلباتها.'
             )}
           </p>
-          <div className="acts" style={{ justifyContent: 'center' }}>
+          <div className="acts u-justify-center">
             <a className="btn btn-red" href="index.html#/workspace">
               {L('Open the members portal', 'ادخل إلى بوّابة المؤمنين')}
             </a>

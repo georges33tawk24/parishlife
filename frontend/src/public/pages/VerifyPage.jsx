@@ -126,13 +126,13 @@ const TITLES = {
 function VerifyResult({ result, L, lang }) {
   if (result.checking)
     return (
-      <p className="d" role="status" style={{ marginTop: 20 }}>
+      <p className="d u-mt-16" role="status">
         {L('Checking…', 'جارٍ التحقّق…')}
       </p>
     );
   if (result.error)
     return (
-      <p className="notice" style={{ marginTop: 20 }}>
+      <p className="notice u-mt-16">
         {result.unknown
           ? L(
               'No authorized document has this code. Check the code on the document.',

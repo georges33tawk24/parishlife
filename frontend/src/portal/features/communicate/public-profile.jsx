@@ -269,12 +269,12 @@ export function PublicProfilePanel({ parish }) {
         return (
           <div key={photo.id} className="listrow u-px-0">
             <img
+              className="u-cover"
               src={'/api/' + base(parish) + '/photos/' + encodeURIComponent(photo.id)}
               alt=""
               width="64"
               height="48"
               loading="lazy"
-              style={{ objectFit: 'cover' }}
             />
             <span className="grow">{photo.caption || photo.captionAr || ''}</span>
             <Pill label={t(pen, par)} tone={ptone} />

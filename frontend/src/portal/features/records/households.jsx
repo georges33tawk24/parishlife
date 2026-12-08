@@ -94,7 +94,7 @@ export function households() {
             {selectBox(h)}
             <span className="avatar avatar-lg">{t(h.name, h.ar).slice(0, 2)}</span>{' '}
             <div className="u-grow u-min0">
-              <b style={{ display: 'block', font: '600 16px/22px var(--sans)' }}>{t(h.name, h.ar)}</b>{' '}
+              <b className="u-block u-title-sm">{t(h.name, h.ar)}</b>{' '}
               <small className="t-caption dim">{t(h.town, h.townAr)}</small>
             </div>
             {CR.recBtn('household', h.id)}
@@ -178,7 +178,7 @@ export function households() {
         }
       />{' '}
       <div className="toolbar u-mb-16">
-        <div className="grow" style={{ maxWidth: '320px' }}>
+        <div className="grow u-maxw-320">
           <SearchField ph={t('Family name', 'اسم العائلة')} data-find="" />
         </div>{' '}
         <button className="btn btn-secondary btn-dense" data-household-export="selected" disabled={!selected.size}>
@@ -287,7 +287,7 @@ export function householdView(id = '') {
           </>
         }
       />
-      <div className="toolbar" style={{ margin: '18px 0' }}>
+      <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
         <span className="seg" role="group" aria-label={t('Household view', 'عرض العائلة')}>
           {[
             ['list', 'List', 'قائمة'],
@@ -319,10 +319,10 @@ export function householdView(id = '') {
                         {t('Role in the household', 'الدور في العائلة') + ' — ' + t(m.lat, m.ar)}
                       </label>
                       <Select
+                        utility="u-maxw-220"
                         id={`hh-role-${m.id}`}
                         data-hh-role={m.id}
                         defaultValue={h.roles?.[m.id] || ''}
-                        style={{ maxWidth: '220px' }}
                       >
                         <option value="">{t('Not recorded', 'غير مسجّل')}</option>
                         {HOUSEHOLD_ROLES.map(([v, en, ar]) => (

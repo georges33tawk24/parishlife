@@ -108,7 +108,7 @@ export function services(tab = '', planId = '') {
             </button>
           }
         />
-        <div className="toolbar" style={{ margin: '16px 0' }}>
+        <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
           <span className="t-caption dim">
             {L(
               'Choose a group meeting to manage its details and attendance.',
@@ -246,7 +246,7 @@ export function services(tab = '', planId = '') {
         {head}
         <div className="tabbody">
           <div className="toolbar u-mb-16 u-gap-12 u-wrap">
-            <label className="formrow" style={{ margin: 0, minWidth: '220px', flex: 1 }}>
+            <label className="formrow u-m-0 u-minw-220 u-grow">
               <span className="label">{L('Find a service', 'ابحث عن خدمة')}</span>
               <input
                 className="input"
@@ -352,13 +352,12 @@ export function services(tab = '', planId = '') {
                 ].map(([en, ar, ic], i) => (
                   <button
                     key={i}
-                    className="card card-flat"
-                    style={{ cursor: 'pointer', textAlign: 'start' }}
+                    className="card card-flat u-pointer u-text-start"
                     data-act={`svc-request-new:${en}|${ar}`}
                   >
                     <div className="row u-gap-12">
                       <Icon name={ic} size={19} cls="dimmer" />
-                      <b style={{ font: '500 14px/20px var(--sans)' }}>{L(en, ar)}</b>
+                      <b className="u-label">{L(en, ar)}</b>
                     </div>
                   </button>
                 ))}
@@ -447,10 +446,9 @@ export function services(tab = '', planId = '') {
     return (
       <div
         key={oi}
-        className="oos-row"
+        className="oos-row u-py-12 u-px-16 u-minh-70 u-gap-16"
         data-service-row={oi}
         draggable={canEdit ? 'true' : undefined}
-        style={{ padding: '14px 16px', minHeight: '70px', gap: '14px' }}
       >
         <span className="dur">
           {oi + 1}. {o.start || '—'} · {o.dur}'
@@ -530,7 +528,7 @@ export function services(tab = '', planId = '') {
                   ))}
                 </span>
                 {planDirty() ? (
-                  <p className="t-caption dim" style={{ flexBasis: '100%', margin: 0 }}>
+                  <p className="t-caption dim u-basis-full u-m-0">
                     {L('Save the plan first, then send it on or cancel it.', 'احفظ الخطة أولاً، ثم أرسلها أو ألغِها.')}
                   </p>
                 ) : null}
@@ -661,8 +659,7 @@ services.mount = host => {
             {GROUPS.map((g, i) => (
               <button
                 key={i}
-                className="panel card-link"
-                style={{ cursor: 'pointer', textAlign: 'start', padding: '18px' }}
+                className="panel card-link u-pointer u-text-start u-py-16 u-px-16"
                 data-leader-group={g.id}
               >
                 <b>{L(g.name, g.ar)}</b>

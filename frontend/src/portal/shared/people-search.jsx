@@ -112,7 +112,7 @@ export function PeopleSearch({
   const listId = `${id}-results`;
 
   return (
-    <div className="formrow" style={{ gridColumn: '1/-1' }}>
+    <div className="formrow u-col-full">
       <label className="label" htmlFor={`${id}-q`}>
         {label}
         {req ? <span className="req">*</span> : ''}
@@ -162,12 +162,7 @@ export function PeopleSearch({
                   ? t(`${chosen.length} chosen`, `${chosen.length} مختار`)
                   : t('No one matches.', 'لا أحد مطابق.')}
         </span>
-        <div
-          className="ac-list"
-          id={listId}
-          hidden={!ready || !found.items.length}
-          style={{ position: 'static', marginTop: '6px' }}
-        >
+        <div className="ac-list u-static u-mt-4" id={listId} hidden={!ready || !found.items.length}>
           {found.items.map(p => {
             const taken = chosen.some(c => c.id === p.id);
             return (

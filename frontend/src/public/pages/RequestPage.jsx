@@ -84,7 +84,7 @@ export function RequestPage({ p, d, kind }) {
           ))}
         </ol>
       </section>
-      <section className="wrap sec" style={{ paddingTop: 48 }}>
+      <section className="wrap sec u-pt-48">
         <div className="split">
           <div className="main">
             <RequestForm p={p} chosen={KINDS.some(k => k[0] === kind) ? kind : ''} ministry={ministry} />
@@ -94,9 +94,7 @@ export function RequestPage({ p, d, kind }) {
               <ParishMark p={p} />
               <span>
                 <strong className="t">{f.name}</strong>
-                <span className="d" style={{ display: 'block' }}>
-                  {[f.town, f.rite].filter(Boolean).join(L(', ', '، '))}
-                </span>
+                <span className="d u-block">{[f.town, f.rite].filter(Boolean).join(L(', ', '، '))}</span>
               </span>
             </a>
             <Bring f={f} />
@@ -220,14 +218,14 @@ function RequestForm({ p, chosen, ministry }) {
             onChange={setKind}
           />
           {kind === 'custom' ? (
-            <div style={{ marginTop: 18 }}>
+            <div className="u-mt-16">
               <label className="lbl" htmlFor="rq-other">
                 {L('Tell us what you need', 'أخبرنا بما تحتاج')}
               </label>
               <input id="rq-other" name="other" className="field" required maxLength="120" />
             </div>
           ) : null}
-          <label className="lbl" htmlFor="rq-details" style={{ marginTop: 22 }}>
+          <label className="lbl u-mt-24" htmlFor="rq-details">
             {L('Request details', 'تفاصيل الطلب')}
           </label>
           <span className="hint" id="rq-details-h">
@@ -314,7 +312,7 @@ function RequestForm({ p, chosen, ministry }) {
               />
             </div>
           </div>
-          <p className="hint" style={{ margin: '14px 0 0' }}>
+          <p className="hint u-mx-0 u-mt-12 u-mb-0">
             {L(
               'Give at least one way to reach you: an email address, a phone number, or both.',
               'أدخل وسيلة واحدة على الأقل للتواصل معك: بريد إلكتروني أو رقم هاتف أو كليهما.'

@@ -17,7 +17,7 @@ import {
   previewMerge,
   unmerge
 } from '../../model/modules/people-workflows.js';
-import { openModal, closeOverlays, toast } from '../../ui/ui.jsx';
+import { openModal, closeOverlays, toast, Table } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 
 const FIELD = {
@@ -72,35 +72,34 @@ export function dupCompare(i) {
     title: t('Both records side by side', 'السجلّان جنباً إلى جنب'),
     sub: (d.signals || []).join(' · '),
     body: (
-      <table className="tbl" data-dup-side-by-side="">
-        <thead>
-          <tr>
-            <th>{t('Field', 'الحقل')}</th>
-            <th>
-              <a href={`#/person/${a.id}`}>{a.lat}</a>
-            </th>
-            <th>
-              <a href={`#/person/${b.id}`}>{b.lat}</a>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {COMPARE.map(([en, ar, get]) => {
+      <div data-dup-side-by-side="">
+        <Table
+          id="duplicate-compare"
+          manual
+          rowHeader
+          cols={[
+            { label: t('Field', 'الحقل') },
+            { label: <a href={`#/person/${a.id}`}>{a.lat}</a> },
+            { label: <a href={`#/person/${b.id}`}>{b.lat}</a> }
+          ]}
+          rows={COMPARE.map(([en, ar, get]) => {
             const x = get(a) || '—',
               y = get(b) || '—';
-            return (
-              <tr key={en} style={x !== y ? { background: 'var(--warning-subtle)' } : undefined}>
-                <th scope="row">
+            return {
+              key: en,
+              cls: x !== y ? 'u-bg-warning' : '',
+              cells: [
+                <>
                   {t(en, ar)}
                   {x !== y ? <span className="t-caption dim"> · {t('differs', 'مختلف')}</span> : null}
-                </th>
-                <td dir="auto">{x}</td>
-                <td dir="auto">{y}</td>
-              </tr>
-            );
+                </>,
+                <span dir="auto">{x}</span>,
+                <span dir="auto">{y}</span>
+              ]
+            };
           })}
-        </tbody>
-      </table>
+        />
+      </div>
     ),
     foot: (
       <button className="btn btn-secondary" data-close="">
@@ -196,7 +195,7 @@ function MergeForm({ keep, drop, preview }) {
         </p>
       ) : null}
       <div className="grid g2 u-gap-12 u-mb-12" data-merge-sides="">
-        <div className="card card-flat" style={{ borderColor: 'var(--success-border)' }}>
+        <div className="card card-flat u-border-success">
           <span className="pill pill-success">{t('Kept record', 'السجل الباقي')}</span>
           <b className="u-block u-mt-8">{survivor.lat}</b>
           <span className="t-caption dim">
@@ -222,7 +221,7 @@ function MergeForm({ keep, drop, preview }) {
         <p className="help">{t('The two records hold the same values.', 'يحمل السجلّان القيم نفسها.')}</p>
       )}
       {preview.conflicts.map(c => (
-        <fieldset key={c} className="formrow" style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
+        <fieldset key={c} className="formrow u-border-0 u-p-0 u-mx-0 u-mt-0 u-mb-12">
           <legend className="label">{fieldName(c)}</legend>
           <div className="grid g2 u-gap-8">
             <label className="check">

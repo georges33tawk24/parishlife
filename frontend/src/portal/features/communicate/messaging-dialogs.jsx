@@ -593,7 +593,7 @@ export function designTemplate(i) {
             body={L('The file is a vector, so it prints sharp at A4 or A3.', 'الملف متّجهي، فيُطبع واضحاً على A4 أو A3.')}
           />
         </div>{' '}
-        <div id="dgprev" style={{ borderRadius: 'var(--r-card)', overflow: 'hidden', boxShadow: 'var(--e2)' }} />
+        <div className="u-r-card u-clip u-shadow-2" id="dgprev" />
       </div>
     ),
     foot: (
@@ -601,11 +601,7 @@ export function designTemplate(i) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <Select
-          style={{ width: 'auto', marginInlineStart: 'auto' }}
-          id="dgformat"
-          aria-label={L('Download format', 'صيغة التنزيل')}
-        >
+        <Select utility="u-w-auto u-push" id="dgformat" aria-label={L('Download format', 'صيغة التنزيل')}>
           <option value="svg">SVG</option>
           <option value="png">PNG</option>
           <option value="jpeg">JPEG</option>

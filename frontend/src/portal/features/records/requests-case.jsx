@@ -380,7 +380,7 @@ export function RequestCase({ id, onChange }) {
         />
         <dl className="dl or-dl">
           {facts.map(([k, at], i) => (
-            <div key={i} style={{ display: 'contents' }}>
+            <div className="u-contents" key={i}>
               {row(k, fmtStamp(at))}
             </div>
           ))}
@@ -456,7 +456,7 @@ export function RequestCase({ id, onChange }) {
         </p>
         <dl className="dl or-dl">
           {detailRows(r).map(([k, v], i) => (
-            <div key={i} style={{ display: 'contents' }}>
+            <div className="u-contents" key={i}>
               {row(k, <bdi>{v}</bdi>)}
             </div>
           ))}

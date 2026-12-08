@@ -111,7 +111,7 @@ export function TrackingPage({ token }) {
   if (!d)
     return (
       <Band L={L} crumbs={crumbs} title={L('Your request', 'طلبك')}>
-        <p className={state.error ? 'notice' : 'lede'} role="status" style={{ marginTop: 18 }}>
+        <p className={(state.error ? 'notice' : 'lede') + ' u-mt-16'} role="status">
           {state.error ?? L('Loading…', 'جارٍ التحميل…')}
         </p>
       </Band>
@@ -203,16 +203,14 @@ export function TrackingPage({ token }) {
                 ))}
               </ol>
             ) : (
-              <p className="d" style={{ margin: '12px 0 18px' }}>
-                {L('No messages yet.', 'لا رسائل بعد.')}
-              </p>
+              <p className="d u-mx-0 u-mt-12 u-mb-16">{L('No messages yet.', 'لا رسائل بعد.')}</p>
             )}
             {closed ? (
-              <p className="d" style={{ marginTop: 'auto' }}>
+              <p className="d u-mt-auto">
                 {L('This request is closed. Contact the parish office.', 'هذا الطلب مغلق. تواصل مع مكتب الرعية.')}
               </p>
             ) : (
-              <form onSubmit={send} style={{ marginTop: 'auto' }}>
+              <form className="u-mt-auto" onSubmit={send}>
                 <label className="lbl" htmlFor="tr-write">
                   {L('Write to the office', 'اكتب إلى المكتب')}
                 </label>
@@ -225,16 +223,11 @@ export function TrackingPage({ token }) {
                   onChange={e => setText(e.target.value)}
                 />
                 {problem ? (
-                  <p className="notice" role="alert" style={{ marginTop: 12 }}>
+                  <p className="notice u-mt-12" role="alert">
                     {problem}
                   </p>
                 ) : null}
-                <button
-                  className="btn btn-red"
-                  type="submit"
-                  disabled={sending || !text.trim()}
-                  style={{ marginTop: 14 }}
-                >
+                <button className="btn btn-red u-mt-12" type="submit" disabled={sending || !text.trim()}>
                   <A3Icon name="send" />
                   {L('Send', 'إرسال')}
                 </button>
@@ -250,7 +243,7 @@ export function TrackingPage({ token }) {
             done={() => setRound(n => n + 1)}
           />
         </div>
-        <div className={state.letters.length ? 'duo' : ''} style={{ marginTop: 20 }}>
+        <div className={(state.letters.length ? 'duo ' : '') + 'u-mt-16'}>
           <GuestLetters letters={state.letters} stamp={stamp} />
           <div className="card t-sage note">
             <span className="ic" aria-hidden="true">
@@ -322,15 +315,13 @@ function GuestDocuments({ link, checklist, files, closed, stamp, done }) {
           ))}
         </ul>
       ) : (
-        <p className="d" style={{ margin: '12px 0 0' }}>
+        <p className="d u-mx-0 u-mt-12 u-mb-0">
           {L('The office has not listed any documents.', 'لم يحدّد المكتب أي مستندات.')}
         </p>
       )}
       {closed ? null : (
         <>
-          <h3 className="t" style={{ margin: '22px 0 6px' }}>
-            {L('Send a file to the office', 'أرسل ملفاً إلى المكتب')}
-          </h3>
+          <h3 className="t u-mx-0 u-mt-24 u-mb-4">{L('Send a file to the office', 'أرسل ملفاً إلى المكتب')}</h3>
           <p className="hint">
             {L(
               'PDF, JPG or PNG up to 10 MB. Only the parish office can open what you send; this page lists the names.',
@@ -367,7 +358,7 @@ function GuestDocuments({ link, checklist, files, closed, stamp, done }) {
             </span>
           </label>
           {problem ? (
-            <p className="notice" role="alert" style={{ marginTop: 12 }}>
+            <p className="notice u-mt-12" role="alert">
               {problem}
             </p>
           ) : null}
@@ -375,9 +366,7 @@ function GuestDocuments({ link, checklist, files, closed, stamp, done }) {
       )}
       {files.length ? (
         <>
-          <h3 className="t" style={{ margin: '22px 0 6px' }}>
-            {L('Files you sent', 'الملفات التي أرسلتها')}
-          </h3>
+          <h3 className="t u-mx-0 u-mt-24 u-mb-4">{L('Files you sent', 'الملفات التي أرسلتها')}</h3>
           <ul className="files">
             {files.map(f => (
               <li key={f.id}>
@@ -424,7 +413,7 @@ function GuestLetters({ letters, stamp }) {
               </bdi>
               {l.releasedAt ? <span className="d">{' ' + stamp(l.releasedAt)}</span> : null}
               {l.statement ? (
-                <small className="d" dir="auto" style={{ display: 'block' }}>
+                <small className="d u-block" dir="auto">
                   {l.statement}
                 </small>
               ) : null}
@@ -439,7 +428,7 @@ function GuestLetters({ letters, stamp }) {
           </li>
         ))}
       </ul>
-      <p className="d" style={{ margin: '12px 0 0' }}>
+      <p className="d u-mx-0 u-mt-12 u-mb-0">
         {L(
           'The letter itself is not shown through this link. Collect it from the parish office, or link this request to an account.',
           'لا تظهر الرسالة نفسها عبر هذا الرابط. استلمها من مكتب الرعية، أو اربط هذا الطلب بحساب.'

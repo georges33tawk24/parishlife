@@ -8,7 +8,7 @@
    openCrm and stageWord serve the Follow-up column of the Organizations parish table; Crm and Follow. */
 import { useRef, useState } from 'react';
 import { t, fmtDate, matches } from '../../../lib/i18n.js';
-import { PageHead, TabBar, Stat, Empty, Panel, Pill, openDrawer, toast, ListSkeleton } from '../../ui/ui.jsx';
+import { PageHead, TabBar, Stat, Empty, Panel, Pill, Table, openDrawer, toast, ListSkeleton } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { DrawerForm } from '../../ui/forms.jsx';
 import * as A from '../../model/modules/administration-api.js';
@@ -68,7 +68,7 @@ export function Visits() {
   const total = metrics.reduce((s, m) => s + m.count, 0);
   return (
     <div className="ins" ref={box}>
-      <div className="toolbar" style={{ margin: '12px 0' }}>
+      <div className="toolbar u-mx-0 u-mt-12 u-mb-12">
         <label>
           {L('From', 'من')}{' '}
           <input
@@ -351,60 +351,44 @@ export function Crm() {
       {loading && !data ? <ListSkeleton rows={6} /> : null}
       {data ? (
         shown.length ? (
-          <div className="tablewrap">
-            <div className="tablescroll">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>{L('Church', 'الكنيسة')}</th>
-                    <th>{L('Status', 'الحالة')}</th>
-                    <th>{L('Stage', 'المرحلة')}</th>
-                    <th>{L('Next action', 'الإجراء التالي')}</th>
-                    <th>{L('Follow-up', 'المتابعة')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map(r => (
-                    <tr key={r.parishId}>
-                      <td>
-                        <b>{r.name || r.parishId}</b>
-                        {r.locality ? <small className="dim ins-sub">{r.locality}</small> : null}
-                      </td>
-                      <td>{word(STATUS, r.status)}</td>
-                      <td>
-                        {r.trackingStatus ? (
-                          <Pill
-                            label={word(STAGES, r.trackingStatus)}
-                            tone={r.trackingStatus === 'Attention' ? 'warning' : ''}
-                          />
-                        ) : (
-                          <span className="dim">{L('Not followed yet', 'غير متابَعة بعد')}</span>
-                        )}
-                      </td>
-                      <td>{r.nextAction || <span className="dim">—</span>}</td>
-                      <td>
-                        {r.followUpAt ? (
-                          <span className={due(r) ? 'ins-due' : ''}>{fmtDate(r.followUpAt.slice(0, 10))}</span>
-                        ) : (
-                          <span className="dim">—</span>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          className="btn btn-secondary btn-dense"
-                          data-crm-open={r.parishId}
-                          onClick={() => open(r)}
-                        >
-                          {r.trackingStatus ? L('Open', 'فتح') : L('Start following', 'ابدأ المتابعة')}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <Table
+            id="crm-churches"
+            cols={[
+              { label: L('Church', 'الكنيسة'), sort: true },
+              { label: L('Status', 'الحالة') },
+              { label: L('Stage', 'المرحلة') },
+              { label: L('Next action', 'الإجراء التالي') },
+              { label: L('Follow-up', 'المتابعة') },
+              { label: '' }
+            ]}
+            rows={shown.map(r => ({
+              key: r.parishId,
+              cells: [
+                <>
+                  <b>{r.name || r.parishId}</b>
+                  {r.locality ? <small className="dim ins-sub">{r.locality}</small> : null}
+                </>,
+                word(STATUS, r.status),
+                r.trackingStatus ? (
+                  <Pill
+                    label={word(STAGES, r.trackingStatus)}
+                    tone={r.trackingStatus === 'Attention' ? 'warning' : ''}
+                  />
+                ) : (
+                  <span className="dim">{L('Not followed yet', 'غير متابَعة بعد')}</span>
+                ),
+                r.nextAction || <span className="dim">—</span>,
+                r.followUpAt ? (
+                  <span className={due(r) ? 'ins-due' : ''}>{fmtDate(r.followUpAt.slice(0, 10))}</span>
+                ) : (
+                  <span className="dim">—</span>
+                ),
+                <button className="btn btn-secondary btn-dense" data-crm-open={r.parishId} onClick={() => open(r)}>
+                  {r.trackingStatus ? L('Open', 'فتح') : L('Start following', 'ابدأ المتابعة')}
+                </button>
+              ]
+            }))}
+          />
         ) : (
           <Empty glyph="portal" title={L('No church matches', 'لا كنيسة مطابقة')} />
         )

@@ -341,37 +341,15 @@ export function messaging(tab = '') {
           {TEMPLATES.length ? (
             <Paged className="gridcards">
               {TEMPLATES.map((tp, ti) => (
-                <div key={tp.id} className="panel" style={{ border: '1px solid var(--border)' }}>
-                  <div
-                    style={{
-                      height: '110px',
-                      background: 'var(--ink)',
-                      display: 'grid',
-                      placeItems: 'center',
-                      color: 'var(--on-dark)',
-                      font: '600 14px/1 var(--sans)',
-                      textAlign: 'center',
-                      padding: '10px'
-                    }}
-                  >
+                <div key={tp.id} className="panel u-bordered">
+                  <div className="tpl-thumb">
                     <span>
-                      <span
-                        style={{
-                          display: 'block',
-                          fontSize: '12px',
-                          opacity: '.7',
-                          letterSpacing: '.1em',
-                          textTransform: 'uppercase'
-                        }}
-                      >
-                        {L(PARISH.name, PARISH.nameAr)}
-                      </span>{' '}
-                      {tp.title}
+                      <span className="tpl-thumb-kicker">{L(PARISH.name, PARISH.nameAr)}</span> {tp.title}
                     </span>
                   </div>{' '}
-                  <div className="panel-b" style={{ padding: '12px' }}>
-                    <b style={{ font: '500 13px/18px var(--sans)' }}>{tp.name}</b>{' '}
-                    <small className="t-caption dim" style={{ display: 'block', margin: '2px 0 8px' }}>
+                  <div className="panel-b u-py-12 u-px-12">
+                    <b className="u-meta">{tp.name}</b>{' '}
+                    <small className="t-caption dim u-block u-mx-0 u-mt-0 u-mb-8">
                       {L(...LANGUAGE_NAMES[tp.language])} ·{' '}
                       {tp.status === 'approved'
                         ? L('Approved', 'معتمد')
@@ -462,7 +440,7 @@ export function messaging(tab = '') {
   const rows = MESSAGES.map(m => ({
     key: m.id,
     cells: [
-      <b style={{ font: '500 14px/20px var(--sans)' }}>{m.subject}</b>,
+      <b className="u-label">{m.subject}</b>,
       <span className="dim">
         {m.audience === 'Ministry'
           ? L('A ministry', 'خدمة') +
@@ -514,7 +492,7 @@ export function messaging(tab = '') {
       </span>
     ],
     detail: (
-      <div className="stack" style={{ padding: '4px 0' }}>
+      <div className="stack u-py-4 u-px-0">
         <div className="u-pre" dir="auto">
           {m.body}
         </div>
@@ -569,7 +547,7 @@ export function messaging(tab = '') {
   return (
     <>
       {head}
-      <div style={{ margin: '20px 0' }}>
+      <div className="u-mx-0 u-mt-16 u-mb-16">
         <C.InlineAlert
           tone="info"
           title={L('Broadcasts stay inside ParishLife', 'البثّ يبقى داخل ParishLife')}
@@ -804,7 +782,7 @@ messaging.mount = host => {
     openModal({
       title: L('Send', 'إرسال'),
       body: (
-        <div className="menu" style={{ position: 'static', boxShadow: 'none', border: 0, padding: 0 }}>
+        <div className="menu u-static u-shadow-0 u-border-0 u-p-0">
           <button data-act="compose:group">
             <Icon name="groups" size={16} />
             {L('Broadcast to a ministry', 'بثّ إلى خدمة')}

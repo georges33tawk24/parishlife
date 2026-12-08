@@ -12,7 +12,7 @@ export function PlatformOverview() {
   return (
     <div data-platform-overview="">
       <section aria-labelledby="overview-site">
-        <div className="panel-h" style={{ marginTop: 8 }}>
+        <div className="panel-h u-mt-8">
           <h2 id="overview-site">{L('Site analytics', 'تحليلات الموقع')}</h2>
           <div className="more">
             <a className="btn btn-ghost btn-dense" href="#/insights">

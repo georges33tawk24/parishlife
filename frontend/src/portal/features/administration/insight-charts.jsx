@@ -6,7 +6,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { t, isAr } from '../../../lib/i18n.js';
 import { Icon } from '../../ui/icons.jsx';
-import { CollectionPages } from '../../ui/ui.jsx';
+import { Table } from '../../ui/ui.jsx';
 
 export const number = n =>
   new Intl.NumberFormat(
@@ -365,44 +365,17 @@ export function useChartTips(root) {
 
 /* The same numbers as a table, for screen readers, printing and anyone who prefers figures. */
 export function DataTable({ caption, head, rows }) {
-  const box = useRef(null);
   return (
     <details className="viz-data">
       <summary>{t('Show the numbers', 'عرض الأرقام')}</summary>
-      <div className="tablewrap" ref={box}>
-        <div className="tablescroll">
-          <table className="tbl">
-            <caption className="sr-only">{caption}</caption>
-            <thead>
-              <tr>
-                {head.map((h, i) => (
-                  <th key={i} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, j) => (
-                <tr key={j}>
-                  {r.map((cell, i) =>
-                    i ? (
-                      <td key={i} className="num">
-                        {cell}
-                      </td>
-                    ) : (
-                      <th key={i} scope="row">
-                        {cell}
-                      </th>
-                    )
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <CollectionPages target={box} body={c => c.querySelector('tbody')} />
+      <Table
+        id="viz-data"
+        caption={caption}
+        rowHeader
+        cols={head.map((h, i) => ({ label: h, cls: i ? 'num' : '' }))}
+        rows={rows}
+        empty={<p className="help">{t('No figures yet.', 'لا أرقام بعد.')}</p>}
+      />
     </details>
   );
 }

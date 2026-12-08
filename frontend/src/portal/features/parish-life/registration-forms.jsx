@@ -440,7 +440,7 @@ function showCode(code) {
       title: L('Pickup code', 'رمز الاستلام'),
       sub: L('Shown once — give it to the guardian now', 'يُعرض مرة واحدة — سلّمه إلى وليّ الأمر الآن'),
       body: (
-        <p className="mono" style={{ fontSize: '28px', letterSpacing: '4px', textAlign: 'center' }}>
+        <p className="mono u-code-lg u-text-center">
           {code.slice(0, 4)}-{code.slice(4)}
         </p>
       ),

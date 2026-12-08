@@ -401,7 +401,7 @@ function Builder() {
               <span className="grow">
                 <b>
                   {f.label}
-                  {f.required ? <span style={{ color: 'var(--danger)' }}>*</span> : ''}
+                  {f.required ? <span className="u-danger">*</span> : ''}
                 </b>
                 <small>
                   {f.type}

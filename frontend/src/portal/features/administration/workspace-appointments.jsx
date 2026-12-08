@@ -477,7 +477,7 @@ export function Appointments({ data, parishId: routeParish = '' }) {
   return (
     <>
       {arch.length ? (
-        <div className="toolbar" style={{ margin: '12px 0' }}>
+        <div className="toolbar u-mx-0 u-mt-12 u-mb-12">
           <label>
             {L('Archdiocese', 'الأبرشية')}{' '}
             <Select

@@ -340,14 +340,13 @@ function SignLetter({ letter, version, run, busy, done }) {
       </label>
       <input
         id={'sign-code-' + letter.id}
-        className="input mono"
+        className="input mono u-maxw-160"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength="12"
         value={code}
         onChange={e => setCode(e.target.value.replace(/\s/g, ''))}
         dir="ltr"
-        style={{ maxWidth: 160 }}
       />
       <button
         className="btn btn-primary btn-dense"

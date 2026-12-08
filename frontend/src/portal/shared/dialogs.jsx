@@ -63,54 +63,38 @@ export function share({ title, url = location.href, text = '' }) {
           </label>{' '}
           <div className="field">
             <input
-              className="value"
+              className="value u-border-0 u-bg-none u-w-full u-mono-sm"
               id="shurl"
               readOnly
               defaultValue={url}
               dir="ltr"
-              style={{ border: 0, background: 'none', width: '100%', font: '400 13px/1 var(--mono)' }}
             />{' '}
-            <button className="btn btn-ghost btn-dense" id="shcopy" style={{ borderRadius: 0 }}>
+            <button className="btn btn-ghost btn-dense u-r-0" id="shcopy">
               {L('Copy', 'نسخ')}
             </button>
           </div>
         </div>{' '}
         <div className="grid g3 u-gap-12">
-          <a
-            className="card card-flat"
-            href={wa}
-            target="_blank"
-            rel="noopener"
-            style={{ textAlign: 'center', padding: '16px 10px' }}
-          >
-            <span style={{ color: 'var(--success)' }}>
+          <a className="card card-flat u-text-center u-py-16 u-px-8" href={wa} target="_blank" rel="noopener">
+            <span className="u-success">
               <Icon name="msg" size={22} />
             </span>
-            <b style={{ display: 'block', font: '500 13px/18px var(--sans)', marginTop: '6px' }}>WhatsApp</b>
+            <b className="u-block u-meta u-mt-4">WhatsApp</b>
           </a>{' '}
           <a
-            className="card card-flat"
+            className="card card-flat u-text-center u-py-16 u-px-8"
             href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(url)}`}
-            style={{ textAlign: 'center', padding: '16px 10px' }}
           >
-            <span style={{ color: 'var(--primary)' }}>
+            <span className="u-primary-ink">
               <Icon name="msg" size={22} />
             </span>
-            <b style={{ display: 'block', font: '500 13px/18px var(--sans)', marginTop: '6px' }}>
-              {L('Email', 'بريد')}
-            </b>
+            <b className="u-block u-meta u-mt-4">{L('Email', 'بريد')}</b>
           </a>{' '}
-          <button
-            className="card card-flat"
-            id="shprint"
-            style={{ textAlign: 'center', padding: '16px 10px', cursor: 'pointer' }}
-          >
-            <span style={{ color: 'var(--text-2)' }}>
+          <button className="card card-flat u-text-center u-py-16 u-px-8 u-pointer" id="shprint">
+            <span className="u-text-2">
               <Icon name="print" size={22} />
             </span>
-            <b style={{ display: 'block', font: '500 13px/18px var(--sans)', marginTop: '6px' }}>
-              {L('Print', 'طباعة')}
-            </b>
+            <b className="u-block u-meta u-mt-4">{L('Print', 'طباعة')}</b>
           </button>
         </div>
       </>
@@ -171,21 +155,13 @@ export function recordChooser() {
         ].map(([ic, lab, route, trigger], i) => (
           <button
             key={i}
-            className="card card-flat"
+            className="card card-flat u-pointer u-text-start u-py-16 u-px-16 u-flex u-gap-12 u-center"
             data-choose={`${route}|${trigger}`}
-            style={{
-              cursor: 'pointer',
-              textAlign: 'start',
-              padding: '16px',
-              display: 'flex',
-              gap: '12px',
-              alignItems: 'center'
-            }}
           >
             <span className="avatar">
               <Icon name={ic} size={17} />
             </span>
-            <b style={{ font: '500 14px/20px var(--sans)' }}>{lab}</b>
+            <b className="u-label">{lab}</b>
           </button>
         ))}
       </div>
@@ -214,21 +190,13 @@ export function recordChooser() {
 export function confirmAction({ title, body, cta, danger = false, then, back = L('Cancel', 'إلغاء'), onBack }) {
   openModal({
     title,
-    body: (
-      <p className="t-body dim" style={{ fontSize: '14px', lineHeight: '22px' }}>
-        {body}
-      </p>
-    ),
+    body: <p className="t-body dim u-small u-lh-22">{body}</p>,
     foot: (
       <>
         <button className="btn btn-secondary" data-close="" id="cf_back">
           {back}
         </button>{' '}
-        <button
-          className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
-          id="cf_go"
-          style={{ marginInlineStart: 'auto' }}
-        >
+        <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'} u-push`} id="cf_go">
           {cta}
         </button>
       </>

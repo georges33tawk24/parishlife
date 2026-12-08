@@ -2,7 +2,6 @@
    reconciliation, and the exchange rates the office recorded. Amounts stay in the currency they were
    recorded in: a recorded rate is shown for reference with its date and source and is never used to
    convert or add amounts. */
-import { css } from '../../ui/html.js';
 import { t, fmtDate } from '../../../lib/i18n.js';
 import { Icon, PageHead, Panel, Pill, Table, Empty, Stat, TabBar } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
@@ -118,7 +117,7 @@ export function finance(tab = '') {
                 <span className="mono dim">{fmtDate(x.d)}</span>,
                 <span className="row u-gap-8">
                   <C.IconBtn ico="chevR" label={L('Expand', 'توسيع')} data-expand="" aria-expanded="false" />{' '}
-                  <b style={{ font: '500 14px/20px var(--sans)' }}>{L(x.what, x.whatAr)}</b>
+                  <b className="u-label">{L(x.what, x.whatAr)}</b>
                 </span>,
                 <span className="dim">{fundName(x.fund)}</span>,
                 <span className="num">{fmt(x.amount, x.currency)}</span>,
@@ -244,7 +243,7 @@ export function finance(tab = '') {
                     {b.ref}
                     <small className="dim"> · {b.account}</small>
                   </span>,
-                  <span className="num" style={css(b.amount < 0 ? 'color:var(--danger-ink)' : '')}>
+                  <span className={b.amount < 0 ? 'num u-danger-ink' : 'num'}>
                     {fmt(Math.abs(b.amount), b.currency)}
                     {b.amount < 0 ? ' −' : ''}
                   </span>,
@@ -283,18 +282,9 @@ export function finance(tab = '') {
             />
           </div>{' '}
           {months.length ? (
-            <div style={{ marginTop: '24px' }}>
+            <div className="u-mt-24">
               <Panel title={L('Months', 'الأشهر')}>
-                <ul
-                  style={{
-                    listStyle: 'none',
-                    padding: 0,
-                    margin: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px'
-                  }}
-                >
+                <ul className="u-list-none u-p-0 u-m-0 u-flex u-col u-gap-12">
                   {months.map(m => (
                     <li key={m.account + m.period} className="row u-gap-12">
                       <span className="t-caption">
@@ -331,7 +321,7 @@ export function finance(tab = '') {
   return (
     <>
       {head}
-      <div className="stats" style={{ margin: '20px 0 24px' }}>
+      <div className="stats u-mx-0 u-mt-16 u-mb-24">
         <Stat
           k={L('Received', 'المقبوض')}
           v={amounts(sum('received'))}
@@ -422,7 +412,7 @@ export function finance(tab = '') {
             'تُظهر الموازنة ما دُفع هذه السنة مقابلها، بكل عملة. ويحتفظ الصندوق بتقييده بعد إنشائه؛ ويمكن تصحيح اسمه.'
           )}
         </p>
-        <div style={{ marginTop: '24px' }}>
+        <div className="u-mt-24">
           <Panel
             title={L('Exchange rates recorded by the office', 'أسعار الصرف التي سجّلها المكتب')}
             more={

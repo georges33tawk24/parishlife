@@ -36,7 +36,7 @@ export function EventPage({ p, d, id }) {
           'ربما عدّلتها الرعية أو أزالتها. تعرض رزنامتها كلّ ما هو قادم.'
         )}
       >
-        <div className="wrap sec acts" style={{ marginTop: 0 }}>
+        <div className="wrap sec acts u-mt-0">
           <a className="btn btn-red" href={c.calendarURL(p.id)}>
             <A3Icon name="cal" />
             {L('Open the calendar', 'افتح الرزنامة')}
@@ -186,7 +186,7 @@ export function EventPage({ p, d, id }) {
         </div>
       </section>
       {more.length ? (
-        <section className="wrap sec" style={{ paddingTop: 0 }} aria-labelledby="ev-more">
+        <section className="wrap sec u-pt-0" aria-labelledby="ev-more">
           <div className="head">
             <h2 id="ev-more" className="h2">
               {L(`More at ${f.name}`, `المزيد في رعية ${f.name}`)}

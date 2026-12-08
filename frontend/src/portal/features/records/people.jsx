@@ -12,6 +12,7 @@ import {
   Who,
   Status,
   Table,
+  DocTable,
   Empty,
   openDrawer,
   openModal,
@@ -116,7 +117,7 @@ function peopleExport() {
     ),
     body: (
       <>
-        <div className="label" style={{ margin: '0 0 8px' }}>
+        <div className="label u-mx-0 u-mt-0 u-mb-8">
           {t('Fields to include (up to five)', 'الحقول المطلوبة (حتى خمسة)')}
         </div>{' '}
         <div className="choice-grid">
@@ -305,18 +306,16 @@ export function people(tab = '') {
   return (
     <>
       {head}{' '}
-      <div className="toolbar" style={{ margin: '20px 0 16px' }}>
-        <div className="grow" style={{ maxWidth: '320px' }}>
+      <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
+        <div className="grow u-maxw-320">
           <C.SearchClear ph={t('Name or phone', 'الاسم أو الهاتف')} id="psearch" />
         </div>{' '}
         <button className="btn btn-secondary" data-filter="" aria-haspopup="true">
           <Icon name="filter" size={17} />
           {t('Status', 'الحالة')}
-          <span className="badge" style={{ marginInlineStart: '6px' }}>
-            {S.ui.peopleStatus ? S.ui.peopleStatus.length : t('All', 'الكل')}
-          </span>
+          <span className="badge u-ms-4">{S.ui.peopleStatus ? S.ui.peopleStatus.length : t('All', 'الكل')}</span>
         </button>{' '}
-        <Select style={{ width: 'auto' }} defaultValue={town} id="ptown" aria-label={t('Town', 'البلدة')}>
+        <Select utility="u-w-auto" defaultValue={town} id="ptown" aria-label={t('Town', 'البلدة')}>
           <option value="">{t('All towns', 'كل البلدات')}</option>
           {[...new Map(PEOPLE.filter(x => x.town).map(x => [x.town, x.townAr])).entries()].sort().map(([en, ar], i) => (
             <option key={i} value={en}>
@@ -324,7 +323,7 @@ export function people(tab = '') {
             </option>
           ))}
         </Select>{' '}
-        <Select style={{ width: 'auto' }} defaultValue={rite} id="prite" aria-label={t('Rite', 'الطقس')}>
+        <Select utility="u-w-auto" defaultValue={rite} id="prite" aria-label={t('Rite', 'الطقس')}>
           <option value="">{t('All rites', 'كل الطقوس')}</option>
           {[...new Set(PEOPLE.map(x => x.rite).filter(Boolean))].sort().map((r, i) => (
             <option key={i} value={r}>
@@ -350,7 +349,7 @@ export function people(tab = '') {
             <span className="tnum">
               {pageRows.length ? from + 1 : 0}–{from + pageRows.length} {t('of', 'من')} {visible.length}
             </span>{' '}
-            <span style={{ marginInlineStart: 'auto', display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <span className="u-push u-flex u-gap-8 u-center">
               <button
                 className="btn-icon dense"
                 data-act="page:prev"
@@ -359,7 +358,7 @@ export function people(tab = '') {
               >
                 <Icon name="chevL" size={15} />
               </button>{' '}
-              <span className="mono t-caption" style={{ minWidth: '44px', textAlign: 'center' }}>
+              <span className="mono t-caption u-minw-44 u-text-center">
                 {S.ui.peoplePage + 1} / {pages}
               </span>{' '}
               <button
@@ -612,52 +611,21 @@ people.mount = host => {
     };
     openPopover(
       btn,
-      <div style={{ padding: '6px' }} data-status-filter="">
-        <div
-          className="head"
-          style={{
-            padding: '8px 10px 4px',
-            font: '500 12px/1 var(--sans)',
-            letterSpacing: '.09em',
-            textTransform: 'uppercase',
-            color: 'var(--text-3)'
-          }}
-        >
-          {t('Status', 'الحالة')}
-        </div>{' '}
+      <div className="menu-list u-py-4 u-px-4" data-status-filter="">
+        <div className="head">{t('Status', 'الحالة')}</div>{' '}
         {opts.map(([k, lab], i) => (
-          <label
-            key={i}
-            className="opt"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              minHeight: '40px',
-              padding: '6px 10px',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
-          >
+          <label key={i} className="opt">
             <input
+              className="u-accent u-w-16 u-h-16"
               type="checkbox"
               defaultValue={k}
               defaultChecked={!!current.includes(k)}
-              style={{ accentColor: 'var(--primary)', width: '16px', height: '16px' }}
             />{' '}
             <span className="u-grow">{lab}</span>
             <span className="mono t-caption dimmer">{PEOPLE.filter(x => (x.status || 'none') === k).length}</span>
           </label>
         ))}{' '}
-        <div
-          style={{
-            display: 'flex',
-            gap: '8px',
-            padding: '8px 6px 4px',
-            borderTop: '1px solid var(--border)',
-            marginTop: '6px'
-          }}
-        >
+        <div className="foot">
           <button
             type="button"
             className="btn btn-ghost btn-dense"
@@ -774,7 +742,7 @@ function duplicates() {
                           {t('View side by side', 'عرض جنباً إلى جنب')}
                         </button>
                       </div>{' '}
-                      <dl className="dl" style={{ marginTop: '12px', fontSize: '13px' }}>
+                      <dl className="dl u-mt-12 u-meta-size">
                         <dt>{t('Town', 'البلدة')}</dt>
                         <dd>{full.town ? t(full.town, full.townAr || full.town) : '—'}</dd>
                         <dt>{t('Born', 'الولادة')}</dt>
@@ -823,7 +791,6 @@ function importView() {
     valid = review.filter(x => !x.errors.length),
     invalid = review.filter(x => x.errors.length);
   const duplicates = importDraft?.map.filter(Boolean).filter((x, i, a) => a.indexOf(x) !== i) || [];
-  const small = { fontSize: '12px', lineHeight: '18px' };
   return (
     <div className="stack u-mt-16 u-gap-16">
       <Panel title={t('1 · Choose a CSV file', '١ · اختر ملف CSV')}>
@@ -840,10 +807,8 @@ function importView() {
           </p>
         ) : null}
         <details className="import-guide u-mt-12" open={!importDraft} data-import-guide="">
-          <summary className="t-ui" style={{ cursor: 'pointer' }}>
-            {t('How to prepare the file', 'كيف تحضّر الملف')}
-          </summary>
-          <ol className="help" style={{ margin: '8px 0', paddingInlineStart: '20px', ...small }}>
+          <summary className="t-ui u-pointer">{t('How to prepare the file', 'كيف تحضّر الملف')}</summary>
+          <ol className="help u-fine u-mx-0 u-mt-8 u-mb-8 u-ps-24">
             <li>
               {t(
                 'Save the spreadsheet as CSV (comma separated), with the column names on the first row and one person per row.',
@@ -863,30 +828,28 @@ function importView() {
               )}
             </li>
           </ol>
-          <table className="tbl" style={{ ...small, marginTop: '6px' }}>
-            <thead>
-              <tr>
-                <th>{t('Field', 'الحقل')}</th>
-                <th>{t('Column names recognised', 'أسماء الأعمدة المعروفة')}</th>
-                <th>{t('Example', 'مثال')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {IMPORT_FIELDS.map(([key, en, ar, names, example]) => (
-                <tr key={key}>
-                  <td>
-                    {t(en, ar)}
-                    {['given', 'family'].includes(key) ? <span className="req">*</span> : null}
-                  </td>
-                  <td className="mono" dir="ltr">
-                    {names.join(', ')}
-                  </td>
-                  <td dir="auto">{example}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="help" style={small}>
+          <Table
+            id="import-fields"
+            manual
+            className="u-fine"
+            cols={[
+              { label: t('Field', 'الحقل') },
+              { label: t('Column names recognised', 'أسماء الأعمدة المعروفة'), cls: 'mono' },
+              { label: t('Example', 'مثال') }
+            ]}
+            rows={IMPORT_FIELDS.map(([key, en, ar, names, example]) => ({
+              key,
+              cells: [
+                <>
+                  {t(en, ar)}
+                  {['given', 'family'].includes(key) ? <span className="req">*</span> : null}
+                </>,
+                <span dir="ltr">{names.join(', ')}</span>,
+                <span dir="auto">{example}</span>
+              ]
+            }))}
+          />
+          <p className="help u-fine">
             {t('Nothing is saved until you review the rows and confirm.', 'لا يُحفظ شيء قبل مراجعة الصفوف والتأكيد.')}
           </p>
         </details>
@@ -929,12 +892,12 @@ function importView() {
           ) : (
             ''
           )}{' '}
-          <div className="row" style={{ gap: '8px', padding: '12px 16px', flexWrap: 'wrap' }} data-import-counts="">
-            <span className="pill pill-success" style={small}>
+          <div className="row u-gap-8 u-py-12 u-px-16 u-wrap" data-import-counts="">
+            <span className="pill pill-success u-fine">
               <span className="dot" />
               {t('Ready', 'جاهز')}: <b className="tnum">{valid.length}</b>
             </span>
-            <span className={`pill ${invalid.length ? 'pill-danger' : ''}`} style={small}>
+            <span className={`pill u-fine ${invalid.length ? 'pill-danger' : ''}`}>
               <span className="dot" />
               {t('Needs correction', 'يحتاج تصحيحاً')}: <b className="tnum">{invalid.length}</b>
             </span>
@@ -948,19 +911,19 @@ function importView() {
             ]}
             rows={review.slice(0, 100).map(item => ({
               cells: [
-                <span className="mono" style={small}>
-                  {item.line}
+                <span className="mono u-fine">{item.line}</span>,
+                <span className="u-fine">
+                  {`${item.record.given || ''} ${item.record.family || ''}`.trim() || '—'}
                 </span>,
-                <span style={small}>{`${item.record.given || ''} ${item.record.family || ''}`.trim() || '—'}</span>,
-                <span style={small} dir="auto">
+                <span className="u-fine" dir="auto">
                   {`${item.record.givenAr || ''} ${item.record.familyAr || ''}`.trim() || '—'}
                 </span>,
                 item.errors.length ? (
-                  <span style={{ ...small, color: 'var(--danger)' }} data-import-result="fix">
+                  <span className="u-fine u-danger" data-import-result="fix">
                     {t('Needs correction', 'يحتاج تصحيحاً')}: {item.errors.join(' · ')}
                   </span>
                 ) : (
-                  <span style={{ ...small, color: 'var(--success)' }} data-import-result="ready">
+                  <span className="u-fine u-success" data-import-result="ready">
                     {t('Ready', 'جاهز')}
                   </span>
                 )
@@ -977,7 +940,7 @@ function importView() {
           ) : (
             ''
           )}{' '}
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: '14px', padding: '0 16px 16px' }}>
+          <div className="row u-end u-mt-12 u-pt-0 u-px-16 u-pb-16">
             <button
               className="btn btn-primary"
               id="people-import-save"
@@ -1017,35 +980,25 @@ async function printPeopleDirectory() {
         <p>
           {t('Only people who opted in are included.', 'يشمل فقط من وافقوا على الإدراج.')} · {listed.length}
         </p>{' '}
-        <table>
-          <thead>
-            <tr>
-              {[
-                t('English name', 'الاسم بالإنكليزية'),
-                t('Arabic name', 'الاسم بالعربية'),
-                t('Household', 'العائلة'),
-                t('Town', 'البلدة'),
-                t('Phone', 'الهاتف')
-              ].map((x, i) => (
-                <th key={i}>{x}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {listed.map((p, i) => {
-              const h = hh(p.hh);
-              return (
-                <tr key={i}>
-                  <td dir="auto">{p.lat}</td>
-                  <td dir="auto">{p.ar}</td>
-                  <td>{h && shows(p, 'Household') ? t(h.name, h.ar || h.name) : ''}</td>
-                  <td>{shows(p, 'Address') ? t(p.town || '', p.townAr || p.town || '') : ''}</td>
-                  <td dir="ltr">{shows(p, 'Phone') && p.phone !== '—' ? p.phone : ''}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <DocTable
+          cols={[
+            { label: t('English name', 'الاسم بالإنكليزية'), dir: 'auto' },
+            { label: t('Arabic name', 'الاسم بالعربية'), dir: 'auto' },
+            { label: t('Household', 'العائلة') },
+            { label: t('Town', 'البلدة') },
+            { label: t('Phone', 'الهاتف'), dir: 'ltr' }
+          ]}
+          rows={listed.map(p => {
+            const h = hh(p.hh);
+            return [
+              p.lat,
+              p.ar,
+              h && shows(p, 'Household') ? t(h.name, h.ar || h.name) : '',
+              shows(p, 'Address') ? t(p.town || '', p.townAr || p.town || '') : '',
+              shows(p, 'Phone') && p.phone !== '—' ? p.phone : ''
+            ];
+          })}
+        />
       </>
     )
   });

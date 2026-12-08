@@ -38,7 +38,7 @@ function useArchdioceses() {
 function Picker({ list, value, onChange }) {
   if (list.length < 2) return null;
   return (
-    <div className="toolbar" style={{ margin: '18px 0' }}>
+    <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
       <label htmlFor="oversight-archdiocese">{L('Archdiocese', 'الأبرشية')}</label>
       <Select id="oversight-archdiocese" value={value} onChange={e => onChange(e.target.value)}>
         {list.map(a => (
@@ -98,7 +98,7 @@ export function Oversight() {
     >
       <Gate scopes={scopes}>
         <Picker list={scopes.data || []} value={archdiocese} onChange={setPicked} />
-        <div className="toolbar" style={{ margin: '12px 0' }}>
+        <div className="toolbar u-mx-0 u-mt-12 u-mb-12">
           <label>
             {L('From', 'من')}{' '}
             <input
@@ -124,7 +124,7 @@ export function Oversight() {
         {overview.loading && !o ? <p role="status">{L('Loading oversight…', 'جارٍ تحميل بيانات الإشراف…')}</p> : null}
         {o ? (
           <>
-            <div className="stats" style={{ margin: '16px 0' }}>
+            <div className="stats u-mx-0 u-mt-16 u-mb-16">
               <Stat
                 k={L('Parishes', 'الرعايا')}
                 v={o.totals.parishes}
@@ -223,7 +223,7 @@ export function Eparchy() {
         {overview.error ? <p className="alert alert-danger">{overview.error}</p> : null}
         {o ? (
           <>
-            <div className="stats" style={{ margin: '18px 0' }}>
+            <div className="stats u-mx-0 u-mt-16 u-mb-16">
               <Stat k={L('Parishes', 'الرعايا')} v={o.totals.parishes} />
               <Stat k={L('Current priests', 'الكهنة الحاليون')} v={o.totals.currentPriests} />
               <Stat k={L('Without a head priest', 'بلا كاهن رئيسي')} v={o.totals.parishesWithoutHeadPriest} />

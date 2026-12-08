@@ -150,7 +150,7 @@ function Hero({ p, d, f }) {
       aria-labelledby="ph-title"
     >
       <div className="shade" aria-hidden="true"></div>
-      <div className="wrap" style={{ paddingTop: 14, paddingBottom: 48 }}>
+      <div className="wrap u-pt-12 u-pb-48">
         <Crumbs L={L} items={[[L('All parishes', 'كل الرعايا'), 'public.html#directory'], [f.name]]} />
         <div className="hero-gap ph-hero-row">
           <div className="ph-hero-copy">
@@ -290,7 +290,7 @@ function About({ p, d, f }) {
   const text = f.history || f.welcome;
   return (
     <section className="wrap sec" id="about" aria-labelledby="about-title">
-      <div className="head" style={{ alignItems: 'center' }}>
+      <div className="head u-center">
         <h2 id="about-title" className="h2">
           {L(`About ${f.name}`, `عن رعية ${f.name}`)}
         </h2>
@@ -327,10 +327,8 @@ function About({ p, d, f }) {
       ) : null}
       {clergy.length ? (
         <>
-          <h3 className="h3" style={{ marginTop: 36 }}>
-            {L('Clergy', 'الإكليروس')}
-          </h3>
-          <div className="g3" style={{ marginTop: 14 }}>
+          <h3 className="h3 u-mt-32">{L('Clergy', 'الإكليروس')}</h3>
+          <div className="g3 u-mt-12">
             {clergy.map((m, i) => (
               <div key={i} className="card person">
                 <span className="ini" aria-hidden="true">
@@ -338,7 +336,7 @@ function About({ p, d, f }) {
                 </span>
                 <span>
                   <strong>{m.name}</strong>
-                  <span className="d" style={{ display: 'block' }}>
+                  <span className="d u-block">
                     {m.role === 'ParishPriest'
                       ? L('Parish priest', 'كاهن الرعية')
                       : m.role === 'Priest'
@@ -355,9 +353,7 @@ function About({ p, d, f }) {
                 </span>
                 <span>
                   <strong className="more">{L('Write to the clergy', 'راسل الكهنة')}</strong>
-                  <span className="d" style={{ display: 'block' }}>
-                    {L('Through the parish office', 'عبر مكتب الرعية')}
-                  </span>
+                  <span className="d u-block">{L('Through the parish office', 'عبر مكتب الرعية')}</span>
                 </span>
               </a>
             ) : null}
@@ -407,7 +403,7 @@ function Times({ f }) {
           ) : null}
           {days.length ? (
             <>
-              <h3 className="h3 on-dark" style={{ marginTop: 28, fontSize: '1.2em' }}>
+              <h3 className="h3 on-dark u-mt-24 u-em-120">
                 {L('Masses in the next seven days', 'القداديس في الأيام السبعة المقبلة')}
               </h3>
               <dl className="rows time">
@@ -514,7 +510,7 @@ export function Follow({ p, f }) {
           )}
         </p>
       </div>
-      <div className="acts" style={{ marginTop: 0 }}>
+      <div className="acts u-mt-0">
         <a className="btn btn-red" href={webcal}>
           <A3Icon name="cal" />
           {L('Subscribe in my calendar', 'اشترك في رزنامتي')}
@@ -803,7 +799,7 @@ function Visit({ p, d, f }) {
               ))}
             </dl>
           ) : (
-            <p className="d" style={{ marginTop: 14 }}>
+            <p className="d u-mt-12">
               {L('Contact details have not been published yet.', 'لم تُنشر معلومات التواصل بعد.')}{' '}
               {f.open
                 ? L(
@@ -813,7 +809,7 @@ function Visit({ p, d, f }) {
                 : ''}
             </p>
           )}
-          <div className="acts" style={{ marginTop: 18 }}>
+          <div className="acts u-mt-16">
             <a className="btn btn-red" href={directions} target="_blank" rel="noopener">
               <A3Icon name="map" />
               {L('Open in Google Maps', 'افتح في خرائط Google')}

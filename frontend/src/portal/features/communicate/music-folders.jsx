@@ -112,7 +112,7 @@ function FolderRow({ folder }) {
         onChange={e => setName(e.target.value)}
         aria-label={L('Name of', 'اسم') + ' ' + folder.name}
       />
-      <span className="dim" style={{ whiteSpace: 'nowrap' }}>
+      <span className="dim u-nowrap">
         {kindText(folder.kind)} · {folder.count}
       </span>
       <button type="submit" className="btn btn-secondary btn-dense" disabled={busy || name.trim() === folder.name}>
@@ -165,7 +165,7 @@ function NewFolder() {
           onChange={e => setName(e.target.value)}
         />
       </div>
-      <fieldset className="formrow" style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
+      <fieldset className="formrow u-border-0 u-p-0 u-mx-0 u-mt-0 u-mb-12">
         <legend className="label">{L('Kind', 'النوع')}</legend>
         <div className="row u-gap-16">
           {['Folder', 'Album'].map(k => (
@@ -232,10 +232,10 @@ export function HymnFolders({ hymn }) {
     }
   };
   return (
-    <fieldset className="card card-flat" style={{ padding: '12px 16px', margin: '12px 0 0' }} data-hymn-folders="">
+    <fieldset className="card card-flat u-py-12 u-px-16 u-mx-0 u-mt-12 u-mb-0" data-hymn-folders="">
       <legend className="label">{L('Folders and albums', 'المجلّدات والألبومات')}</legend>
       {MUSIC_FOLDERS.length ? (
-        <div className="row" style={{ gap: '8px 18px', flexWrap: 'wrap' }}>
+        <div className="row u-gap-y-8 u-gap-x-16 u-wrap">
           {MUSIC_FOLDERS.map(f => (
             <label key={f.id} className="row u-gap-8">
               <input

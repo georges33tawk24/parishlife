@@ -68,7 +68,7 @@ function InvitationLink({ p, href, withRole }) {
       <p>
         <b>{p.lat}</b>
       </p>
-      <ul style={{ margin: '0 0 16px', paddingInlineStart: 20, display: 'grid', gap: 4 }}>
+      <ul className="u-mx-0 u-mt-0 u-mb-16 u-ps-16 u-grid u-gap-4">
         <li>
           {t('Send', 'أرسل')} <b>{t('this private link', 'هذا الرابط الخاص')}</b>{' '}
           {t('to the person by WhatsApp or email.', 'إلى الشخص عبر واتساب أو البريد.')}
@@ -99,17 +99,15 @@ function InvitationLink({ p, href, withRole }) {
           <input
             ref={field}
             id="invite-link"
-            className="value"
+            className="value u-border-0 u-bg-none u-min0 u-mono-sm"
             readOnly
             dir="ltr"
             value={href}
             onClick={e => e.target.select()}
-            style={{ border: 0, background: 'none', minWidth: 0, font: '400 13px/1 var(--mono)' }}
           />
           <button
             type="button"
-            className="iconbtn"
-            style={{ alignSelf: 'center', marginInlineEnd: 4 }}
+            className="iconbtn u-self-center u-me-4"
             aria-label={t('Copy the link', 'نسخ الرابط')}
             title={t('Copy the link', 'نسخ الرابط')}
             onClick={copy}

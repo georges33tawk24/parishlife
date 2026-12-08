@@ -9,7 +9,7 @@ import { person } from '../../model/data.js';
 import { correctionQueue, reviewCorrection } from '../../model/modules/people-workflows.js';
 import { loadRecords, proposeCorrection } from '../../model/account.js';
 import { t } from '../../../lib/i18n.js';
-import { PageHead, Panel, openDrawer, closeOverlays, toast, Paged, ListSkeleton } from '../../ui/ui.jsx';
+import { PageHead, Panel, Table, openDrawer, closeOverlays, toast, Paged, ListSkeleton } from '../../ui/ui.jsx';
 
 const STATUS = () => ({
   Pending: t('Waiting for office review', 'بانتظار مراجعة المكتب'),
@@ -192,48 +192,43 @@ function Decide({ row, done }) {
   };
   return (
     <form onSubmit={submit}>
-      <div className="tablewrap">
-        <div className="tablescroll">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>{t('Field', 'الحقل')}</th>
-                <th>{t('Current record', 'السجل الحالي')}</th>
-                <th>{t('Requested value', 'القيمة المطلوبة')}</th>
-                <th>{t('Decision', 'القرار')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {row.value.fields.map(f => (
-                <tr key={f.field}>
-                  <td>{label(f.field)}</td>
-                  <td>{f.oldValue || '—'}</td>
-                  <td>{f.newValue || '—'}</td>
-                  <td>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={approve[f.field]}
-                        onChange={e => setApprove({ ...approve, [f.field]: e.target.checked })}
-                      />
-                      <span>{t('Approve', 'موافقة')}</span>
-                    </label>
-                    {approve[f.field] ? null : (
-                      <input
-                        className="input"
-                        name={'reason-' + f.field}
-                        maxLength={1000}
-                        required
-                        placeholder={t('Reason for declining', 'سبب الرفض')}
-                      />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Table
+        id="profile-review"
+        manual
+        cols={[
+          { label: t('Field', 'الحقل') },
+          { label: t('Current record', 'السجل الحالي') },
+          { label: t('Requested value', 'القيمة المطلوبة') },
+          { label: t('Decision', 'القرار') }
+        ]}
+        rows={row.value.fields.map(f => ({
+          key: f.field,
+          cells: [
+            label(f.field),
+            f.oldValue || '—',
+            f.newValue || '—',
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={approve[f.field]}
+                  onChange={e => setApprove({ ...approve, [f.field]: e.target.checked })}
+                />
+                <span>{t('Approve', 'موافقة')}</span>
+              </label>
+              {approve[f.field] ? null : (
+                <input
+                  className="input"
+                  name={'reason-' + f.field}
+                  maxLength={1000}
+                  required
+                  placeholder={t('Reason for declining', 'سبب الرفض')}
+                />
+              )}
+            </>
+          ]
+        }))}
+      />
       <p className="help">
         {t(
           'Only the approved fields change. If the record changed since the request, decline that field with a reason so a fresh request can be made. Sign-in details stay separate.',

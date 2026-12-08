@@ -342,7 +342,7 @@ export function Select({ id, label, hideLabel = false, value, options, onChange,
                     close();
                   }}
                 >
-                  <span style={{ minWidth: 0 }}>
+                  <span className="u-min0">
                     <span className="dd-main">{o.label}</span>
                     {o.sub ? <span className="dd-sub">{o.sub}</span> : null}
                   </span>
@@ -363,7 +363,7 @@ export function Crumbs({ L, items }) {
     <nav aria-label={L('Breadcrumb', 'مسار التنقّل')}>
       <ol className="crumbs">
         {items.map(([label, href], i) => (
-          <li key={i} style={{ display: 'contents' }}>
+          <li className="u-contents" key={i}>
             {i ? <span aria-hidden="true">/</span> : null}
             {href ? <a href={href}>{label}</a> : <span aria-current="page">{label}</span>}
           </li>
@@ -400,7 +400,7 @@ export function PhotoHero({ L, crumbs, image = 'img-interior', photo, children, 
       data-doc-title={docTitle}
     >
       <div className="shade" aria-hidden="true"></div>
-      <div className="wrap" style={{ paddingTop: 14, paddingBottom: 56 }}>
+      <div className="wrap u-pt-12 u-pb-48">
         {crumbs ? <Crumbs L={L} items={crumbs} /> : null}
         {children}
       </div>

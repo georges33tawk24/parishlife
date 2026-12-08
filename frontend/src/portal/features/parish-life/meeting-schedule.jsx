@@ -27,9 +27,9 @@ const FREQUENCIES = [
 export function MeetingScheduleField({ schedule, legacy = '' }) {
   const s = schedule || { days: [], time: '', frequency: 'Weekly', place: '' };
   return (
-    <fieldset id="cf_schedule" className="formrow" style={{ gridColumn: '1/-1', border: 0, padding: 0, margin: 0 }}>
+    <fieldset id="cf_schedule" className="formrow u-col-full u-border-0 u-p-0 u-m-0">
       <legend className="label">{L('Usual meetings', 'الاجتماعات المعتادة')}</legend>
-      <div className="row" style={{ gap: '6px 16px', flexWrap: 'wrap' }} role="group" aria-label={L('Days', 'الأيام')}>
+      <div className="row u-gap-y-8 u-gap-x-16 u-wrap" role="group" aria-label={L('Days', 'الأيام')}>
         {DAYS.map(([v, en, ar]) => (
           <label key={v} className="check u-m-0">
             <input type="checkbox" name="schedule-day" defaultValue={v} defaultChecked={s.days.includes(v)} />{' '}
@@ -37,14 +37,7 @@ export function MeetingScheduleField({ schedule, legacy = '' }) {
           </label>
         ))}
       </div>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,160px),1fr))',
-          gap: '12px',
-          marginTop: '12px'
-        }}
-      >
+      <div className="u-grid u-cols-160 u-gap-12 u-mt-12">
         <label className="formrow u-m-0">
           <span className="label">{L('Time', 'الوقت')}</span>
           <input className="input" type="time" name="schedule-time" defaultValue={s.time} step="300" />

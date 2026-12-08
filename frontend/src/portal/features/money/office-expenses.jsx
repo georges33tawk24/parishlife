@@ -9,7 +9,7 @@ import { OFFICE_LEDGER, PARISH } from '../../model/data.js';
 import { can } from './money-shared.jsx';
 import * as A from './money-actions.jsx';
 import { persist } from '../../model/persist.js';
-import { PageHead, Table, Empty, Icon, Pill, openDrawer, closeOverlays, toast } from '../../ui/ui.jsx';
+import { PageHead, Table, DocTable, Empty, Icon, Pill, openDrawer, closeOverlays, toast } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import { printSheet } from '../../shared/print.js';
 import { needAll } from '../../shared/dialogs.jsx';
@@ -176,7 +176,7 @@ export function officeExpenses() {
           ]}
           rows={rows.map(row => ({
             cells: [
-              <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(row.date)}</span>,
+              <span className="u-nowrap">{fmtDate(row.date)}</span>,
               <Pill label={typeLabel(row.kind)} tone={row.kind === 'expense' ? 'warning' : 'info'} />,
               <>
                 <b>{t(row.description, row.descriptionAr || row.description)}</b>
@@ -503,35 +503,25 @@ function printMonth() {
         <h3>
           {L('Remaining balance', 'الرصيد المتبقّي')}: {money(s.balance, currency)}
         </h3>
-        <table>
-          <thead>
-            <tr>
-              {[
-                'Date|التاريخ',
-                'Type|النوع',
-                'Description|الوصف',
-                'Supplier / reference|المورّد / المرجع',
-                'Amount|المبلغ'
-              ].map((x, i) => (
-                <th key={i}>{L(...x.split('|'))}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={i}>
-                <td>{fmtDate(row.date)}</td>
-                <td>{typeLabel(row.kind)}</td>
-                <td>{row.description}</td>
-                <td>
-                  {row.payee || '—'}
-                  <small>{row.reference || ''}</small>
-                </td>
-                <td>{money(row.amount, row.currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DocTable
+          cols={[
+            'Date|التاريخ',
+            'Type|النوع',
+            'Description|الوصف',
+            'Supplier / reference|المورّد / المرجع',
+            'Amount|المبلغ'
+          ].map(x => ({ label: L(...x.split('|')) }))}
+          rows={rows.map(row => [
+            fmtDate(row.date),
+            typeLabel(row.kind),
+            row.description,
+            <>
+              {row.payee || '—'}
+              <small>{row.reference || ''}</small>
+            </>,
+            money(row.amount, row.currency)
+          ])}
+        />
         <footer>
           {L(
             'Balances carry forward automatically. This summary includes all transactions for the selected month and currency.',

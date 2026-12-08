@@ -14,7 +14,9 @@ import {
   toast,
   Stat,
   openMenu,
-  Paged
+  Paged,
+  Table,
+  DocTable
 } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import { download } from '../../shell/actions.jsx';
@@ -188,7 +190,7 @@ export function attendanceMatrix(g, d) {
   const known = overall.present + overall.excused + overall.absent;
   return (
     <>
-      <div className="stats attendance-stats" style={{ margin: '20px 0 12px' }}>
+      <div className="stats attendance-stats u-mx-0 u-mt-16 u-mb-12">
         <Stat
           k={L('Meetings held', 'اجتماعات أُقيمت')}
           v={held.length}
@@ -216,19 +218,18 @@ export function attendanceMatrix(g, d) {
           d={L('of known responses', 'من الردود المعروفة')}
         />
       </div>
-      <div className="toolbar" style={{ margin: '16px 0', gap: '8px', flexWrap: 'wrap' }}>
+      <div className="toolbar u-mx-0 u-mt-16 u-mb-16 u-gap-8 u-wrap">
         <div className="row u-gap-8">
           <C.IconBtn ico="chevL" label={L('Previous month', 'الشهر السابق')} data-attendance-shift="-1" />{' '}
-          <b style={{ minWidth: '130px', textAlign: 'center' }}>{periodLabel}</b>{' '}
+          <b className="u-minw-130 u-text-center">{periodLabel}</b>{' '}
           <C.IconBtn ico="chevR" label={L('Next month', 'الشهر التالي')} data-attendance-shift="1" />
         </div>{' '}
         <input
-          className="input"
+          className="input u-maxw-230"
           type="search"
           data-attendance-search=""
           placeholder={L('Find a member', 'ابحث عن عضو')}
           aria-label={L('Find a member', 'ابحث عن عضو')}
-          style={{ maxWidth: '230px' }}
         />{' '}
         <button
           className="btn btn-secondary btn-dense"
@@ -283,52 +284,16 @@ export function attendanceMatrix(g, d) {
           body={L('Add members to start attendance.', 'أضف أعضاء لبدء تسجيل الحضور.')}
         />
       ) : (
-        <div
-          className="attendance-scroll"
-          style={{
-            overflow: 'auto',
-            maxWidth: '100%',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--r-card)'
-          }}
-        >
-          <table
-            className="attendance-table"
-            style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: 'max-content' }}
-          >
+        <div className="attendance-scroll">
+          <table className="attendance-table">
             <caption className="sr">
               {L(g.name, g.ar)} — {periodLabel} {L('attendance', 'الحضور')}
             </caption>
             <thead>
               <tr>
-                <th
-                  className="attendance-name"
-                  style={{
-                    position: 'sticky',
-                    insetInlineStart: 0,
-                    top: 0,
-                    zIndex: 3,
-                    background: 'var(--muted)',
-                    padding: '10px',
-                    textAlign: 'start',
-                    minWidth: '200px'
-                  }}
-                >
-                  {L('Member', 'العضو')}
-                </th>
+                <th className="attendance-name">{L('Member', 'العضو')}</th>
                 {meetings.map((m, i) => (
-                  <th
-                    key={i}
-                    style={{
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 2,
-                      background: 'var(--muted)',
-                      padding: '8px',
-                      minWidth: '138px',
-                      textAlign: 'center'
-                    }}
-                  >
+                  <th key={i}>
                     <span className="mono">{fmtDate(m.d)}</span>
                     <br />
                     <small className="dim">{m.t}</small>{' '}
@@ -346,24 +311,8 @@ export function attendanceMatrix(g, d) {
                 const p = person(r.p);
                 return (
                   <tr key={i} data-attendance-member={`${p?.lat || ''} ${p?.ar || ''}`.toLowerCase()}>
-                    <th
-                      className="attendance-name"
-                      scope="row"
-                      style={{
-                        position: 'sticky',
-                        insetInlineStart: 0,
-                        zIndex: 1,
-                        background: 'var(--surface)',
-                        padding: '9px 10px',
-                        textAlign: 'start',
-                        borderTop: '1px solid var(--border)'
-                      }}
-                    >
-                      <button
-                        className="btn btn-ghost btn-dense"
-                        data-attendance-history={r.p}
-                        style={{ textAlign: 'start' }}
-                      >
+                    <th className="attendance-name" scope="row">
+                      <button className="btn btn-ghost btn-dense u-text-start" data-attendance-history={r.p}>
                         {L(p?.lat || r.p, p?.ar || r.p)}
                       </button>{' '}
                       {r.former ? <small className="dim u-block">{L('Former member', 'عضو سابق')}</small> : ''}
@@ -372,10 +321,7 @@ export function attendanceMatrix(g, d) {
                       const value = attendanceValue(m, r.p),
                         invited = !m.participants?.length || m.participants.includes(r.p);
                       return (
-                        <td
-                          key={i}
-                          style={{ padding: '6px', borderTop: '1px solid var(--border)', textAlign: 'center' }}
-                        >
+                        <td key={i}>
                           {!invited && !value ? (
                             <span className="dim" title={L('Not invited', 'غير مدعو')}>
                               —
@@ -457,30 +403,16 @@ export function attendancePrint(gid) {
   if (!popup) return toast(L('Allow the print window', 'اسمح بنافذة الطباعة'), '', 'warning');
   /* the sheet is written into the new window as a page of its own; React draws the table */
   const table = (
-    <table>
-      <thead>
-        <tr>
-          {[
-            L('Date', 'التاريخ'),
-            L('Time', 'الوقت'),
-            L('Meeting', 'الاجتماع'),
-            L('Member', 'العضو'),
-            L('Status', 'الحالة')
-          ].map((x, i) => (
-            <th key={i}>{x}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={i}>
-            {[row[0], row[1], row[2], L(row[4], row[5]), row[6]].map((x, j) => (
-              <td key={j}>{x}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DocTable
+      cols={[
+        L('Date', 'التاريخ'),
+        L('Time', 'الوقت'),
+        L('Meeting', 'الاجتماع'),
+        L('Member', 'العضو'),
+        L('Status', 'الحالة')
+      ].map(label => ({ label }))}
+      rows={rows.map(row => [row[0], row[1], row[2], L(row[4], row[5]), row[6]])}
+    />
   );
   popup.document
     .write(`<!doctype html><html lang="${isAr() ? 'ar' : 'en'}" dir="${isAr() ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>${markup(
@@ -632,36 +564,28 @@ export function attendanceImport(gid) {
             ) : (
               ''
             )}{' '}
-            <div className="tablewrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    {[
-                      L('Row', 'الصف'),
-                      L('Workbook name', 'الاسم في الملف'),
-                      L('Matched member', 'العضو المطابق'),
-                      L('Status', 'الحالة'),
-                      L('Current', 'الحالي'),
-                      L('Review', 'المراجعة')
-                    ].map((label, i) => (
-                      <th key={i}>{label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.slice(0, 100).map((row, i) => (
-                    <tr key={i}>
-                      <td>{row.line}</td>
-                      <td>{row.source || '—'}</td>
-                      <td>{row.p ? L(row.p.lat, row.p.ar) : '—'}</td>
-                      <td>{row.raw || '—'}</td>
-                      <td>{row.current || '—'}</td>
-                      <td>{row.error ? <span className="help-error">{row.error}</span> : L('Ready', 'جاهز')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table
+              id="attendance-import"
+              manual
+              cols={[
+                { label: L('Row', 'الصف') },
+                { label: L('Workbook name', 'الاسم في الملف') },
+                { label: L('Matched member', 'العضو المطابق') },
+                { label: L('Status', 'الحالة') },
+                { label: L('Current', 'الحالي') },
+                { label: L('Review', 'المراجعة') }
+              ]}
+              rows={results
+                .slice(0, 100)
+                .map(row => [
+                  row.line,
+                  row.source || '—',
+                  row.p ? L(row.p.lat, row.p.ar) : '—',
+                  row.raw || '—',
+                  row.current || '—',
+                  row.error ? <span className="help-error">{row.error}</span> : L('Ready', 'جاهز')
+                ])}
+            />
             {results.length > 100 ? (
               <p className="help">
                 {L('Only the first 100 rows are shown; all rows are checked.', 'تظهر أول ١٠٠ صف فقط، وتُفحص كل الصفوف.')}

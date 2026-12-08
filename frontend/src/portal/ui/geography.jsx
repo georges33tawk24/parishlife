@@ -197,7 +197,7 @@ export function AddressCascade({ value = {}, prefix = 'address' }) {
           disabled={!district}
         />
       </div>
-      <p className="help" style={{ gridColumn: '1/-1' }}>
+      <p className="help u-col-full">
         {t(
           'Every governorate and district of Lebanon is listed. Where no verified list of towns exists, type the town; the sector is always typed.',
           'كل محافظات لبنان وأقضيته مدرجة. حيث لا توجد لائحة بلدات موثّقة اكتب اسم البلدة؛ والحيّ يُكتب دائماً.'

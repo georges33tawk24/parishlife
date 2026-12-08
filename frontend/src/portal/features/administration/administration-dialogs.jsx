@@ -102,9 +102,7 @@ export function webhookAdd() {
           {['sacrament.registered', 'report.published', 'message.failed', 'reservation.approved'].map((ev, i) => (
             <label key={i} className="check">
               <input type="checkbox" defaultValue={ev} />
-              <span className="mono" style={{ fontSize: '13px' }}>
-                {ev}
-              </span>
+              <span className="mono u-meta-size">{ev}</span>
             </label>
           ))}
         </div>

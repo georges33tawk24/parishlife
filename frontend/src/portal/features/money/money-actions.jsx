@@ -207,7 +207,7 @@ export function closeSessionDialog() {
     intro: (
       <dl className="dl u-mb-16">
         {(batch.totals || []).map((x, i) => (
-          <span key={i} style={{ display: 'contents' }}>
+          <span className="u-contents" key={i}>
             <dt>
               {x.currency} · {x.method}
             </dt>

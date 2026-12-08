@@ -368,7 +368,7 @@ export function certificate(id, lang = '') {
     !isCertificate && ((s.requirements || []).length > 0 || listChanged) ? (
       <Panel title={L('Preparation checklist', 'لائحة التحضير')}>
         {(s.requirements || []).map((r, i) => (
-          <label key={i} className="check" style={{ display: 'flex', marginBottom: '8px' }}>
+          <label key={i} className="check u-flex u-mb-8">
             <input
               type="checkbox"
               data-req-key={r.key}

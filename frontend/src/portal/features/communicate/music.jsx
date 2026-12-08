@@ -43,7 +43,7 @@ export function music(id, tab = '') {
       (!f.folder || (m.folders || []).includes(f.folder))
   );
   const choice = (key, all, allAr, values) => (
-    <Select style={{ width: 'auto' }} defaultValue={f[key]} data-mfilter={key} aria-label={L(all, allAr)}>
+    <Select utility="u-w-auto" defaultValue={f[key]} data-mfilter={key} aria-label={L(all, allAr)}>
       <option value="">{L(all, allAr)}</option>
       {values.map(([v, en, ar], i) => (
         <option key={i} value={v}>
@@ -65,8 +65,7 @@ export function music(id, tab = '') {
     attrs: `data-hymn="${m.id}" data-find-item`,
     cells: [
       <>
-        <b style={{ font: '500 14px/20px var(--sans)' }}>{m.title}</b>{' '}
-        <small className="t-caption dim u-block u-arabic">{m.ar}</small>
+        <b className="u-label">{m.title}</b> <small className="t-caption dim u-block u-arabic">{m.ar}</small>
       </>,
       <span className="dim">{L(m.occasion, m.occasionAr)}</span>,
       <span className="dim">{L(m.part, PART_AR[m.part] || m.part)}</span>,
@@ -108,7 +107,7 @@ export function music(id, tab = '') {
       />{' '}
       <FolderBar />
       <div className="toolbar u-mb-16">
-        <div className="grow" style={{ maxWidth: '320px' }}>
+        <div className="grow u-maxw-320">
           <C.SearchClear
             ph={L('Title, occasion or first line', 'العنوان أو المناسبة أو المطلع')}
             id="msearch"
@@ -269,7 +268,7 @@ function hymn(id, tab) {
               <span className="sep">/</span>
               <span>{m.title}</span>
             </nav>{' '}
-            <h1 style={{ font: '600 26px/34px var(--sans)', letterSpacing: '-.02em' }}>
+            <h1 className="u-title-lg u-tight">
               {m.title} {m.key ? <span className="pill">{m.key}</span> : ''}
               <span className="pill">{L(m.lang, LANG_AR[m.lang] || m.lang)}</span>
             </h1>{' '}
@@ -314,33 +313,21 @@ function hymn(id, tab) {
             </button>
           }
         >
-          <table className="tbl u-w-full">
-            <thead>
-              <tr>
-                <th>{L('Syriac', 'سرياني')}</th>
-                <th>{L('Arabic', 'عربي')}</th>
-                <th>{L('English', 'إنكليزي')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.lyrics.length ? (
-                ''
-              ) : (
-                <tr>
-                  <td colSpan="3" className="dim">
-                    {L('No lyrics entered yet.', 'لا كلمات بعد.')}
-                  </td>
-                </tr>
-              )}
-              {d.lyrics.map((r, i) => (
-                <tr key={i}>
-                  <td style={{ fontSize: '16px' }}>{r[0]}</td>
-                  <td style={{ fontFamily: 'var(--arabic)', fontSize: '16px' }}>{r[1]}</td>
-                  <td>{r[2]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table
+            id="lyrics"
+            manual
+            cols={[
+              { label: L('Syriac', 'سرياني') },
+              { label: L('Arabic', 'عربي'), cls: 'u-arabic' },
+              { label: L('English', 'إنكليزي') }
+            ]}
+            empty={<p className="help u-px-16">{L('No lyrics entered yet.', 'لا كلمات بعد.')}</p>}
+            rows={d.lyrics.map(r => [
+              <span className="u-base">{r[0]}</span>,
+              <span className="u-base">{r[1]}</span>,
+              r[2]
+            ])}
+          />
         </Panel>{' '}
         <div className="sidecol">
           {musicLinks.length ? (
@@ -348,11 +335,10 @@ function hymn(id, tab) {
               {musicLinks.map(([label, url], i) => (
                 <a
                   key={i}
-                  className="btn btn-secondary btn-dense"
+                  className="btn btn-secondary btn-dense u-m-4"
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ margin: '4px' }}
                 >
                   {label}
                 </a>
@@ -376,9 +362,7 @@ function hymn(id, tab) {
           }
         >
           {d.chords ? (
-            <pre className="mono" style={{ fontSize: '13px', lineHeight: '24px', whiteSpace: 'pre-wrap', margin: 0 }}>
-              {transpose(d.chords, shift)}
-            </pre>
+            <pre className="mono u-meta-size u-lh-24 u-pre u-m-0">{transpose(d.chords, shift)}</pre>
           ) : (
             <p className="dim">{L('No chord chart yet.', 'لا جدول أوتار بعد.')}</p>
           )}
@@ -410,27 +394,22 @@ function hymn(id, tab) {
       </div>
     ),
     notes: () => (
-      <div style={{ maxWidth: '760px' }}>
+      <div className="u-maxw-760">
         <Panel title={L('Instrument notes', 'ملاحظات الآلات')} tight={true}>
           {nodesOr(
             d.notes.map(([inst, instAr, en, ar], ni) => (
               <div key={ni} className="listrow u-px-0 u-top">
-                <span className="chip" style={{ flex: 'none' }}>
-                  {L(inst, instAr)}
-                </span>{' '}
-                <span className="grow">{L(en, ar)}</span>
+                <span className="chip u-no-shrink">{L(inst, instAr)}</span> <span className="grow">{L(en, ar)}</span>
                 <C.IconBtn ico="edit" label={L('Edit', 'تعديل')} data-act={`inst-edit:${m.id}|${ni}`} />
               </div>
             )),
-            <p className="dim" style={{ padding: '18px', margin: 0 }}>
-              {L('No instrument notes yet.', 'لا ملاحظات آلات بعد.')}
-            </p>
+            <p className="dim u-py-16 u-px-16 u-m-0">{L('No instrument notes yet.', 'لا ملاحظات آلات بعد.')}</p>
           )}
         </Panel>
       </div>
     ),
     versions: () => (
-      <div style={{ maxWidth: '760px' }}>
+      <div className="u-maxw-760">
         <Panel title={L('Version history', 'سجل الإصدارات')}>
           {d.versions.length ? '' : <p className="dim u-m-0">{L('No earlier versions.', 'لا إصدارات سابقة.')}</p>}
           <div className="timeline">
@@ -494,7 +473,7 @@ function hymn(id, tab) {
         </Panel>{' '}
         <div className="sidecol">
           <Panel title={L('Instrument tuning', 'دوزان الآلات')}>
-            <p className="t-body dim" style={{ fontSize: '14px', lineHeight: '22px' }}>
+            <p className="t-body dim u-small u-lh-22">
               {L(
                 'A built-in tuner is deliberately not part of ParishLife. Choirs already use a phone app for it, and building one would take time away from the library, the setlists and the service plans that only a parish system can do.',
                 'الدوزان المدمج ليس جزءاً من «حياة الرعية» عن قصد. الجوقات تستعمل تطبيقاً على الهاتف أصلاً، وبناء واحد يأخذ وقتاً من المكتبة واللوائح وخطط الخدمة التي لا يقوم بها سوى نظام الرعية.'

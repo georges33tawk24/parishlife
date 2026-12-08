@@ -348,16 +348,7 @@ export function portal(tab = '') {
           </Panel>{' '}
           <div className="sidecol">
             <Panel title={L('What a member can do', 'ما يستطيع المؤمن فعله')}>
-              <ul
-                style={{
-                  listStyle: 'none',
-                  padding: 0,
-                  margin: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px'
-                }}
-              >
+              <ul className="u-list-none u-p-0 u-m-0 u-flex u-col u-gap-12">
                 {[
                   [
                     L('Update their own address, phone and family members', 'تحديث عنوانه وهاتفه وأفراد عائلته'),

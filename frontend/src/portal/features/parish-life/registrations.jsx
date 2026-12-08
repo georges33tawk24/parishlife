@@ -86,11 +86,11 @@ export function registrations(tab = '') {
       <TabBar base="registrations" items={RTABS()} active={tab} />
       {tab ? (
         <>
-          <div className="toolbar" style={{ margin: '18px 0' }}>
+          <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
             <label className="label" htmlFor="registration-select">
               {L('Registration form', 'استمارة التسجيل')}
             </label>{' '}
-            <Select defaultValue={selected?.id} id="registration-select" style={{ maxWidth: '360px' }}>
+            <Select utility="u-maxw-360" defaultValue={selected?.id} id="registration-select">
               <option value="">{L('Select a form', 'اختر استمارة')}</option>
               {REGISTRATIONS.map(f => (
                 <option key={f.id} value={f.id}>
@@ -100,7 +100,7 @@ export function registrations(tab = '') {
             </Select>
           </div>{' '}
           {chosenEvent ? (
-            <div className="card card-flat" style={{ padding: '12px', marginBottom: '18px' }}>
+            <div className="card card-flat u-py-12 u-px-12 u-mb-16">
               <b>{chosenEvent.title}</b> · {fmtDate(chosenEvent.d)} {chosenEvent.t}
               {eventVenue(chosenEvent) ? ` · ${L(eventVenue(chosenEvent).name, eventVenue(chosenEvent).ar)}` : ''}
             </div>
@@ -154,17 +154,17 @@ export function registrations(tab = '') {
             <Panel title={selected.event} tight={false}>
               {selected.fields.map((f, fi) => (
                 <div key={f.key} className="listrow u-px-0 u-top">
-                  <span style={{ color: 'var(--text-3)', marginTop: '2px' }}>
+                  <span className="u-text-3 u-mt-0">
                     <Icon name={f.type === 'Date' ? 'events' : 'forms'} size={17} />
                   </span>{' '}
                   <span className="grow">
                     <b>
                       {f.label}
-                      {f.required ? <span style={{ color: 'var(--danger)' }}>*</span> : ''}
+                      {f.required ? <span className="u-danger">*</span> : ''}
                     </b>{' '}
-                    {f.type === 'Choice' ? <small style={{ whiteSpace: 'normal' }}>{f.options.join(' / ')}</small> : ''}
+                    {f.type === 'Choice' ? <small className="u-ws-normal">{f.options.join(' / ')}</small> : ''}
                     {f.visibleWhenField ? (
-                      <small style={{ whiteSpace: 'normal' }}>
+                      <small className="u-ws-normal">
                         {L('Asked when', 'يُسأل عندما')} “{f.visibleWhenField}” = {f.visibleWhenValue}
                       </small>
                     ) : (
@@ -474,7 +474,7 @@ export function registrations(tab = '') {
           </small>
         </>,
         r.known ? (
-          <span style={{ display: 'block', minWidth: '150px' }}>
+          <span className="u-block u-minw-150">
             <span className="t-caption dim tnum">
               {r.taken} / {r.cap}
             </span>{' '}

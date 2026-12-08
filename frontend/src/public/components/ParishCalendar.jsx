@@ -310,7 +310,7 @@ export function ParishCalendar({ L, lang, events, place = '', link = null, litur
                   <ul className="day-list">{dayEvents.map(e => row(e))}</ul>
                 </>
               ) : (
-                <p className="d" style={{ marginTop: 10 }}>
+                <p className="d u-mt-8">
                   {state.cat
                     ? L('No events of this kind on this day.', 'لا مناسبات من هذا النوع في هذا اليوم.')
                     : L('Nothing published for this day.', 'لا شيء منشور لهذا اليوم.')}
@@ -325,7 +325,7 @@ export function ParishCalendar({ L, lang, events, place = '', link = null, litur
               {ahead.length ? (
                 <ul className="day-list">{ahead.slice(0, 8).map(e => row(e, true))}</ul>
               ) : (
-                <p className="d" style={{ marginTop: 10 }}>
+                <p className="d u-mt-8">
                   {L('Nothing published for the rest of this month.', 'لا شيء منشور لبقية هذا الشهر.')}
                 </p>
               )}

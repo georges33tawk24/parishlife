@@ -108,7 +108,7 @@ function showBatchResults(el, result) {
         `فُتح ${result.createdCount} طلباً، ولم يُفتح ${result.failedCount}`
       )}
       body={
-        <ul className="stack" style={{ gap: '4px', margin: '8px 0 0', paddingInlineStart: '18px' }}>
+        <ul className="stack u-gap-4 u-mx-0 u-mt-8 u-mb-0 u-ps-16">
           {result.items.map(item => {
             const p = person(item.subjectPersonId);
             return (
@@ -422,11 +422,11 @@ export function sacraments(tab = '', below = null) {
                 </button>
               ))}
             </span>{' '}
-            <div className="grow" style={{ minWidth: '190px', maxWidth: '290px' }}>
+            <div className="grow u-minw-190 u-maxw-290">
               <C.SearchClear ph={L('Name or reference', 'الاسم أو المرجع')} id="requestsearch" data-find="" />
             </div>{' '}
             <Select
-              style={{ width: 'auto' }}
+              utility="u-w-auto"
               defaultValue={cat}
               id="reqcategory"
               aria-label={L('Request category', 'فئة الطلب')}
@@ -439,7 +439,7 @@ export function sacraments(tab = '', below = null) {
               ))}
             </Select>{' '}
             <Select
-              style={{ width: 'auto' }}
+              utility="u-w-auto"
               defaultValue={state}
               id="reqstatus"
               aria-label={L('Request status', 'حالة الطلب')}
@@ -452,7 +452,7 @@ export function sacraments(tab = '', below = null) {
               ))}
             </Select>{' '}
             <Select
-              style={{ width: 'auto' }}
+              utility="u-w-auto"
               defaultValue={owner}
               id="reqowner"
               aria-label={L('Responsible role', 'الدور المسؤول')}
@@ -472,7 +472,7 @@ export function sacraments(tab = '', below = null) {
             <input className="input u-w-auto" id="reqdate" type="date" defaultValue={date} />
             {items.some(x => x.priority) ? (
               <Select
-                style={{ width: 'auto' }}
+                utility="u-w-auto"
                 defaultValue={priority}
                 id="reqpriority"
                 aria-label={L('Priority', 'الأولوية')}
@@ -669,7 +669,7 @@ export function sacraments(tab = '', below = null) {
             'ابدأ بطلب سرّ. يمكن للكاهن قبوله مباشرة، ثم يُكمل مكتب الرعية التحضير قبل الاحتفال.'
           )}
         />{' '}
-        <div className="toolbar" style={{ margin: '16px 0' }}>
+        <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
           <button className="btn btn-primary" id="newsacreq">
             <Icon name="plus" size={16} />
             {L('New sacrament request', 'طلب سرّ جديد')}
@@ -1001,7 +1001,7 @@ sacraments.mount = host => {
             </button>
           </div>{' '}
           {/* a marriage: the two spouses */}
-          <div id="srq-couple" hidden className="stack" style={{ gap: '14px' }}>
+          <div id="srq-couple" hidden className="stack u-gap-16">
             <fieldset className="stack u-gap-12">
               <legend className="label">{L('First spouse', 'الزوج الأوّل')}</legend>
               <PeopleSearch id="srq_spouse1" label={L('From People', 'من المسجّلين')} search={searchCandidates} />

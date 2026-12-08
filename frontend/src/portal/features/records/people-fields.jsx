@@ -55,11 +55,10 @@ function NameInput({ id, label, arabic, value, required, placeholder, pair }) {
         {required ? <span className="req">*</span> : null}
       </label>
       <input
-        className="input"
+        className={arabic ? 'input u-arabic' : 'input'}
         id={id}
         dir={arabic ? 'rtl' : 'ltr'}
         lang={arabic ? 'ar' : 'en'}
-        style={arabic ? { fontFamily: 'var(--arabic)' } : undefined}
         defaultValue={value || ''}
         maxLength={100}
         placeholder={placeholder}
@@ -153,18 +152,13 @@ export function PhoneList({ phones = [], max = 5 }) {
           const value = rowValue(row);
           return (
             <div key={i} data-phone-row="" data-number={value.empty ? '' : value.number} data-kind={value.kind || ''}>
-              <div className="row" style={{ gap: '8px', alignItems: 'center' }}>
-                <div
-                  className="field grow"
-                  dir="ltr"
-                  style={value.problem ? { borderColor: 'var(--danger)', flex: 1 } : { flex: 1 }}
-                >
+              <div className="row u-gap-8 u-center">
+                <div className={'field grow u-grow' + (value.problem ? ' u-border-danger' : '')} dir="ltr">
                   <select
-                    className="prefix"
+                    className="prefix u-border-0 u-bg-none u-maxw-110"
                     aria-label={t('Country code', 'رمز البلد')}
                     value={row.country}
                     onChange={e => set(i, { country: e.target.value })}
-                    style={{ border: 0, background: 'none', maxWidth: 110 }}
                   >
                     {COUNTRIES.map(x => (
                       <option key={x[0]} value={x[0]}>
@@ -173,7 +167,7 @@ export function PhoneList({ phones = [], max = 5 }) {
                     ))}
                   </select>
                   <input
-                    className="value"
+                    className="value u-border-0 u-bg-none u-w-full"
                     inputMode="tel"
                     autoComplete="tel-national"
                     aria-label={`${t('Phone number', 'رقم الهاتف')} ${i + 1}`}
@@ -188,11 +182,10 @@ export function PhoneList({ phones = [], max = 5 }) {
                       }
                       set(i, { number: e.target.value });
                     }}
-                    style={{ border: 0, background: 'none', width: '100%' }}
                   />
                 </div>
                 {row.country === 'LB' ? (
-                  <span className={`pill ${value.kind ? 'pill-success' : ''}`} style={{ minWidth: 76 }}>
+                  <span className={`pill ${value.kind ? 'pill-success' : ''} u-minw-76`}>
                     {value.kind === 'Mobile'
                       ? t('Mobile', 'خلوي')
                       : value.kind === 'Landline'
@@ -228,8 +221,7 @@ export function PhoneList({ phones = [], max = 5 }) {
       {rows.length < max ? (
         <button
           type="button"
-          className="btn btn-ghost btn-dense"
-          style={{ marginTop: '10px', alignSelf: 'flex-start' }}
+          className="btn btn-ghost btn-dense u-mt-8 u-self-start"
           onClick={() => setRows(rs => [...rs, { country: 'LB', number: '', kind: '' }])}
         >
           {t('+ Add another number', '+ إضافة رقم آخر')}
@@ -413,10 +405,9 @@ export function SkillsEditor({ value = [] }) {
               {s}
               <button
                 type="button"
-                className="btn-icon dense"
+                className="btn-icon dense u-ms-4 u-w-20 u-h-20"
                 aria-label={`${t('Remove', 'إزالة')} ${s}`}
                 onClick={() => setSkills(skills.filter(x => x !== s))}
-                style={{ marginInlineStart: '4px', width: '20px', height: '20px' }}
               >
                 ×
               </button>

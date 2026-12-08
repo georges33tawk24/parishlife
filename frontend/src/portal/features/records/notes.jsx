@@ -152,7 +152,7 @@ export function notes() {
           </>
         }
       />{' '}
-      <div className="stats pastoral-stats" style={{ margin: '20px 0 16px' }}>
+      <div className="stats pastoral-stats u-mx-0 u-mt-16 u-mb-16">
         <div className="stat">
           <span className="k">{L('Pending tasks', 'مهام معلّقة')}</span>
           <span className="v">{counts.pending}</span>

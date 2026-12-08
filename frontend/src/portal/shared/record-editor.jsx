@@ -4,7 +4,7 @@
 import { Fragment } from 'react';
 import { Select } from '../ui/components.jsx';
 import { CheckList, checkedValues } from '../ui/check-list.jsx';
-import { htmlAttrs, nodesOr, css, paint } from '../ui/html.js';
+import { htmlAttrs, nodesOr, paint } from '../ui/html.js';
 import { t } from '../../lib/i18n.js';
 import { bus, S, go } from '../model/store.js';
 import { Icon, toast, openDrawer, closeOverlays, openMenu } from '../ui/ui.jsx';
@@ -1376,11 +1376,7 @@ function fieldHTML(f, x) {
     return (
       <div className="formrow" {...htmlAttrs(span)}>
         {label}
-        <div
-          className="cf-multi"
-          id={id}
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: '8px' }}
-        >
+        <div className="cf-multi u-grid u-cols-220 u-gap-8" id={id}>
           {nodesOr(
             f.options().map(([ov, en, ar], i) => (
               <label key={i} className="check">
@@ -1399,13 +1395,12 @@ function fieldHTML(f, x) {
       {label}
       <div className="fieldwrap">
         <input
-          className="input"
+          className={f.ar ? 'input u-arabic' : 'input'}
           id={id}
           type={f.type || 'text'}
           defaultValue={v}
           placeholder={f.ph ? f.ph : undefined}
           dir={f.dir ? f.dir : undefined}
-          style={css(f.ar ? 'font-family:var(--arabic)' : undefined)}
           inputMode={f.type === 'number' ? 'decimal' : undefined}
           min={f.type === 'number' ? (f.min ?? 0) : undefined}
           step={f.type === 'number' ? 'any' : undefined}

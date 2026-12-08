@@ -72,7 +72,7 @@ function Row({ f }) {
         <legend className="label">{f.label}</legend>
         {f.options.length ? (
           f.options.map(([value, label]) => (
-            <label key={value} className="row" style={{ gap: '8px', padding: '4px 0' }}>
+            <label key={value} className="row u-gap-8 u-py-4 u-px-0">
               <input type="checkbox" value={value} defaultChecked={(f.value || []).includes(value)} />
               <span>{label}</span>
             </label>
@@ -136,7 +136,7 @@ export function ask({ title, sub, fields, confirm, run, success, note, tone = 'p
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className={`btn btn-${tone}`} id="ask-go" style={{ marginInlineStart: 'auto' }}>
+        <button className={`btn btn-${tone} u-push`} id="ask-go">
           {confirm}
         </button>
       </>

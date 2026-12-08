@@ -79,7 +79,7 @@ export function reservations() {
       <span className="mono" dir="ltr">
         {r.ref}
       </span>,
-      <b style={{ font: '500 14px/20px var(--sans)' }}>{title(r)}</b>,
+      <b className="u-label">{title(r)}</b>,
       <span className="dim">{roomName(r.venue)}</span>,
       <span className="dim">
         {fmtDate(r.date)}{' '}
@@ -113,7 +113,7 @@ export function reservations() {
         }
       />{' '}
       <Notice area="reservations" />
-      <div className="stats" style={{ marginBottom: '24px' }}>
+      <div className="stats u-mb-24">
         <Stat
           k={L('Awaiting a decision', 'بانتظار قرار')}
           v={pending.length}
@@ -164,7 +164,7 @@ export function reservations() {
           />
         );
       })}{' '}
-      <div className="toolbar" style={{ margin: '20px 0 16px' }}>
+      <div className="toolbar u-mx-0 u-mt-16 u-mb-16">
         <span className="seg" role="group" aria-label={L('Show', 'عرض')}>
           {[
             ['all', 'All', 'الكل'],
@@ -177,7 +177,7 @@ export function reservations() {
             </button>
           ))}
         </span>{' '}
-        <div className="grow" style={{ maxWidth: '260px', marginInlineStart: 'auto' }}>
+        <div className="grow u-maxw-260 u-push">
           <SearchField ph={L('Reference or title', 'الرقم أو العنوان')} data-find="" />
         </div>
       </div>{' '}
@@ -315,7 +315,7 @@ export async function requestRoomForm({ venue: room }) {
 function stageBar(r) {
   const idx = r.api === 'Confirmed' ? 2 : r.api === 'Allocating' ? 1 : 0;
   return (
-    <div style={{ display: 'flex', margin: '4px 0 20px' }}>
+    <div className="u-flex u-mx-0 u-mt-4 u-mb-16">
       {STEPS.map(([en, ar], i) => (
         <div className="u-grow u-min0" key={i}>
           <div

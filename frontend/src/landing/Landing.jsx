@@ -57,7 +57,7 @@ const SPRITE = {
 };
 function Sprite() {
   return (
-    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+    <svg width="0" height="0" className="u-absolute" aria-hidden="true">
       <defs>
         <g
           id="ic-base"
@@ -200,15 +200,13 @@ const ROLES = {
 };
 const ORDER = ['priest', 'secretary', 'treasurer', 'leader'];
 
-const caps = { letterSpacing: '.06em', textTransform: 'uppercase' };
-
 function Roles({ L }) {
   const [current, setCurrent] = useState('priest');
   const r = ROLES[current],
     ar = L(false, true);
   return (
     <>
-      <div className="roletabs" style={{ marginTop: 32 }} id="roletabs">
+      <div className="roletabs u-mt-32" id="roletabs">
         {ORDER.map(key => (
           <button
             key={key}
@@ -241,9 +239,9 @@ function Roles({ L }) {
             )
           )}
         </div>
-        <div className="card" style={{ padding: 28 }}>
-          <div className="row" style={{ gap: 14 }}>
-            <span className="avatar" style={{ width: 44, height: 44, fontSize: 15 }} id="roleinitials">
+        <div className="card u-p-24">
+          <div className="row u-gap-16">
+            <span className="avatar u-w-44 u-h-44 u-small" id="roleinitials">
               {r.initials}
             </span>
             <div>
@@ -255,14 +253,12 @@ function Roles({ L }) {
               </div>
             </div>
           </div>
-          <hr className="rule" style={{ margin: '20px 0' }} />
+          <hr className="rule u-mx-0 u-mt-16 u-mb-16" />
           <p className="t-body dim" id="rolenote">
             {ar ? r.noteAr : r.noteEn}
           </p>
-          <div className="stack" style={{ gap: 6, marginTop: 20 }}>
-            <div className="t-caption dimmer" style={caps}>
-              {L('Lands on', 'الشاشة الأولى')}
-            </div>
+          <div className="stack u-gap-8 u-mt-16">
+            <div className="t-caption dimmer u-caps">{L('Lands on', 'الشاشة الأولى')}</div>
             <div className="t-sub" id="roletitle">
               {ar ? r.titleAr : r.titleEn}
             </div>
@@ -503,7 +499,7 @@ export function Landing({ initialLang }) {
                 'سجلّ رعيّتك، محفوظ كما تعمل رعيّتك فعلاً.'
               )}
             </h1>
-            <p className="lede" style={{ marginTop: 24 }}>
+            <p className="lede u-mt-24">
               {L(
                 'ParishLife keeps people, sacraments, attendance and the collection in one place — in Arabic and in English, in dollars and in lira.',
                 'يجمع «حياة الرعية» المؤمنين والأسرار والحضور والتقدمات في مكان واحد — بالعربية والإنكليزية، بالدولار والليرة.'
@@ -571,13 +567,13 @@ export function Landing({ initialLang }) {
 
         <section className="section" id="why">
           <div className="wrap">
-            <h2 className="t-display" style={{ maxWidth: '20ch' }}>
+            <h2 className="t-display u-ch-20">
               {L(
                 'The parish office as it actually is — not as software assumes it is.',
                 'مكتب الرعية كما هو فعلاً، لا كما تفترضه البرامج.'
               )}
             </h2>
-            <div className="grid g4" style={{ marginTop: 40 }}>
+            <div className="grid g4 u-mt-32">
               {[
                 [
                   ['Two registers, two alphabets', 'سجلّان، أبجديّتان'],
@@ -610,9 +606,7 @@ export function Landing({ initialLang }) {
               ].map(([h, p]) => (
                 <div key={h[0]} className="card card-flat">
                   <h3>{L(...h)}</h3>
-                  <p className="t-body dim" style={{ marginTop: 8 }}>
-                    {L(...p)}
-                  </p>
+                  <p className="t-body dim u-mt-8">{L(...p)}</p>
                 </div>
               ))}
             </div>
@@ -620,8 +614,8 @@ export function Landing({ initialLang }) {
         </section>
 
         <section className="section-lg" id="how">
-          <div className="wrap stack" style={{ gap: 72 }}>
-            <div className="grid g2" style={{ alignItems: 'center', gap: 64 }}>
+          <div className="wrap stack u-gap-64">
+            <div className="grid g2 u-center u-gap-64">
               <div>
                 <h2 className="t-heading">
                   {L(
@@ -629,57 +623,47 @@ export function Landing({ initialLang }) {
                     'ثنائي اللغة في السجلّ نفسه، لا في الترجمة.'
                   )}
                 </h2>
-                <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
+                <p className="t-body dim u-mt-16 u-measure">
                   {L(
                     'The Latin name is what the office searches by; an Arabic spelling can be added for certificates printed in Arabic. When both are kept, both are shown — the interface language only decides which one leads.',
                     'الاسم اللاتيني هو ما يبحث به المكتب؛ ويمكن إضافة الكتابة العربية للشهادات التي تُطبع بالعربية. عند حفظ الاثنين يظهران معاً — لغة الواجهة تقرّر فقط أيّهما يتصدّر.'
                   )}
                 </p>
-                <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
+                <p className="t-body dim u-mt-16 u-measure">
                   {L(
                     'In Arabic everything mirrors: the sidebar side, the table column order, the chart axis, the drawer entry edge, every chevron. Clocks, logos and the play triangle never flip.',
                     'وبالعربية ينعكس كل شيء: جهة الشريط الجانبي، ترتيب أعمدة الجدول، محور الرسم البياني، حافة دخول الدرج، وأسهم التنقّل. الساعات والشعارات وأزرار التشغيل لا تنعكس أبداً.'
                   )}
                 </p>
               </div>
-              <div className="card" style={{ padding: 32 }}>
-                <div className="row" style={{ gap: 16 }}>
-                  <span className="avatar" style={{ width: 56, height: 56, fontSize: 19 }}>
-                    GH
-                  </span>
+              <div className="card u-p-32">
+                <div className="row u-gap-16">
+                  <span className="avatar u-w-56 u-h-56 u-fs-19">GH</span>
                   <div>
-                    <div style={{ font: '600 26px/1.5 var(--arabic)' }}>جورج حدّاد</div>
-                    <div className="t-ui dim" style={{ marginTop: 2 }}>
-                      Georges Haddad
-                    </div>
+                    <div className="u-ar-26">جورج حدّاد</div>
+                    <div className="t-ui dim u-mt-0">Georges Haddad</div>
                   </div>
                 </div>
-                <hr className="rule" style={{ margin: '20px 0' }} />
-                <div className="t-caption dimmer" style={caps}>
-                  {L('Certificate name', 'اسم الشهادة')}
-                </div>
-                <div style={{ font: '600 18px/1.6 var(--arabic)', marginTop: 4 }}>جورج الياس حدّاد</div>
-                <div className="t-caption dimmer" style={{ ...caps, marginTop: 16 }}>
-                  {L('Search key', 'مفتاح البحث')}
-                </div>
-                <div className="t-ui" style={{ marginTop: 4 }}>
-                  Georges Haddad · Georges Hadad · جورج حداد
-                </div>
+                <hr className="rule u-mx-0 u-mt-16 u-mb-16" />
+                <div className="t-caption dimmer u-caps">{L('Certificate name', 'اسم الشهادة')}</div>
+                <div className="u-ar-18 u-mt-4">جورج الياس حدّاد</div>
+                <div className="t-caption dimmer u-caps u-mt-16">{L('Search key', 'مفتاح البحث')}</div>
+                <div className="t-ui u-mt-4">Georges Haddad · Georges Hadad · جورج حداد</div>
               </div>
             </div>
 
-            <div className="grid g2" style={{ alignItems: 'center', gap: 64 }}>
-              <div className="card" style={{ padding: 32 }}>
-                <div className="t-caption dimmer" style={caps}>
+            <div className="grid g2 u-center u-gap-64">
+              <div className="card u-p-32">
+                <div className="t-caption dimmer u-caps">
                   {L('Counting session 214 — total', 'جلسة العدّ ٢١٤ — المجموع')}
                 </div>
-                <div className="amount" style={{ marginTop: 12 }} dir="ltr">
+                <div className="amount u-mt-12" dir="ltr">
                   <div className="usd">$1,250.00</div>
                   <div className="lbp">L.L 111,875,000</div>
                   <div className="rate">at 89,500 · set 4 Oct 2026</div>
                 </div>
-                <hr className="rule" style={{ margin: '20px 0' }} />
-                <div className="stack" style={{ gap: 10 }}>
+                <hr className="rule u-mx-0 u-mt-16 u-mb-16" />
+                <div className="stack u-gap-12">
                   <div className="field">
                     <span className="prefix">USD</span>
                     <span className="value" dir="ltr">
@@ -693,7 +677,7 @@ export function Landing({ initialLang }) {
                     </span>
                   </div>
                 </div>
-                <div className="alert alert-warning" style={{ marginTop: 16 }}>
+                <div className="alert alert-warning u-mt-16">
                   <Use id="warn" size={18} />
                   <span>
                     <b>{L('Rate is 6 days old', 'السعر عمره ٦ أيام')}</b>
@@ -710,13 +694,13 @@ export function Landing({ initialLang }) {
                 <h2 className="t-heading">
                   {L('Every amount carries the rate that produced it.', 'كل مبلغ يحمل معه السعر الذي أنتجه.')}
                 </h2>
-                <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
+                <p className="t-body dim u-mt-16 u-measure">
                   {L(
                     "USD leads at full size, lira follows in mono beneath it. The rate that produced the figure travels with it — because last month's rate is a different number, and a receipt reprinted next year has to still be true.",
                     'الدولار يتصدّر بالحجم الكامل، والليرة تتبعه بخط أحادي المسافة تحته. والسعر الذي أنتج الرقم يسافر معه، لأنّ سعر الشهر الماضي رقم آخر.'
                   )}
                 </p>
-                <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
+                <p className="t-body dim u-mt-16 u-measure">
                   {L(
                     'The rate is set once in the top bar. Receipts, statements, pledge balances and the budget all derive from it, and the system tells you when it has gone stale rather than quietly using it.',
                     'يُضبط السعر مرة واحدة في الشريط العلوي. الإيصالات والكشوفات والتقارير تُحتسب كلها منه، ويحذّرك النظام حين يتقادم.'
@@ -725,25 +709,25 @@ export function Landing({ initialLang }) {
               </div>
             </div>
 
-            <div className="grid g2" style={{ alignItems: 'center', gap: 64 }}>
+            <div className="grid g2 u-center u-gap-64">
               <div>
                 <h2 className="t-heading">
                   {L('Plain about what was saved when the line drops.', 'واضح بشأن ما حُفظ حين ينقطع الخط.')}
                 </h2>
-                <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
+                <p className="t-body dim u-mt-16 u-measure">
                   {L(
                     'Every entry is saved to the parish’s records on the server, and the sidebar always shows the state of the connection. If a save fails you are told at once, and the screen returns to what is really on record, so nobody finds out weeks later.',
                     'يُحفظ كل إدخال في سجلات الرعية على الخادم، ويُظهر الشريط الجانبي حالة الاتصال دائماً. وإذا تعذّر الحفظ تُبلَّغ فوراً وتعود الشاشة إلى ما هو مسجَّل فعلاً، فلا يكتشف أحد الأمر بعد أسابيع.'
                   )}
                 </p>
-                <p className="t-body dim" style={{ marginTop: 16, maxWidth: '52ch' }}>
+                <p className="t-body dim u-mt-16 u-measure">
                   {L(
                     'Entering records without a connection is not in this version. The public pages are different: parishes, Mass times and events stay readable on a phone, from the last copy it saw.',
                     'إدخال السجلات من دون اتصال غير متوفّر في هذه النسخة. أمّا الصفحات العامة فتبقى الرعايا ومواعيد القداديس والأحداث مقروءة على الهاتف، من آخر نسخة شاهدها.'
                   )}
                 </p>
               </div>
-              <div className="stack" style={{ gap: 12 }}>
+              <div className="stack u-gap-12">
                 <div className="alert alert-danger">
                   <Use id="warn" size={18} />
                   <span>
@@ -753,21 +737,21 @@ export function Landing({ initialLang }) {
                     </span>
                   </span>
                 </div>
-                <div className="card row" style={{ gap: 10, padding: '16px 20px', flexWrap: 'wrap' }}>
+                <div className="card row u-gap-12 u-py-16 u-px-16 u-wrap">
                   <span className="pill pill-success">
                     <span className="dot"></span>
                     <span>{L('Connected to parish records', 'متصل بسجلات الرعية')}</span>
                   </span>
                   <span className="t-caption dimmer">{L('always in the sidebar', 'دائماً في الشريط الجانبي')}</span>
                 </div>
-                <div className="card row" style={{ gap: 10, padding: '16px 20px', flexWrap: 'wrap' }}>
+                <div className="card row u-gap-12 u-py-16 u-px-16 u-wrap">
                   <span className="pill pill-danger">
                     <span className="dot"></span>
                     <span>{L('Save failed', 'تعذّر الحفظ')}</span>
                   </span>
                   <span className="t-caption dimmer">{L('until the next save works', 'إلى أن ينجح الحفظ التالي')}</span>
                 </div>
-                <div className="card row" style={{ gap: 10, padding: '16px 20px', flexWrap: 'wrap' }}>
+                <div className="card row u-gap-12 u-py-16 u-px-16 u-wrap">
                   <span className="pill pill-info">
                     <span className="dot"></span>
                     <span>{L('Public pages', 'الصفحات العامة')}</span>
@@ -783,10 +767,10 @@ export function Landing({ initialLang }) {
 
         <section className="section" id="modules">
           <div className="wrap">
-            <h2 className="t-display" style={{ maxWidth: '22ch' }}>
+            <h2 className="t-display u-ch-22">
               {L('Everything a parish keeps, in one place.', 'كل ما تحتفظ به الرعية، في مكان واحد.')}
             </h2>
-            <div className="grid g3" style={{ marginTop: 40 }}>
+            <div className="grid g3 u-mt-32">
               {MODULES.map(([icon, name, text]) => (
                 <div key={icon} className="module">
                   <span className="ico">
@@ -804,10 +788,10 @@ export function Landing({ initialLang }) {
 
         <section className="section" id="roles">
           <div className="wrap">
-            <h2 className="t-display" style={{ maxWidth: '24ch' }}>
+            <h2 className="t-display u-ch-24">
               {L('Modules a role cannot use are absent, not dimmed.', 'الوحدات الممنوعة غائبة، لا مطفأة.')}
             </h2>
-            <p className="lede" style={{ marginTop: 16 }}>
+            <p className="lede u-mt-16">
               {L(
                 'The treasurer does not see pastoral notes. The secretary does not see money. A ministry leader sees only the people in the groups they lead. Same rail, five different products.',
                 'أمين الصندوق لا يرى الملاحظات الرعوية. أمين السرّ لا يرى المال. مسؤول الخدمة يرى مجموعته فقط. الشريط الجانبي نفسه، وخمسة منتجات مختلفة.'
@@ -819,22 +803,22 @@ export function Landing({ initialLang }) {
 
         <section className="section-lg panel-dark" id="lebanon">
           <div className="wrap">
-            <h2 className="t-display" style={{ maxWidth: '26ch' }}>
+            <h2 className="t-display u-ch-26">
               {L(
                 'These are not localisation afterthoughts. They are tokens in the data model.',
                 'ليست توطيناً لاحقاً — بل رموز في نموذج البيانات نفسه.'
               )}
             </h2>
-            <div className="grid g2" style={{ marginTop: 48, gap: 24 }}>
+            <div className="grid g2 u-mt-48 u-gap-24">
               <div className="card">
                 <h3 className="t-sub">{L('Rite', 'الطقس')}</h3>
-                <p className="t-body dim" style={{ marginTop: 8 }}>
+                <p className="t-body dim u-mt-8">
                   {L(
                     'Each parish and each person carries their rite, and the people list filters by it.',
                     'لكل رعية ولكل شخص طقسه، ويمكن ترشيح لائحة المؤمنين بحسبه.'
                   )}
                 </p>
-                <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                <div className="row u-wrap u-gap-8 u-mt-16">
                   {[
                     ['Maronite', 'ماروني'],
                     ['Greek Orthodox', 'روم أرثوذكس'],
@@ -853,26 +837,26 @@ export function Landing({ initialLang }) {
 
               <div className="card">
                 <h3 className="t-sub">{L('Address & phone', 'العنوان والهاتف')}</h3>
-                <p className="t-body dim" style={{ marginTop: 8 }}>
+                <p className="t-body dim u-mt-8">
                   {L(
                     'A governorate → district → town cascade, then a free building line and a landmark line. No postal code field exists anywhere in the product.',
                     'تسلسل محافظة ← قضاء ← بلدة، ثم سطر حرّ للبناية وسطر لمَعلَم. لا حقل رمز بريدي في أيّ مكان من المنتج.'
                   )}
                 </p>
-                <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                <div className="row u-wrap u-gap-8 u-mt-16">
                   <span className="chip">{L('Mount Lebanon', 'جبل لبنان')}</span>
                   <span className="dimmer">→</span>
                   <span className="chip">{L('Baabda', 'بعبدا')}</span>
                   <span className="dimmer">→</span>
                   <span className="chip chip-on">{L('Hadath', 'الحدث')}</span>
                 </div>
-                <div className="t-ui dim" style={{ marginTop: 12 }}>
+                <div className="t-ui dim u-mt-12">
                   {L(
                     'Demo Building, 3rd floor — behind the municipality',
                     'البناية التجريبية، الطابق الثالث — خلف البلدية'
                   )}
                 </div>
-                <div className="field" style={{ marginTop: 12, maxWidth: 240 }} dir="ltr">
+                <div className="field u-mt-12 u-maxw-240" dir="ltr">
                   <span className="prefix">+961</span>
                   <span className="value">71 821 056</span>
                 </div>
@@ -880,44 +864,36 @@ export function Landing({ initialLang }) {
 
               <div className="card">
                 <h3 className="t-sub">{L('Messaging', 'المراسلة')}</h3>
-                <p className="t-body dim" style={{ marginTop: 8 }}>
+                <p className="t-body dim u-mt-8">
                   {L(
                     'Send messages and publish parish or group updates inside ParishLife. Each person’s record keeps how they prefer to be reached. WhatsApp, SMS and email delivery need a connected service, and are not included yet.',
                     'أرسل الرسائل وانشر مستجدات الرعية والمجموعات داخل «حياة الرعية». يحفظ سجلّ كل شخص وسيلة التواصل التي يفضّلها. يتطلّب الإرسال عبر واتساب والرسائل القصيرة والبريد الإلكتروني خدمة موصولة، وهو غير مشمول بعد.'
                   )}
                 </p>
-                <div className="row" style={{ gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+                <div className="row u-gap-8 u-mt-16 u-wrap">
                   <span className="chip chip-on">{L('In-app', 'داخل التطبيق')}</span>
                   <span className="chip">
-                    WhatsApp{' '}
-                    <span className="t-caption" style={{ marginInlineStart: 6 }}>
-                      {L('not connected', 'غير موصول')}
-                    </span>
+                    WhatsApp <span className="t-caption u-ms-4">{L('not connected', 'غير موصول')}</span>
                   </span>
                   <span className="chip">
-                    SMS{' '}
-                    <span className="t-caption" style={{ marginInlineStart: 6 }}>
-                      {L('not connected', 'غير موصول')}
-                    </span>
+                    SMS <span className="t-caption u-ms-4">{L('not connected', 'غير موصول')}</span>
                   </span>
                   <span className="chip">
                     {L('Email', 'بريد إلكتروني')}{' '}
-                    <span className="t-caption" style={{ marginInlineStart: 6 }}>
-                      {L('not connected', 'غير موصول')}
-                    </span>
+                    <span className="t-caption u-ms-4">{L('not connected', 'غير موصول')}</span>
                   </span>
                 </div>
               </div>
 
               <div className="card">
                 <h3 className="t-sub">{L('Direction', 'الاتجاه')}</h3>
-                <p className="t-body dim" style={{ marginTop: 8 }}>
+                <p className="t-body dim u-mt-8">
                   {L(
                     'Arabic mirrors everything: sidebar side, table column order, chart axis, drawer entry edge, chevrons, progress fill. Clocks, logos, media controls and the play triangle never flip.',
                     'العربية تعكس كل شيء: جهة الشريط، ترتيب الأعمدة، محور الرسم، حافة الدرج، الأسهم، امتلاء شريط التقدّم. الساعات والشعارات وأزرار الوسائط ومثلّث التشغيل لا تنعكس أبداً.'
                   )}
                 </p>
-                <div className="row" style={{ gap: 8, marginTop: 16 }}>
+                <div className="row u-gap-8 u-mt-16">
                   <span className="chip mono" dir="ltr">
                     dir=ltr
                   </span>
@@ -925,7 +901,7 @@ export function Landing({ initialLang }) {
                     dir=rtl
                   </span>
                 </div>
-                <p className="t-caption" style={{ marginTop: 12, color: 'var(--ink)' }}>
+                <p className="t-caption u-mt-12 u-text">
                   {L(
                     'Numerals and amounts stay left-to-right in both directions.',
                     'الأرقام والمبالغ تبقى من اليسار إلى اليمين في الحالتين.'
@@ -938,29 +914,27 @@ export function Landing({ initialLang }) {
 
         <section className="section-lg" id="pricing">
           <div className="wrap">
-            <h2 className="t-display" style={{ maxWidth: '22ch' }}>
+            <h2 className="t-display u-ch-22">
               {L(
                 'One subscription per church, priced in dollars, payable in either currency.',
                 'اشتراك واحد لكل كنيسة، يُسعَّر بالدولار ويُدفع بأيّ من العملتين.'
               )}
             </h2>
-            <p className="lede" style={{ marginTop: 16 }}>
+            <p className="lede u-mt-16">
               {L(
                 "Each plan is one church's monthly subscription to the ParishLife software. Shown in both currencies at the same parish rate the system uses inside. No setup fee, no annual lock-in.",
                 'كل باقة هي اشتراك شهري لكنيسة واحدة في برنامج ParishLife. السعر يظهر بالعملتين على سعر الرعية نفسه المستعمل داخل النظام. لا رسوم إعداد، ولا عقد سنوي.'
               )}
             </p>
 
-            <div className="grid g3" style={{ marginTop: 40 }}>
+            <div className="grid g3 u-mt-32">
               <div className="card plan">
                 <div>
                   <div className="t-ui dim">{L('Small parish', 'رعية صغيرة')}</div>
-                  <div className="amount" style={{ marginTop: 10 }} dir="ltr">
+                  <div className="amount u-mt-8" dir="ltr">
                     <div className="usd">
                       $19
-                      <span className="t-ui dim" style={{ fontWeight: 400 }}>
-                        {L(' per church / month', ' لكل كنيسة / شهرياً')}
-                      </span>
+                      <span className="t-ui dim u-fw-400">{L(' per church / month', ' لكل كنيسة / شهرياً')}</span>
                     </div>
                     <div className="lbp">L.L 1,700,500</div>
                     <div className="rate">at 89,500</div>
@@ -990,19 +964,17 @@ export function Landing({ initialLang }) {
 
               <div className="card plan featured">
                 <div>
-                  <div className="row" style={{ gap: 10 }}>
+                  <div className="row u-gap-12">
                     <span className="t-ui dim">{L('Parish', 'رعية')}</span>
                     <span className="pill pill-info">
                       <span className="dot"></span>
                       <span>{L('Recommended', 'المقترحة')}</span>
                     </span>
                   </div>
-                  <div className="amount" style={{ marginTop: 10 }} dir="ltr">
+                  <div className="amount u-mt-8" dir="ltr">
                     <div className="usd">
                       $49
-                      <span className="t-ui dim" style={{ fontWeight: 400 }}>
-                        {L(' per church / month', ' لكل كنيسة / شهرياً')}
-                      </span>
+                      <span className="t-ui dim u-fw-400">{L(' per church / month', ' لكل كنيسة / شهرياً')}</span>
                     </div>
                     <div className="lbp">L.L 4,385,500</div>
                     <div className="rate">at 89,500</div>
@@ -1037,9 +1009,9 @@ export function Landing({ initialLang }) {
               <div className="card plan">
                 <div>
                   <div className="t-ui dim">{L('Eparchy', 'أبرشية')}</div>
-                  <div className="amount" style={{ marginTop: 10 }}>
+                  <div className="amount u-mt-8">
                     <div className="usd">{L("Let's talk", 'حسب الطلب')}</div>
-                    <div className="lbp" style={{ fontFamily: 'var(--sans)' }}>
+                    <div className="lbp u-sans">
                       {L('several parishes, consolidated reporting', 'عدة رعايا وتقارير موحّدة')}
                     </div>
                   </div>
@@ -1069,7 +1041,7 @@ export function Landing({ initialLang }) {
                 </a>
               </div>
             </div>
-            <p className="t-caption dimmer" style={{ marginTop: 20 }}>
+            <p className="t-caption dimmer u-mt-16">
               {L(
                 'Lira figures are computed at the parish rate and move with it.',
                 'تُحتسب مبالغ الليرة على سعر الرعية وتتغيّر معه.'
@@ -1081,7 +1053,7 @@ export function Landing({ initialLang }) {
         <section className="section" id="faq">
           <div className="wrap">
             <h2 className="t-display">{L('What every parish asks first.', 'ما تسأله كل رعية قبل أن تبدأ.')}</h2>
-            <div className="faq" style={{ marginTop: 32 }}>
+            <div className="faq u-mt-32">
               {FAQ.map(([q, a], i) => (
                 <details key={i} open={i === 0 ? true : undefined}>
                   <summary>{L(...q)}</summary>
@@ -1093,17 +1065,17 @@ export function Landing({ initialLang }) {
         </section>
 
         <section className="section-lg panel-dark" id="book">
-          <div className="wrap" style={{ textAlign: 'center' }}>
-            <h2 className="t-display" style={{ maxWidth: '20ch', marginInline: 'auto' }}>
+          <div className="wrap u-text-center">
+            <h2 className="t-display u-ch-20 u-mx-auto">
               {L('Set your parish up in one afternoon.', 'أعدّ رعيّتك في بعد ظهر واحد.')}
             </h2>
-            <p className="lede" style={{ margin: '16px auto 0', maxWidth: '56ch' }}>
+            <p className="lede u-mx-auto u-mt-16 u-measure">
               {L(
                 'We walk you through setup together: the rite, the roles, the rate, and the first hundred records out of your book. In Arabic or in English.',
                 'نمشي معك في الإعداد: الطقس، والأدوار، وسعر الصرف، وأول مئة سجلّ من دفترك. بالعربية أو بالإنكليزية.'
               )}
             </p>
-            <div className="row" style={{ gap: 12, justifyContent: 'center', marginTop: 32, flexWrap: 'wrap' }}>
+            <div className="row u-gap-12 u-justify-center u-mt-32 u-wrap">
               <a className="btn btn-gilt btn-lg" href="mailto:contact@parish-life.org">
                 {L('Book a walkthrough', 'احجز عرضاً تجريبياً')}
               </a>
@@ -1111,7 +1083,7 @@ export function Landing({ initialLang }) {
                 {L('Message us on WhatsApp', 'راسلنا على واتساب')}
               </a>
             </div>
-            <p className="t-caption" style={{ marginTop: 20, color: 'rgba(255,255,255,.6)' }}>
+            <p className="t-caption u-mt-16 u-on-dark-3">
               {L(
                 '30 minutes · no commitment · we bring your sample data already loaded.',
                 '٣٠ دقيقة · بلا التزام · نحضر لك بياناتك التجريبية مسبقاً.'
@@ -1131,8 +1103,8 @@ export function Landing({ initialLang }) {
                 </span>
                 <span className="name">ParishLife</span>
               </div>
-              <div style={{ font: '600 20px/1.6 var(--arabic)', marginTop: 6 }}>حياة الرعية</div>
-              <p className="t-caption dimmer" style={{ marginTop: 12, maxWidth: '30ch' }}>
+              <div className="u-ar-20 u-mt-4">حياة الرعية</div>
+              <p className="t-caption dimmer u-mt-12 u-ch-30">
                 {L(
                   'Parish management built in Lebanon, for parishes in Lebanon.',
                   'إدارة رعايا مبنية في لبنان، للرعايا في لبنان.'
@@ -1161,8 +1133,8 @@ export function Landing({ initialLang }) {
               <span>{L('Beirut, Lebanon', 'بيروت، لبنان')}</span>
             </div>
           </div>
-          <hr className="rule" style={{ margin: '32px 0 20px' }} />
-          <div className="row" style={{ gap: 24, flexWrap: 'wrap' }}>
+          <hr className="rule u-mx-0 u-mt-32 u-mb-16" />
+          <div className="row u-gap-24 u-wrap">
             <span className="t-caption dimmer">© 2026 ParishLife</span>
             <a className="t-caption dimmer" href={lang === 'ar' ? 'privacy.html?lang=ar' : 'privacy.html?lang=en'}>
               {L('Privacy policy', 'سياسة الخصوصية')}

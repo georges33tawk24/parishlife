@@ -41,19 +41,16 @@ export function PageSkeleton({ label }) {
       <span className="sr">{label || t('Loading…', 'جارٍ التحميل…')}</span>
       <div className="pagehead" aria-hidden="true">
         <div>
-          <span className="skel" style={{ display: 'block', width: 220, maxWidth: '60%', height: 28 }}></span>
-          <span
-            className="skel"
-            style={{ display: 'block', width: 320, maxWidth: '80%', height: 12, marginTop: 12 }}
-          ></span>
+          <span className="skel u-block u-w-220 u-maxw-p60 u-h-28"></span>
+          <span className="skel u-block u-w-320 u-maxw-p80 u-h-12 u-mt-12"></span>
         </div>
       </div>
       <section className="panel" aria-hidden="true">
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="skel-row">
-            <span className="skel" style={{ width: 28, height: 28, borderRadius: 99 }}></span>
-            <span className="skel" style={{ width: '32%', height: 12 }}></span>
-            <span className="skel" style={{ width: '18%', height: 12 }}></span>
+            <span className="skel u-w-28 u-h-28 u-round"></span>
+            <span className="skel u-w-p32 u-h-12"></span>
+            <span className="skel u-w-p18 u-h-12"></span>
           </div>
         ))}
       </section>
@@ -70,9 +67,9 @@ export function ListSkeleton({ rows = 4, label }) {
       <span className="sr">{label || t('Loading…', 'جارٍ التحميل…')}</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="skel-row" aria-hidden="true">
-          <span className="skel" style={{ width: 28, height: 28, borderRadius: 99 }}></span>
-          <span className="skel" style={{ width: '32%', height: 12 }}></span>
-          <span className="skel" style={{ width: '18%', height: 12 }}></span>
+          <span className="skel u-w-28 u-h-28 u-round"></span>
+          <span className="skel u-w-p32 u-h-12"></span>
+          <span className="skel u-w-p18 u-h-12"></span>
         </div>
       ))}
     </div>
@@ -414,8 +411,11 @@ export function Table({
   id = 'tbl',
   onBulk,
   manual = false,
-  className = ''
+  className = '',
+  caption,
+  rowHeader = false
 }) {
+  /* caption: a screen-reader name for the table; rowHeader: the first cell of each row is its header (th scope=row). */
   const wrap = useRef(null);
   const [sort, setSort] = useState(null); // {i, dir, order}
   const [open, setOpen] = useState(() => new Set());
@@ -496,6 +496,7 @@ export function Table({
       <div className="tablewrap" data-table={id} ref={wrap} data-manual-pagination={manual ? '' : undefined}>
         <div className="tablescroll">
           <table className={'tbl' + (className ? ' ' + className : '')}>
+            {caption ? <caption className="sr-only">{caption}</caption> : null}
             <thead>
               <tr>
                 {pick ? (
@@ -518,6 +519,7 @@ export function Table({
                 {cols.map((c, i) => (
                   <th
                     key={i}
+                    scope="col"
                     className={`${c.cls || ''} ${c.sort ? 'sortable' : ''}`}
                     data-sort={c.sort ? i : undefined}
                     tabIndex={c.sort ? 0 : undefined}
@@ -577,11 +579,17 @@ export function Table({
                           </label>
                         </td>
                       ) : null}
-                      {cells.map((c, i) => (
-                        <td key={i} className={cols[i]?.cls || ''}>
-                          {c}
-                        </td>
-                      ))}
+                      {cells.map((c, i) =>
+                        rowHeader && i === 0 ? (
+                          <th key={i} scope="row" className={cols[i]?.cls || ''}>
+                            {c}
+                          </th>
+                        ) : (
+                          <td key={i} className={cols[i]?.cls || ''}>
+                            {c}
+                          </td>
+                        )
+                      )}
                     </tr>
                     {r.detail ? (
                       <tr className="detail" data-detail={ri} hidden={!expanded}>
@@ -598,6 +606,37 @@ export function Table({
       </div>
       {manual ? null : <CollectionPages target={wrap} body={c => c.querySelector('tbody')} />}
     </>
+  );
+}
+
+/* A plain table for printed documents and print windows (statements, attendance sheets, directories): no sorting,
+   paging or wrapper, so the document's own print styles apply. cols: [{ label, cls, dir }]; rows: arrays of cells or
+   { key, cells }; foot: the cells of a closing row such as a total. */
+export function DocTable({ cols, rows, foot }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          {cols.map((c, i) => (
+            <th key={i} className={c.cls || undefined}>
+              {c.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, ri) => (
+          <tr key={r.key ?? ri}>
+            {(r.cells || r).map((c, i) => (
+              <td key={i} className={cols[i]?.cls || undefined} dir={cols[i]?.dir}>
+                {c}
+              </td>
+            ))}
+          </tr>
+        ))}
+        {foot ? <tr>{foot}</tr> : null}
+      </tbody>
+    </table>
   );
 }
 
@@ -742,11 +781,7 @@ function Sheet({ kind, opts, full = false }) {
       <div className={`${kind}-head`}>
         <div className="u-grow u-min0">
           <h2 id={`${kind}-title`}>{opts.title}</h2>
-          {opts.sub ? (
-            <p className="t-caption dim" style={{ marginTop: 4 }}>
-              {opts.sub}
-            </p>
-          ) : null}
+          {opts.sub ? <p className="t-caption dim u-mt-4">{opts.sub}</p> : null}
         </div>
         {kind === 'drawer' ? (
           <button

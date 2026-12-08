@@ -110,11 +110,10 @@ export function PhoneInput({ name, label, value = '', required = true, help }) {
       </label>
       <div className="field" dir="ltr" style={valid || empty ? undefined : { borderColor: 'var(--danger)' }}>
         <select
-          className="prefix"
+          className="prefix u-border-0 u-bg-none u-maxw-110"
           aria-label={t('Country code', 'رمز البلد')}
           value={country}
           onChange={e => setCountry(e.target.value)}
-          style={{ border: 0, background: 'none', maxWidth: 110 }}
         >
           {COUNTRIES.map(x => (
             <option key={x[0]} value={x[0]}>
@@ -123,14 +122,13 @@ export function PhoneInput({ name, label, value = '', required = true, help }) {
           ))}
         </select>
         <input
-          className="value"
+          className="value u-border-0 u-bg-none u-w-full"
           inputMode="tel"
           autoComplete="tel-national"
           value={number}
           onChange={e => setNumber(e.target.value)}
           required={required}
           ref={el => el?.setCustomValidity(valid ? '' : problem || t('Enter a phone number.', 'أدخل رقم الهاتف.'))}
-          style={{ border: 0, background: 'none', width: '100%' }}
         />
       </div>
       <input type="hidden" name={name} value={full} />
