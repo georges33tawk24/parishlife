@@ -2,9 +2,15 @@
 // 23 November 2026; both confirm with password and authenticator, and the issuer's authority must still be current at acceptance), with accepted dates, explicit duties, history and conditional scope fences.
 // Owner, 2 December 2026: the acceptance deadline defaults to 14 days, evidence is Verbal/Document/Both with an attached private file
 // (AppointmentEvidenceService), restrictions are one optional note, and lists name each appointee.
-// Main functions: InviteAsync, DecideAsync, ActAsync, DesignateHeadAsync, EndHeadAsync, GetAsync, ListAsync, OwnAsync, ScopeAsync, WorkspaceAsync; helpers enforce current authority and interval conflicts.
+// Owner, 8 December 2026: a person not on ParishLife yet is invited by name and email; the record waits with an empty AccountId and the
+// hash of a private link, which the account that confirmed that email claims after signing up (ClaimAsync), then answers as usual.
+// Main functions: InviteAsync, ClaimAsync, DecideAsync, ActAsync, DesignateHeadAsync, EndHeadAsync, GetAsync, ListAsync, OwnAsync, ScopeAsync, WorkspaceAsync; helpers enforce current authority and interval conflicts.
 
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using ParishLife.Api.Configuration;
 using ParishLife.Api.Authorization;
 using ParishLife.Api.Identity;
 using ParishLife.Api.DTOs.Organizations;
@@ -20,7 +26,8 @@ namespace ParishLife.Api.Services.Organizations;
 
 public class StaffAppointmentService(IRecordTransactions records, IParishRepository parishes, ICurrentActor actor,
     IAccountDirectory accounts, IArchdioceseAuthority bishops, StaffAppointmentAccess access, IStaffAppointmentDirectory directory,
-    MfaAccountAccess proof, TimeProvider clock, IPlatformAccess platform, UserManager<ParishUser> users, AppointmentEvidenceService evidenceFiles)
+    MfaAccountAccess proof, TimeProvider clock, IPlatformAccess platform, UserManager<ParishUser> users, AppointmentEvidenceService evidenceFiles,
+    IStaffInviteDelivery invites, IOptions<DeliveryOptions> site)
 {
     private class AppointmentScope
     {
@@ -64,9 +71,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         // operation's first attempt (the fingerprint holds the request as sent, so a retry reads the saved appointment).
         var acceptBy = request.AcceptBy ?? StaffAppointmentRules.DefaultAcceptBy(clock.GetUtcNow(), request.EndsAt);
         StaffAppointmentRules.ValidateDates(request.StartsAt, request.EndsAt, acceptBy, request.ReviewDueAt, clock.GetUtcNow());
-        var account = Guard.Id(request.AccountId);
-        if (account == actor.AccountId || !await accounts.IsActiveVerifiedAsync(account, ct))
-            throw new DomainException("nominee_unavailable", "Invite another existing active verified account.");
+        var (account, inviteeName, inviteeEmail) = await NomineeAsync(request, ct);
         var operation = Operation.Create(request.OperationId, actor.AccountId, new
         {
             Kind = "staff.invite",
@@ -74,6 +79,8 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             ParishId = parishId,
             request.ScopeVersion,
             request.AccountId,
+            request.InviteeName,
+            request.InviteeEmail,
             request.Role,
             request.Allows,
             request.Denies,
@@ -90,6 +97,8 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         }, clock, actingAppointmentId: bishop.Acting);
         if (await records.ReplayAsync<StaffAppointment>(context.Scope, operation, ct) is { } prior)
             return View((await ReadAsync(context.Scope, archdioceseId, parishId, prior.Id, ct)).Value, context.Name, true);
+        // The private link of an email invitation: only its hash is stored, and the token is shown once, in this answer.
+        var token = account.Length == 0 ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
         var evidenceText = await evidenceFiles.DescribeAsync(archdioceseId, request.EvidenceKind, request.EvidenceFileId, request.EvidenceReference, ct);
         var value = new StaffAppointment
         {
@@ -114,12 +123,99 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             EvidenceFileId = request.EvidenceFileId is { } file ? Guard.Id(file) : null,
             Restrictions = string.IsNullOrWhiteSpace(request.Restrictions) ? null : Guard.Text(request.Restrictions, "Restrictions", 1000),
             HeadStartsAt = request.IsHead ? request.StartsAt : null,
-            HeadEndsAt = request.IsHead ? request.EndsAt : null
+            HeadEndsAt = request.IsHead ? request.EndsAt : null,
+            InviteeName = inviteeName,
+            InviteeEmail = inviteeEmail,
+            ClaimTokenHash = token is null ? null : Hash(token)
         };
-        return View(await records.CommitAsync(context.Scope, operation, "staff_appointment.invited", value.Id,
+        var view = View(await records.CommitAsync(context.Scope, operation, "staff_appointment.invited", value.Id,
             [context.Fence(Versions.Require(request.ScopeVersion)), RecordChange.Create(StaffAppointmentAccess.Key(value.Id), "staffAppointment", value)],
             value, ct, value.Reason), context.Name, true);
+        if (token is not null)
+        {
+            view.ClaimToken = token;
+            view.InviteEmailSent = await SendInviteAsync(value, context.Name, token, ct);
+        }
+        return view;
     }
+
+    // An existing account (AccountId), or a person invited by name and email. An email that an active verified account has confirmed
+    // is invited as that account directly, so the invitation waits in its My account.
+    private async Task<(string Account, string? Name, string? Email)> NomineeAsync(InviteStaffAppointmentDto request, CancellationToken ct)
+    {
+        if (request.AccountId is { } chosen && chosen != Guid.Empty)
+        {
+            if (!string.IsNullOrWhiteSpace(request.InviteeEmail))
+                throw new DomainException("nominee_choice", "Choose a person found by name, or invite by email, not both.");
+            var id = Guard.Id(chosen);
+            if (id == actor.AccountId || !await accounts.IsActiveVerifiedAsync(id, ct))
+                throw new DomainException("nominee_unavailable", "Invite another existing active verified account.");
+            return (id, null, null);
+        }
+        var email = request.InviteeEmail?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(email) || email.Length > 254 || email.IndexOf('@') is < 1 || email.EndsWith('@'))
+            throw new DomainException("nominee_required", "Find the person by name, or give their name and email to invite them.");
+        var name = Guard.Text(request.InviteeName, "Name", 120);
+        ParishUser? existing = null;
+        try { existing = await users.FindByEmailAsync(email); }
+        catch (InvalidOperationException) { /* several accounts share it: invite by link, which the confirmed owner claims */ }
+        if (existing is { EmailConfirmed: true } && await accounts.IsActiveVerifiedAsync(existing.Id, ct))
+        {
+            if (existing.Id == actor.AccountId)
+                throw new DomainException("nominee_unavailable", "Invite another existing active verified account.");
+            return (existing.Id, null, null);
+        }
+        return (string.Empty, name, email);
+    }
+
+    private async Task<bool> SendInviteAsync(StaffAppointment value, string place, string token, CancellationToken ct)
+    {
+        var query = "a=" + Uri.EscapeDataString(value.ArchdioceseId) + (value.ParishId is null ? "" : "&p=" + Uri.EscapeDataString(value.ParishId))
+            + "&i=" + Uri.EscapeDataString(value.Id) + "&t=" + Uri.EscapeDataString(token);
+        var link = site.Value.SiteUrl.TrimEnd('/') + "/index.html#staff-invite=" + Uri.EscapeDataString(query);
+        var role = value.Role == StaffAppointmentRole.Priest ? "priest of " + place : "staff of " + place;
+        try { return await invites.SendAsync(value.InviteeEmail!, value.InviteeName!, role, link, value.AcceptBy, ct); }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException) { return false; } // the link on screen still works
+    }
+
+    // The account that confirmed the invited email claims the invitation with its private link; it then answers it like any other.
+    public async Task<StaffAppointmentDto> ClaimAsync(ClaimStaffAppointmentDto request, CancellationToken ct)
+    {
+        if (actor.ActingAppointmentId is not null)
+            throw new DomainException("personal_capacity_required", "Clear the appointment selection when claiming your own invitation.", FailureKind.Forbidden);
+        if (!await accounts.IsActiveVerifiedAsync(actor.AccountId, ct))
+            throw Missing();
+        var archdioceseId = Guard.Id(request.ArchdioceseId);
+        string? parishId = request.ParishId is { } parish && parish != Guid.Empty ? Guard.Id(parish) : null;
+        var id = Guard.Id(request.AppointmentId);
+        var context = await ContextAsync(archdioceseId, parishId, ct);
+        var row = await ReadAsync(context.Scope, archdioceseId, parishId, id, ct);
+        if (row.Value.AccountId == actor.AccountId)
+            return View(row.Value, context.Name); // already claimed by this account
+        var value = row.Value;
+        if (value.AccountId.Length != 0 || value.ClaimTokenHash is null || string.IsNullOrEmpty(request.Token)
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(value.ClaimTokenHash), Encoding.ASCII.GetBytes(Hash(request.Token))))
+            throw Missing();
+        if (value.Status != "Invited" || value.AcceptBy <= clock.GetUtcNow())
+            throw State("This invitation is no longer open. Ask the bishop or a ParishLife administrator for a new one.");
+        var user = await users.FindByIdAsync(actor.AccountId) ?? throw Missing();
+        if (!user.EmailConfirmed || !string.Equals(user.Email?.Trim(), value.InviteeEmail, StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("invite_email_mismatch", "This invitation was sent to another email address. Sign in with the account that uses that address, or sign up with it.", FailureKind.Forbidden);
+        if (value.InvitedBy == actor.AccountId)
+            throw Missing();
+        // The token is a credential: the fingerprint names only the appointment.
+        var operation = actor.CreateOperation(request.OperationId, new { Kind = "staff.claim", ArchdioceseId = archdioceseId, ParishId = parishId, AppointmentId = id },
+            clock, "staff-claim:" + id);
+        if (await records.ReplayAsync<StaffAppointment>(context.Scope, operation, ct) is { } prior)
+            return View((await ReadAsync(context.Scope, archdioceseId, parishId, prior.Id, ct)).Value, context.Name);
+        value.AccountId = actor.AccountId;
+        value.ClaimTokenHash = null;
+        value.ClaimedAt = clock.GetUtcNow();
+        return View(await records.CommitAsync(context.Scope, operation, "staff_appointment.claimed", id,
+            [RecordChange.Replace(StaffAppointmentAccess.Key(id), "staffAppointment", value, row.Version)], value, ct), context.Name);
+    }
+
+    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     public async Task<StaffAppointmentDto> DecideAsync(string archdioceseId, string? parishId, string id, DecideStaffAppointmentDto request, CancellationToken ct)
     {
@@ -289,7 +385,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         else
             bishopView = await access.RequireReaderAsync(archdioceseId, parishId, ct);
         var view = View(row.Value, context.Name, bishopView);
-        view.AccountName = (await NamesAsync([row.Value.AccountId], ct)).GetValueOrDefault(row.Value.AccountId);
+        view.AccountName = (await NamesAsync([row.Value.AccountId], ct)).GetValueOrDefault(row.Value.AccountId) ?? view.AccountName;
         return new Versioned<StaffAppointmentDto> { Value = view, Version = row.Version };
     }
 
@@ -305,7 +401,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             Items = page.Items.Select(row =>
             {
                 var view = View(row.Value, context.Name, bishopView);
-                view.AccountName = names.GetValueOrDefault(row.Value.AccountId);
+                view.AccountName = names.GetValueOrDefault(row.Value.AccountId) ?? view.AccountName;
                 return new Versioned<StaffAppointmentDto> { Value = view, Version = row.Version };
             }).ToArray(),
             ContinuationToken = page.ContinuationToken
@@ -316,7 +412,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
     private async Task<Dictionary<string, string>> NamesAsync(IEnumerable<string> ids, CancellationToken ct)
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var id in ids.Distinct(StringComparer.Ordinal).Take(100))
+        foreach (var id in ids.Where(x => x.Length != 0).Distinct(StringComparer.Ordinal).Take(100))
         {
             ct.ThrowIfCancellationRequested();
             if (await users.FindByIdAsync(id) is { } user)
@@ -524,7 +620,9 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             LastActionReason = value.LastActionReason,
             EvidenceReference = evidence ? value.EvidenceReference : null,
             EvidenceKind = evidence ? value.EvidenceKind : null,
-            EvidenceFileId = evidence ? value.EvidenceFileId : null
+            EvidenceFileId = evidence ? value.EvidenceFileId : null,
+            AccountName = value.AccountId.Length == 0 ? value.InviteeName : null,
+            PendingEmail = value.AccountId.Length == 0 ? AppointmentCandidateService.Mask(value.InviteeEmail) : null
         };
     }
 

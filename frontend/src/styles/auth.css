@@ -53,6 +53,7 @@
 .auth-card h1{margin:0;font:400 clamp(calc(32px * var(--fs-d,1)),1rem + 1.8vw,42px)/1.1 var(--a-display);letter-spacing:0}
 [dir=rtl] .auth-card h1{font-weight:700;line-height:1.35}
 .auth-lede{margin:10px 0 0;color:var(--ink-2)}
+.auth-note{margin:14px 0 0;padding:10px 12px;border:1px solid var(--border,#E2DCD0);border-radius:10px;background:var(--surface-2,transparent);color:var(--ink-2)}
 .auth-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:24px 0 22px;padding:4px;border-radius:999px;background:#ECE4D6}
 .auth-tabs button{position:relative;z-index:1;min-height:42px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font:600 calc(17px * var(--fs,1)) var(--a-sans);cursor:var(--hand,pointer);transition:color .15s}
 .auth-tabs button[aria-pressed=true]{color:#EEF1F6}

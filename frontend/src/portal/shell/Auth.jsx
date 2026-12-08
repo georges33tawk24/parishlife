@@ -133,8 +133,17 @@ function Secret(props) {
   );
 }
 
+/* A staff appointment invitation link opened before signing in (Portal.jsx keeps it): the person most likely has no account yet. */
+const staffInviteHeld = () => {
+  try {
+    return !!sessionStorage.getItem('pl-staff-invite');
+  } catch {
+    return false;
+  }
+};
+
 export function Auth({ enter, error = '', onLanguage }) {
-  state.tab ||= new URLSearchParams(location.search).has('signup') ? 'signup' : 'login';
+  state.tab ||= new URLSearchParams(location.search).has('signup') || staffInviteHeld() ? 'signup' : 'login';
   const [tab, setTab] = useState(state.tab);
   const [first] = useState(() => !state.shown);
   const [alert, setAlert] = useState(error);
@@ -599,6 +608,14 @@ export function Auth({ enter, error = '', onLanguage }) {
                   )
                 : t('Your account connects you to the parishes you choose.', 'حسابك يربطك بالرعايا التي تختارها.')}
             </p>
+            {staffInviteHeld() ? (
+              <p className="auth-note" data-staff-invite-note="">
+                {t(
+                  'You were invited to serve. Sign up with the email the invitation was sent to (or sign in if you already have that account); the invitation then waits in My account.',
+                  'أنت مدعوّ للخدمة. سجّل بالبريد الذي وصلتك عليه الدعوة (أو ادخل إن كان لديك هذا الحساب)؛ تنتظرك الدعوة بعدها في حسابي.'
+                )}
+              </p>
+            ) : null}
             <div className="auth-tabs" role="group" aria-label={t('Account', 'الحساب')} ref={tabs}>
               <button type="button" data-tab="login" aria-pressed={!up} onClick={() => switchTab('login')}>
                 {t('Sign in', 'دخول')}

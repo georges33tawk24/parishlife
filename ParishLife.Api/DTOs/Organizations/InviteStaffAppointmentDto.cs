@@ -1,5 +1,6 @@
 // Purpose: requests a bishop-authorized staff invitation with explicitly scoped duties and private fresh proofs.
-// Main members: OperationId, ScopeVersion, AccountId, Role, Allows, Denies, Restrictions, StartsAt/EndsAt, optional AcceptBy/ReviewDueAt,
+// Main members: OperationId, ScopeVersion, AccountId (an existing account) or InviteeName with InviteeEmail (a person not on ParishLife
+// yet, invited by a private link; owner, 8 December 2026), Role, Allows, Denies, Restrictions, StartsAt/EndsAt, optional AcceptBy/ReviewDueAt,
 // the evidence choice (EvidenceKind with EvidenceFileId, or a typed EvidenceReference) and the fresh proofs.
 
 using System.ComponentModel.DataAnnotations;
@@ -18,8 +19,15 @@ public class InviteStaffAppointmentDto
     [StringLength(1024)]
     public string ScopeVersion { get; set; } = string.Empty;
 
-    [NotEmptyGuid]
-    public Guid AccountId { get; set; }
+    // An existing account, or null when the person is invited by email (InviteeName and InviteeEmail).
+    public Guid? AccountId { get; set; } = null;
+
+    [StringLength(120)]
+    public string? InviteeName { get; set; } = null;
+
+    [EmailAddress]
+    [StringLength(254)]
+    public string? InviteeEmail { get; set; } = null;
 
     [Required]
     [EnumDataType(typeof(StaffAppointmentRole))]

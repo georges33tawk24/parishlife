@@ -91,4 +91,14 @@ public class StaffAppointment
     public DateTimeOffset? HeadStartsAt { get; set; }
 
     public DateTimeOffset? HeadEndsAt { get; set; }
+
+    // A person invited by email before having an account (owner, 8 December 2026): AccountId stays empty until the account that
+    // confirmed InviteeEmail claims it with the private link, whose SHA-256 hash alone is kept.
+    public string? InviteeName { get; set; }
+
+    public string? InviteeEmail { get; set; }
+
+    public string? ClaimTokenHash { get; set; }
+
+    public DateTimeOffset? ClaimedAt { get; set; }
 }

@@ -29,7 +29,7 @@ import { MODULES } from '../model/modules/index.js';
 const MODULE_ROUTES = new Set(MODULES.flatMap(m => m.routes));
 // endSession: the API sign-out. Named apart from the shell's own signOut handler below, which used to shadow it
 // and call itself forever, so auth/logout was never sent.
-import { api, loadSession, session, selectParish, signOut as endSession } from '../model/api.js';
+import { api, loadSession, newOperationId, session, selectParish, signOut as endSession } from '../model/api.js';
 import { M, loadMember } from '../model/member-data.js';
 import { applyTheme } from '../../lib/theme.js';
 import { confirmPlanNavigation, planDirty } from '../model/planning.js';
@@ -45,6 +45,14 @@ import { RailNav } from './rail-nav.jsx';
 if (location.hash.startsWith('#invite='))
   try {
     sessionStorage.setItem('pl-invite', location.hash.slice(8));
+  } catch {
+    /* private mode: the link must be opened again after signing in */
+  }
+
+/* A staff appointment invitation sent by email (owner, 8 December 2026) is kept the same way until the person has signed up or in. */
+if (location.hash.startsWith('#staff-invite='))
+  try {
+    sessionStorage.setItem('pl-staff-invite', location.hash.slice(14));
   } catch {
     /* private mode: the link must be opened again after signing in */
   }
@@ -734,6 +742,26 @@ export function Portal() {
   };
   /* Into the portal after signing in or opening an account: the page that was asked for, or the role's first page. */
   /* An invitation link: show whom it is for and accept only when the signed-in person confirms it is them. */
+  /* The account that signed up with the invited email claims the invitation, which then waits in My account to be answered. */
+  const claimStaffInvite = async raw => {
+    const q = new URLSearchParams(decodeURIComponent(raw));
+    try {
+      await api('auth/staff-appointments/claim', 'POST', {
+        operationId: newOperationId(),
+        archdioceseId: q.get('a'),
+        parishId: q.get('p') || null,
+        appointmentId: q.get('i'),
+        token: q.get('t')
+      });
+      toast(
+        t('Invitation received', 'وصلت الدعوة'),
+        t('Answer it under Invitations to serve in My account.', 'أجب عنها في دعوات للخدمة ضمن حسابي.'),
+        'success'
+      );
+    } catch (error) {
+      toast(t('This invitation could not be added', 'تعذّرت إضافة هذه الدعوة'), error.message, 'danger');
+    }
+  };
   const askInvitation = async invitation => {
     const at = invitation.get('p'),
       id = invitation.get('i'),
@@ -815,6 +843,19 @@ export function Portal() {
       /* private mode */
     }
     const raw = location.hash.startsWith('#invite=') ? location.hash.slice(8) : held;
+    let staffInvite = null;
+    try {
+      staffInvite = location.hash.startsWith('#staff-invite=')
+        ? location.hash.slice(14)
+        : sessionStorage.getItem('pl-staff-invite');
+      sessionStorage.removeItem('pl-staff-invite');
+    } catch {
+      /* private mode */
+    }
+    if (staffInvite) {
+      history.replaceState(null, '', location.pathname + location.search + '#/account');
+      await claimStaffInvite(staffInvite); // before My account first draws, so the invitation is listed there
+    }
     const invitation = raw ? new URLSearchParams(raw) : null;
     // Never linked silently (24 November 2026): the person sees whom the invitation is for and confirms it is them.
     if (invitation) {

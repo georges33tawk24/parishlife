@@ -68,4 +68,13 @@ public class StaffAppointmentDto
     public string? LastActionReason { get; set; }
 
     public string? EvidenceReference { get; set; }
+
+    // Invited by email and not yet claimed: the address, masked (owner, 8 December 2026).
+    public string? PendingEmail { get; set; } = null;
+
+    // Only in the answer that created an email invitation: the private link token, shown once to the inviter.
+    public string? ClaimToken { get; set; } = null;
+
+    // Only in that answer: whether the invitation email was accepted for delivery (not proof of receipt).
+    public bool InviteEmailSent { get; set; }
 }

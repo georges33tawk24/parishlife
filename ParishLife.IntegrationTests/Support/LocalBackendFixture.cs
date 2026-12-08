@@ -85,6 +85,17 @@ internal class LocalBackendFixture : IAsyncDisposable
 
     public Task<string> CreateVerifiedStaffAsync() => CreateVerifiedFixtureAccountAsync("staff-" + Guid.NewGuid().ToString("N") + "@fixture.example");
 
+    // An account signed up with this email and confirmed it (an email invitation's claimant, owner, 8 December 2026).
+    public async Task<string> CreateConfirmedEmailAccountAsync(string email)
+    {
+        var id = await CreateVerifiedFixtureAccountAsync(email);
+        var users = Services.GetRequiredService<UserManager<ParishUser>>();
+        var user = (await users.FindByIdAsync(id))!;
+        user.EmailConfirmed = true;
+        Assert.True((await users.UpdateAsync(user)).Succeeded);
+        return id;
+    }
+
     private async Task<string> CreateVerifiedFixtureAccountAsync(string name, bool enableMfa = true)
     {
         var users = Services.GetRequiredService<UserManager<ParishUser>>();

@@ -3,6 +3,8 @@
    super admin may search) and keeps the picked account in a hidden field. EvidenceField asks how the appointment was made
    (verbally, by a document, or both) and takes the document file; evidenceBody uploads it and returns what the API wants.
    The password-and-code confirmation and the duty tick boxes come from the shared ui/proof-box.jsx and ui/check-list.jsx.
+   With byEmail (owner, 8 December 2026), a person not on ParishLife yet is named with their email instead: the API keeps the invitation
+   and returns a private link (staff-invite-link.jsx) that they claim after signing up with that email.
    Main members: AccountSearch, EvidenceField, evidenceBody, pickedAccount. */
 import { useEffect, useState } from 'react';
 import * as A from '../../model/modules/administration-api.js';
@@ -12,18 +14,20 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 /* The account picked in the search, read from the hidden field: the save refuses a form with nobody picked. */
 export const pickedAccount = v => {
-  if (!v.accountId) throw new Error(L('Choose the person from the matches first.', 'اختر الشخص من النتائج أولاً.'));
-  return v.accountId;
+  if (v.accountId) return v.accountId;
+  if (v.inviteeEmail?.trim()) return null; // invited by email
+  throw new Error(L('Choose the person from the matches first.', 'اختر الشخص من النتائج أولاً.'));
 };
 
-export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Person', 'الشخص') }) {
+export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Person', 'الشخص'), byEmail = false }) {
+  const [email, setEmail] = useState(false);
   const [q, setQ] = useState(''),
     [matches, setMatches] = useState([]),
     [picked, setPicked] = useState(null),
     [status, setStatus] = useState('');
   useEffect(() => {
     const text = q.trim();
-    if (picked || text.length < 2) {
+    if (picked || email || text.length < 2) {
       setMatches([]);
       setStatus('');
       return undefined;
@@ -45,13 +49,41 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
       live = false;
       clearTimeout(timer);
     };
-  }, [q, picked, archdioceseId]);
+  }, [q, picked, email, archdioceseId]);
   const nameOf = c => c.displayName || c.userName;
   return (
     <div className="formrow" data-account-search="">
       <span className="label">{label}</span>
       <input type="hidden" name={name} value={picked?.accountId || ''} />
-      {picked ? (
+      {email ? (
+        <div className="invite-by-email" data-invite-by-email="">
+          <label className="formrow">
+            <span className="label">{L('Full name', 'الاسم الكامل')}</span>
+            <input className="input" name="inviteeName" required maxLength="120" autoComplete="off" />
+          </label>
+          <label className="formrow">
+            <span className="label">{L('Email', 'البريد الإلكتروني')}</span>
+            <input
+              className="input"
+              name="inviteeEmail"
+              type="email"
+              required
+              maxLength="254"
+              dir="ltr"
+              autoComplete="off"
+            />
+            <span className="help">
+              {L(
+                'They receive a private link and sign up with this email. If it already belongs to a verified account, that account is invited directly.',
+                'يصله رابط خاص ويسجّل بهذا البريد. إن كان لحساب موثّق، يُدعى ذلك الحساب مباشرة.'
+              )}
+            </span>
+          </label>
+          <button type="button" className="btn btn-ghost btn-dense" onClick={() => setEmail(false)}>
+            {L('Search by name instead', 'البحث بالاسم بدلاً من ذلك')}
+          </button>
+        </div>
+      ) : picked ? (
         <div className="toolbar">
           <span data-account-picked="">
             <b>{nameOf(picked)}</b>{' '}
@@ -100,6 +132,16 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
                 </li>
               ))}
             </ul>
+          ) : null}
+          {byEmail ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-dense"
+              data-invite-email-mode=""
+              onClick={() => setEmail(true)}
+            >
+              {L('Not on ParishLife yet? Invite by email', 'ليس على ParishLife بعد؟ ادعُه بالبريد')}
+            </button>
           ) : null}
         </>
       )}

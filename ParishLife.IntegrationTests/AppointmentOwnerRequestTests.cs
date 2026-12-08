@@ -1,7 +1,8 @@
 // Purpose: the owner's appointment and plan requests of 2 December 2026, through real local services and isolated storage: accounts are found
 // by name only by those who appoint; invitations need no acceptance or review date and no typed reference (Verbal, Document or Both with a
 // private attached file); restrictions are one note; lists name the appointee; a church of another archdiocese is named as such; super admins
-// list bishop appointments; and a plan's decimal places come from its currency.
+// list bishop appointments; a plan's decimal places come from its currency; and a person not on ParishLife is invited by email and claims
+// the invitation with its private link once signed up with that address (owner, 8 December 2026).
 // Main tests: one per request, each with its refusals (wrong person, recovery session, short search, wrong file, foreign file).
 
 using System.Text;
@@ -223,5 +224,68 @@ public class AppointmentOwnerRequestTests
         Assert.Equal("invalid_money", (await Assert.ThrowsAsync<DomainException>(() => billing.PublishPlanAsync(Plan("LBP", 10.5m), default))).Code);
         Assert.Equal("invalid_money", (await Assert.ThrowsAsync<DomainException>(() => billing.PublishPlanAsync(Plan("XAU", 10m), default))).Code);
         Assert.Equal(1, (await billing.PublishPlanAsync(Plan("XAU", 10.5m, 1), default)).Price.MinorUnits);
+    }
+
+    [Fact]
+    public async Task A_person_not_on_ParishLife_is_invited_by_email_and_claims_it_with_the_link_after_signing_up_with_that_address()
+    {
+        await using var f = await StartAsync();
+        var scenario = await StaffAppointmentScenario.CreateAsync(f);
+        var users = f.Services.GetRequiredService<UserManager<ParishUser>>();
+        string Version() => scenario.Parishes.GetAsync(scenario.Parish, default).GetAwaiter().GetResult()!.Version;
+        InviteStaffAppointmentDto ByEmail(string name, string email)
+        {
+            var request = Invite(f, Version(), f.Other);
+            (request.AccountId, request.InviteeName, request.InviteeEmail) = (null, name, email);
+            return request;
+        }
+
+        f.As(f.Nominee);
+        var invited = await scenario.Service.InviteAsync(scenario.Organization, scenario.Parish, ByEmail("Father Elie", " New.Priest@Fixture.example "), default);
+        Assert.Equal(("", "Father Elie", "n***@fixture.example", "Invited"), (invited.AccountId, invited.AccountName, invited.PendingEmail, invited.Status));
+        var token = Assert.IsType<string>(invited.ClaimToken);
+        Assert.False(invited.InviteEmailSent); // isolated tests send no email; the inviter shares the link shown
+        var stored = Assert.Single((await scenario.Service.ListAsync(scenario.Organization, scenario.Parish, 25, null, default)).Items, r => r.Value.Id == invited.Id);
+        Assert.Equal(("Father Elie", (string?)null), (stored.Value.AccountName, stored.Value.ClaimToken));
+
+        // One way to name the person, not both and not neither.
+        var both = Invite(f, Version(), f.Other);
+        (both.InviteeName, both.InviteeEmail) = ("Both", "both@fixture.example");
+        Assert.Equal("nominee_choice", (await Assert.ThrowsAsync<DomainException>(() => scenario.Service.InviteAsync(scenario.Organization, scenario.Parish, both, default))).Code);
+        var neither = ByEmail("Nobody", "");
+        Assert.Equal("nominee_required", (await Assert.ThrowsAsync<DomainException>(() => scenario.Service.InviteAsync(scenario.Organization, scenario.Parish, neither, default))).Code);
+
+        // An email an active verified account has confirmed is invited as that account directly: no link.
+        var known = (await users.FindByIdAsync(f.Other))!;
+        known.EmailConfirmed = true;
+        Assert.True((await users.UpdateAsync(known)).Succeeded);
+        f.As(f.Nominee);
+        var direct = await scenario.Service.InviteAsync(scenario.Organization, scenario.Parish, ByEmail("Other", known.Email!), default);
+        Assert.Equal((f.Other, (string?)null), (direct.AccountId, direct.ClaimToken));
+
+        // The person signs up with the invited address. Only that confirmed account claims it, with the right link.
+        var newcomer = await f.CreateConfirmedEmailAccountAsync("new.priest@fixture.example");
+        ClaimStaffAppointmentDto Claim(string secret) => new()
+        {
+            OperationId = Guid.NewGuid(), ArchdioceseId = Guid.Parse(scenario.Organization), ParishId = Guid.Parse(scenario.Parish),
+            AppointmentId = Guid.Parse(invited.Id), Token = secret
+        };
+        f.As(f.Other); // holds the link, but signed up with another address
+        Assert.Equal("invite_email_mismatch", (await Assert.ThrowsAsync<DomainException>(() => scenario.Service.ClaimAsync(Claim(token), default))).Code);
+        f.As(newcomer, mfa: false);
+        Assert.Equal("appointment_unavailable", (await Assert.ThrowsAsync<DomainException>(() => scenario.Service.ClaimAsync(Claim(token[..^2] + "xx"), default))).Code);
+        var claimed = await scenario.Service.ClaimAsync(Claim(token), default);
+        Assert.Equal((newcomer, "Invited", (string?)null), (claimed.AccountId, claimed.Status, claimed.PendingEmail));
+        Assert.Equal(newcomer, (await scenario.Service.ClaimAsync(Claim(token), default)).AccountId); // the same account again: unchanged
+        Assert.Contains((await scenario.Service.OwnAsync(25, null, default)).Items, r => r.Value.Id == invited.Id);
+        f.As(f.Other);
+        Assert.Equal("appointment_unavailable", (await Assert.ThrowsAsync<DomainException>(() => scenario.Service.ClaimAsync(Claim(token), default))).Code);
+
+        // Then it is answered as any invitation: with the authenticator.
+        f.As(newcomer);
+        var row = await scenario.Service.GetAsync(scenario.Organization, scenario.Parish, invited.Id, default);
+        var accepted = await scenario.Service.DecideAsync(scenario.Organization, scenario.Parish, invited.Id,
+            new DecideStaffAppointmentDto { OperationId = Guid.NewGuid(), Version = row.Version, Accept = true }, default);
+        Assert.Equal((newcomer, "Active"), (accepted.AccountId, accepted.Status));
     }
 }

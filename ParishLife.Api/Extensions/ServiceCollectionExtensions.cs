@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<BishopAppointmentService>();
         services.AddScoped<AppointmentCandidateService>();
         services.AddScoped<AppointmentEvidenceService>();
+        services.AddScoped<IStaffInviteDelivery, ResendStaffInviteDelivery>();
         services.AddScoped<ParishService>();
         services.AddScoped<ParishStatusService>();
         services.AddScoped<ParishControlService>();

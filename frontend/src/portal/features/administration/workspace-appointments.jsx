@@ -17,6 +17,7 @@ import { proofFields } from '../../ui/proof-box.jsx';
 import { PRIEST_DUTY_GROUPS, ARCHDIOCESE_DUTY_GROUPS } from './permission-picker.jsx';
 import { AccountSearch, EvidenceField, evidenceBody, pickedAccount } from './appointment-fields.jsx';
 import { OfficeAccess } from './office-access.jsx';
+import { showStaffInviteLink } from './staff-invite-link.jsx';
 
 const yesNo = [
   ['true', L('Accept', 'قبول')],
@@ -77,21 +78,27 @@ function List({ archdioceseId, parishId, canInvite }) {
   );
   const invite = async () => {
     const scope = await A.appointmentScope(archdioceseId, parishId);
+    let created = null; // an email invitation's answer carries its private link, shown once after saving
     openDrawer({
       title: parishId ? L('Appoint a priest', 'تعيين كاهن') : L('Appoint archdiocese staff', 'تعيين موظف أبرشية'),
       sub: scope.value.name,
       body: (
         <DrawerForm
           saved={L('Invitation sent', 'أُرسلت الدعوة')}
-          done={reload}
+          done={() => {
+            reload();
+            if (created?.claimToken) showStaffInviteLink(created);
+          }}
           save={async (v, form) => {
             const accountId = pickedAccount(v);
             const allows = new FormData(form).getAll('allow');
             if (!allows.length) throw new Error(L('Tick at least one duty.', 'اختر مهمة واحدة على الأقل.'));
             const evidence = await evidenceBody(archdioceseId, v);
-            return A.inviteAppointment(archdioceseId, parishId, {
+            created = await A.inviteAppointment(archdioceseId, parishId, {
               scopeVersion: scope.version,
               accountId,
+              inviteeName: accountId ? null : v.inviteeName?.trim() || null,
+              inviteeEmail: accountId ? null : v.inviteeEmail?.trim() || null,
               role: parishId ? 'Priest' : 'ArchdioceseAdmin',
               allows,
               denies: [],
@@ -112,7 +119,7 @@ function List({ archdioceseId, parishId, canInvite }) {
               'على الشخص أن يقبل خلال 14 يوماً. يتطلب ذلك كلمة مرورك ورمز المصادقة.'
             )}
           </p>
-          <AccountSearch archdioceseId={archdioceseId} />
+          <AccountSearch archdioceseId={archdioceseId} byEmail />
           <Fields
             fields={[
               {
@@ -251,6 +258,12 @@ function List({ archdioceseId, parishId, canInvite }) {
               title={
                 <>
                   {a.accountName || L('Name not shown', 'الاسم غير معروض')} <StatusPill status={a.status} />
+                  {a.pendingEmail ? (
+                    <small className="dim" data-pending-email="">
+                      {' '}
+                      {L('Invited by email', 'مدعوّ بالبريد')} · {a.pendingEmail}
+                    </small>
+                  ) : null}
                   {a.head ? <Pill label={L('Head priest', 'كاهن رئيسي')} tone="info" /> : null}
                 </>
               }
