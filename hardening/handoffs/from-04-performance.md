@@ -1,5 +1,7 @@
 # Handoffs from Agent 04 (Performance)
 
+> The patch files named below were removed on 9 December 2026 once applied; they remain in the Git history.
+
 Each entry gives To, File, Requested change, Reason and Priority. Ready-to-apply patches are in `hardening/handoffs/patches/` (apply with `git apply <file>` from the repository root, on top of `hardening/04-performance`). Every number below was measured locally (test host `ParishLife.EndToEnd`, local file storage, one machine); local timings are not production timings. No secret value appears here.
 
 ## 1. Compress the static pages, scripts and styles (Brotli/gzip)

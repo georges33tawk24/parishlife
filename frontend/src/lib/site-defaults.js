@@ -23,21 +23,3 @@ export const HOME_DEFAULTS = {
     }
   }
 };
-
-export const HOME_SECTIONS = [
-  ['week', 'This week', 'هذا الأسبوع'],
-  ['map', 'Parish map and directory', 'خريطة الرعايا ودليلها'],
-  ['requests', 'Ask your parish', 'اطلب من رعيتك'],
-  ['times', 'Mass times', 'مواعيد القداديس'],
-  ['news', 'From the parishes', 'من الرعايا'],
-  ['stories', 'Stories', 'قصص'],
-  ['verse', 'Scripture: “Let your light shine”', 'آية: «فليضئ نوركم»'],
-  ['about', 'About ParishLife', 'عن ParishLife'],
-  ['join', 'Join', 'الانضمام']
-];
-
-/* Photographs shipped with the site, offered in the editor as story images. */
-export const HOME_IMAGES = [
-  ['assets/images/church-light.webp', 'Light through a church window', 'نور عبر نافذة كنيسة'],
-  ['assets/images/church-interior.webp', 'Church interior', 'داخل كنيسة']
-];

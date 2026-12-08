@@ -129,8 +129,6 @@ export const proposeAssociation = (id, version, archdioceseId) =>
 export const getAssociation = (id, requestId) => api(`parishes/${e(id)}/association-requests/${e(requestId)}`);
 export const decideAssociation = (id, requestId, version, accept) =>
   api(`parishes/${e(id)}/association-requests/${e(requestId)}/decision`, 'POST', op({ version, accept }));
-export const endAssociation = (id, version, reason) =>
-  api(`parishes/${e(id)}/association/end`, 'POST', op({ version, reason: why(reason) }));
 export const proposeJurisdiction = (id, body) => api(`parishes/${e(id)}/jurisdiction-proposals`, 'POST', op(body));
 /* the proposals still waiting (Versioned list); 404 when none is addressed to this account */
 export const pendingJurisdiction = id =>
@@ -174,7 +172,6 @@ export const appointmentEvidenceURL = (a, id) => `/api/archdioceses/${e(a)}/appo
 /* Bishop appointments: super admins list them; the nominee and super admins read one. */
 export const listBishopAppointments = a => listAll(`archdioceses/${e(a)}/bishop-appointments`);
 export const proposeBishop = (a, body) => api(`archdioceses/${e(a)}/bishop-appointments`, 'POST', op(body));
-export const getBishopAppointment = (a, id) => api(`archdioceses/${e(a)}/bishop-appointments/${e(id)}`);
 export const reviewBishop = (a, id, body) =>
   api(`archdioceses/${e(a)}/bishop-appointments/${e(id)}/review`, 'POST', op(body));
 export const respondBishop = (a, id, body) =>
@@ -191,12 +188,6 @@ export const createInvoice = (parishId, body) => api(`parishes/${e(parishId)}/bi
 export const getInvoice = (parishId, id) => api(`parishes/${e(parishId)}/billing/invoices/${e(id)}`);
 export const recordCash = (parishId, id, body) =>
   api(`parishes/${e(parishId)}/billing/invoices/${e(id)}/cash-receipts`, 'POST', op(body));
-export const archdioceseInvoice = (a, id) => api(`archdioceses/${e(a)}/billing/invoices/${e(id)}`);
-export const createArchdioceseInvoice = (a, parishId, body) =>
-  api(`archdioceses/${e(a)}/billing/parishes/${e(parishId)}/invoices`, 'POST', op(body));
-export const recordArchdioceseCash = (a, id, body) =>
-  api(`archdioceses/${e(a)}/billing/invoices/${e(id)}/cash-receipts`, 'POST', op(body));
-export const operatorInvoice = (parishId, id) => api(`administration/parishes/${e(parishId)}/invoices/${e(id)}`);
 export const payerSchedule = parishId => api(`parishes/${e(parishId)}/payer-schedule`);
 export const listPayerTransfers = parishId => listAll(`parishes/${e(parishId)}/payer-transfers`);
 export const getPayerTransfer = (parishId, id) => api(`parishes/${e(parishId)}/payer-transfers/${e(id)}`);
@@ -258,7 +249,6 @@ export const runHistory = (parishId, id) => listAll(`${runs(parishId)}/${e(id)}/
 export const homepageDraft = () => api('administration/homepage/draft');
 export const saveHomepageDraft = body => api('administration/homepage/draft', 'PUT', op(body));
 export const publishHomepage = body => api('administration/homepage/publish', 'POST', op(body));
-export const homepageRevisions = () => listAll('administration/homepage/revisions', { limit: 100 });
 
 /* ---- Accounts and identity ---- */
 /* An account's MFA recovery request, opened by account and request reference. */

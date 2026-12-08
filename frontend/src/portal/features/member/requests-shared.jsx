@@ -54,16 +54,6 @@ export const aboutOf = r =>
       ? ''
       : nameOf(r.subject);
 
-export const phoneLink = phone =>
-  phone ? (
-    <a className="mr-phone" href={`tel:${txt(String(phone).replace(/[^\d+]/g, ''))}`}>
-      <Icon name="phone" size={16} />
-      <bdi dir="ltr">{txt(phone)}</bdi>
-    </a>
-  ) : (
-    ''
-  );
-
 export const back = () => (
   <a className="mr-back" href="#/myrequests">
     <Icon name="chevL" size={16} />

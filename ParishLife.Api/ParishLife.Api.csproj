@@ -1,12 +1,7 @@
 <!-- Purpose: builds the single production API, including services, models, persistence, and Azure integration.
-     Main contents: .NET 10 settings and runtime packages; no application-layer or test-project references. -->
+     Main contents: runtime packages (target framework, nullable and implicit usings come from Directory.Build.props); no
+     application-layer or test-project references. -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-  </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Azure.Communication.NetworkTraversal" Version="1.0.0" />

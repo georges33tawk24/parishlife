@@ -92,9 +92,6 @@ const calendarFile = vevents =>
 
 export const icsHref = (e, name, place = '', url = '') => calendarFile(vevent(e, name, place, url));
 
-export const icsAllHref = (events, nameOf, place = '', urlOf = () => '') =>
-  calendarFile(events.flatMap(e => vevent(e, nameOf(e), place, urlOf(e))));
-
 /* The same event opened in Google Calendar, ready to save. */
 export function googleHref(e, name, place = '', details = '') {
   const { start, end } = span(e),

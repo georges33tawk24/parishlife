@@ -235,64 +235,9 @@ export function Bars({ rows, empty = '' }) {
 
 /* Parts of a whole as one bar, up to three categorical slots, with a legend that names and
    counts each part (the colour is never the only way to tell them apart). */
-export function Stacked({ rows, empty = '' }) {
-  const total = rows.reduce((s, r) => s + r.value, 0);
-  if (!total) return <p className="viz-empty">{empty}</p>;
-  return (
-    <>
-      <div
-        className="viz-stack"
-        role="img"
-        aria-label={rows.map(r => `${r.label} ${percent(r.value, total)}`).join(', ')}
-      >
-        {rows.map((r, i) => (
-          <span
-            key={i}
-            className="viz-seg"
-            style={{ flex: `${r.value} 1 0`, background: `var(--series-${i + 1})` }}
-            tabIndex="0"
-            data-tip={`${r.label}: ${number(r.value)} (${percent(r.value, total)})`}
-          />
-        ))}
-      </div>
-      <ul className="viz-legend">
-        {rows.map((r, i) => (
-          <li key={i}>
-            <i style={{ background: `var(--series-${i + 1})` }} />
-            <span>{r.label}</span>
-            <b>{percent(r.value, total)}</b>
-            <small>{number(r.value)}</small>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
 
 /* Steps from a visit to a sent request: an ordered ramp of one hue, each step with its share of
    the step before it. */
-export function Funnel({ rows }) {
-  const top = Math.max(1, rows[0]?.value || 0);
-  return (
-    <ol className="viz-funnel">
-      {rows.map((r, i) => (
-        <li key={i} tabIndex="0" data-tip={`${r.label}: ${number(r.value)}`}>
-          <span className="viz-funnel-label">{r.label}</span>
-          <b>{number(r.value)}</b>
-          <small>{i ? percent(r.value, rows[i - 1].value) : ''}</small>
-          <span className="viz-funnel-track">
-            <span
-              style={{
-                width: `${Math.max(1.5, (r.value / top) * 100).toFixed(2)}%`,
-                background: `var(--ramp-${i + 1})`
-              }}
-            />
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /* Health as a meter: the fill carries the state, and an icon and a word always say it too. */
 export const HEALTH = [
@@ -302,21 +247,6 @@ export const HEALTH = [
 ];
 
 export const healthOf = score => HEALTH.find(([min]) => score >= min);
-
-export function Meter({ score }) {
-  const [, tone, glyph, en, ar] = healthOf(score);
-  return (
-    <span className={`viz-meter is-${tone}`}>
-      <span className="viz-meter-track" aria-hidden="true">
-        <span style={{ width: `${score}%` }} />
-      </span>
-      <span className="viz-meter-label">
-        <Icon name={glyph} size={14} />
-        <b>{number(score)}</b> {t(en, ar)}
-      </span>
-    </span>
-  );
-}
 
 /* One tooltip for every bar, segment and step in a region, on hover and on keyboard focus. */
 export function useChartTips(root) {

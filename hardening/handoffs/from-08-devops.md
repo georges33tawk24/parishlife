@@ -1,5 +1,7 @@
 # Handoffs from Agent 08 (DevOps and SRE)
 
+> The patch files named below were removed on 9 December 2026 once applied; they remain in the Git history.
+
 Each entry gives To, File, Requested change, Reason and Priority. No secret value appears here.
 
 ## 1. Tag telemetry with the release (patch ready)

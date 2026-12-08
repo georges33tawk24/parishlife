@@ -13,16 +13,9 @@
 [dir=rtl] .account-auth{--a-display:"Amiri","Marcellus",serif;--a-sans:"Noto Sans Arabic","Source Sans 3",system-ui,sans-serif}
 .auth-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100%}
 
-/* the church window beside the form (assets/home-sanctuary.js, assets/sanctuary.css) */
+/* the photograph beside the form */
 .auth-art{position:sticky;top:0;height:100dvh;overflow:hidden;background:#0B0807;isolation:isolate;
   --header:0px;--gutter:24px;--arch:0px;--display:var(--a-display);--arabic-display:var(--a-display)}
-.auth-art .sanctuary{--stage-h:min(64dvh,40vw * 1300 / 1080)}
-.auth-art .sn-stage{top:5dvh;inset-inline-end:50%;translate:50% 0}
-[dir=rtl] .auth-art .sn-stage{translate:-50% 0}
-.auth-art .sn-lamp{top:-5dvh;inset-inline-start:6%}
-.auth-art .sn-arcade{width:100%;opacity:.8}
-.auth-art .sn-spill{background:radial-gradient(ellipse 60% 44% at 50% 34%,var(--spill-a),transparent 70%),radial-gradient(ellipse 50% 22% at 50% 62%,rgb(255 168 80 / .2),transparent 70%)}
-.auth-art .sn-wall::after{background:radial-gradient(ellipse 80% 70% at 50% 38%,rgb(8 6 5 / 0) 0,rgb(8 6 5 / .55) 60%,rgb(5 4 3 / .92) 100%)}
 .auth-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgb(9 7 6 / .35),transparent 22%,transparent 64%,rgb(9 7 6 / .9))}
 .auth-quote{position:absolute;inset-inline:clamp(28px,5vw,64px);bottom:clamp(28px,6vh,64px);margin:0;color:#EEF1F6;animation:rise .7s .15s var(--a-ease) both}
 .auth-quote p{margin:0;max-width:16em;font:400 clamp(28px,1rem + 1.8vw,44px)/1.2 var(--a-display);text-wrap:balance}
@@ -142,9 +135,6 @@
 @media(max-width:900px){
   .auth-shell{grid-template-columns:minmax(0,1fr)}
   .auth-art{position:relative;height:190px}
-  .auth-art .sanctuary{--stage-h:240%}
-  .auth-art .sn-stage{top:-6%;inset-inline-end:-34%;translate:0;opacity:.8}
-  [dir=rtl] .auth-art .sn-stage{translate:0}
   /* the words sit on the dark side of the strip, the window glows beside them */
   .auth-art::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgb(9 7 6 / .82) 0,rgb(9 7 6 / .5) 48%,rgb(9 7 6 / 0) 78%),linear-gradient(0deg,rgb(9 7 6 / .6),rgb(9 7 6 / 0) 60%)}
   [dir=rtl] .auth-art::after{background:linear-gradient(270deg,rgb(9 7 6 / .82) 0,rgb(9 7 6 / .5) 48%,rgb(9 7 6 / 0) 78%),linear-gradient(0deg,rgb(9 7 6 / .6),rgb(9 7 6 / 0) 60%)}

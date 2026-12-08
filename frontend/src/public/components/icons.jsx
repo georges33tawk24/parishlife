@@ -222,56 +222,6 @@ export function Glyph({ name }) {
   );
 }
 
-/* The cross of the Maronites, each arm ending in three small circles. */
-export function MaroniteCross() {
-  return (
-    <svg viewBox="0 0 22 30" fill="currentColor" aria-hidden="true" focusable="false">
-      <path d="M9.6 4h2.8v24H9.6zM2.5 11.6h17v2.8h-17z" />
-      {[
-        [11, 3],
-        [11, 27.6],
-        [2.4, 13],
-        [19.6, 13]
-      ].map(([x, y]) => (
-        <circle key={x + ',' + y} cx={x} cy={y} r="2.1" />
-      ))}
-      {[
-        [8.4, 4.4],
-        [13.6, 4.4],
-        [3.8, 10.4],
-        [3.8, 15.6],
-        [18.2, 10.4],
-        [18.2, 15.6]
-      ].map(([x, y]) => (
-        <circle key={x + ',' + y} cx={x} cy={y} r="1.5" />
-      ))}
-    </svg>
-  );
-}
-
-/* A bell in its belfry, for Mass times. */
-export function Bell() {
-  return (
-    <svg
-      className="bell"
-      viewBox="0 0 32 32"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <g className="bell-body">
-        <path d="M13.5 5.5a2.5 2.5 0 0 1 5 0" />
-        <path d="M16 6.5c-4.6 0-6 3.6-6 7.6 0 3.8-1.4 5.9-3.2 7.4h18.4c-1.8-1.5-3.2-3.6-3.2-7.4 0-4-1.4-7.6-6-7.6Z" />
-        <path d="M10.6 17.8h10.8" opacity=".5" />
-      </g>
-      <circle className="bell-clapper" cx="16" cy="24.6" r="2" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
 /* The ParishLife mark: an arch with its light. */
 export function BrandMark({ strokeWidth = 1.8 }) {
   return (

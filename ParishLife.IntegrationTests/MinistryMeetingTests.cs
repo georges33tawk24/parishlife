@@ -93,7 +93,7 @@ public class MinistryMeetingTests
         s.Use();
         var replies = await service.RsvpsAsync(s.Parish, group.Id, meeting.Id, 25, null, default);
         Assert.Equal("No", Assert.Single(replies.Items).Response);
-        Assert.Empty(await Records(f).CollectAsync<AttendanceRecord>(MinistryAccess.Scope(s.Parish), "attendance", default));
+        Assert.Empty(await Records(f).CollectAsync<System.Text.Json.JsonElement>(MinistryAccess.Scope(s.Parish), "attendance", default));
         var stored = await Records(f).ReadAsync<MinistryMeeting>(MinistryAccess.Scope(s.Parish), "ministryMeeting:" + meeting.Id, default);
         Assert.Empty(stored!.Value.ExpectedPersonIds);
     }

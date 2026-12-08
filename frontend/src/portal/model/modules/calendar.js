@@ -867,9 +867,6 @@ export const planAction = (plan, action, reason) =>
     reason: reason || null
   });
 
-/* A plan's printable outputs by audience (clergy, team, everyone, ...), as the API serves them. */
-export const planOutput = (plan, audience) => parishAPI(`plans/${enc(plan.id)}/outputs/${enc(audience)}`);
-
 /* The accounts that may be chosen as a Liturgy's celebrant (the parish's current priests), with their names
    from the shared lookup. Needs schedule management and the authenticator session. */
 export async function planCelebrants(parishId) {

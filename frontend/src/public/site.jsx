@@ -289,13 +289,6 @@ export function initialOf(name) {
     .replace(/^ال(?!ي)/, '');
   return ([...clean][0] || [...String(name || '·')][0]).replace(/[&<>"']/g, '');
 }
-export function Monogram({ name }) {
-  return (
-    <span className="monogram" aria-hidden="true">
-      <b>{initialOf(name)}</b>
-    </span>
-  );
-}
 
 /* With the system's reduced motion nothing glides. */
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

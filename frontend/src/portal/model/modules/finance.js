@@ -398,7 +398,6 @@ const toBudget = b => ({
   setBy: b.setBy,
   setAt: b.setAt
 });
-export const RECURRING_STATUS = { Active: 'active', Paused: 'paused', Ended: 'ended' };
 const toRecurring = r => ({
   id: r.id,
   version: r.version,
