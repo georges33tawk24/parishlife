@@ -180,15 +180,11 @@ export const Row = ({ title, lines = [], actions = null, ...attrs }) => {
     <tr {...attrs}>
       <td>
         <b>{title}</b>
-        {shown[0] ? (
-          <small className="dim" style={{ display: 'block' }}>
-            {shown[0]}
-          </small>
-        ) : null}
+        {shown[0] ? <small className="dim u-block">{shown[0]}</small> : null}
       </td>
       <td className="dim">
         {shown.slice(1).map((line, i) => (
-          <span key={i} style={{ display: 'block' }}>
+          <span className="u-block" key={i}>
             {line}
           </span>
         ))}

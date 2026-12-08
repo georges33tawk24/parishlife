@@ -104,7 +104,7 @@ function RequirementLists() {
         </span>
       </label>
       {priest ? (
-        <button className="btn btn-primary" style={{ marginTop: '14px' }} disabled={busy} onClick={save}>
+        <button className="btn btn-primary u-mt-12" disabled={busy} onClick={save}>
           {L('Save the list', 'حفظ اللائحة')}
         </button>
       ) : (
@@ -235,7 +235,7 @@ function SignatureImage() {
       <p className="help-error" role="alert">
         {error}
       </p>
-      <div className="row" style={{ gap: '8px' }}>
+      <div className="row u-gap-8">
         <button className="btn btn-primary" disabled={busy || empty} onClick={upload}>
           {current?.hasImage ? L('Replace the image', 'استبدال الصورة') : L('Save the image', 'حفظ الصورة')}
         </button>

@@ -37,7 +37,7 @@ export function MyRequestLetters({ id }) {
           </p>
           {l.body ? (
             <blockquote className="letter-body" dir="auto">
-              <p style={{ whiteSpace: 'pre-wrap' }}>{l.body}</p>
+              <p className="u-pre">{l.body}</p>
               {l.signerName ? <footer>{l.signerName}</footer> : null}
             </blockquote>
           ) : (

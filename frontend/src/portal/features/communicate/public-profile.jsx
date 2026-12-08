@@ -267,7 +267,7 @@ export function PublicProfilePanel({ parish }) {
       {photos.map(photo => {
         const [pen, par, ptone] = PHOTO[photo.status] || PHOTO.Private;
         return (
-          <div key={photo.id} className="listrow" style={{ paddingInline: 0 }}>
+          <div key={photo.id} className="listrow u-px-0">
             <img
               src={'/api/' + base(parish) + '/photos/' + encodeURIComponent(photo.id)}
               alt=""

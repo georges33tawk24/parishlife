@@ -224,7 +224,7 @@ function LetterRow({ row, dto, run, busy, replace }) {
         />
       ) : (
         <blockquote className="letter-body" dir="auto">
-          <p style={{ whiteSpace: 'pre-wrap' }}>{l.body}</p>
+          <p className="u-pre">{l.body}</p>
         </blockquote>
       )}
       {mode === 'sign' ? (

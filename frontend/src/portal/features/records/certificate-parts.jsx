@@ -21,7 +21,7 @@ export const twin = (lat, ar) =>
     <>
       {lat || ar}
       {lat && ar ? (
-        <small className="dim" dir="rtl" style={{ display: 'block', fontFamily: 'var(--arabic)' }}>
+        <small className="dim u-block u-arabic" dir="rtl">
           {ar}
         </small>
       ) : (
@@ -168,7 +168,7 @@ export const progressPanel = s => {
           })}
         </ol>{' '}
         {s.kind === 'certificate' && (s.purpose || s.godparents) ? (
-          <p className="t-caption dim" style={{ marginTop: '12px' }}>
+          <p className="t-caption dim u-mt-12">
             {L('Purpose of the request', 'غاية الطلب')}: {s.purpose || s.godparents}
           </p>
         ) : (

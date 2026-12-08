@@ -180,7 +180,7 @@ export function meetingNew(gid = curGroup()) {
             )}
           </p>
         </fieldset>{' '}
-        <label className="check" style={{ marginTop: '16px' }}>
+        <label className="check u-mt-16">
           <input type="checkbox" id="m_specific" />
           <span>{L('Invite specific group members', 'دعوة أعضاء محدّدين من المجموعة')}</span>
         </label>{' '}
@@ -194,7 +194,7 @@ export function meetingNew(gid = curGroup()) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="m_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="m_go">
           {L('Schedule', 'جدولة')}
         </button>
       </>
@@ -360,7 +360,7 @@ export function meetingEdit(id) {
           <C.Field label={L('Ends at', 'ينتهي عند')} type="time" id="me_end" value={meeting.end || ''} />{' '}
           <C.Field label={L('Place (optional)', 'المكان (اختياري)')} id="me_place" value={meeting.place || ''} />
         </div>{' '}
-        <label className="check" style={{ marginTop: '16px' }}>
+        <label className="check u-mt-16">
           <input type="checkbox" id="me_specific" defaultChecked={!!meeting.participants?.length} />
           <span>{L('Invite specific group members', 'دعوة أعضاء محدّدين من المجموعة')}</span>
         </label>{' '}
@@ -537,7 +537,7 @@ export function handover() {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="ho_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="ho_go">
           {L('Start handover', 'بدء التسليم')}
         </button>
       </>

@@ -149,11 +149,11 @@ export function registrations(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }} className="splitview">
+        <div className="splitview u-mt-16">
           <div>
             <Panel title={selected.event} tight={false}>
               {selected.fields.map((f, fi) => (
-                <div key={f.key} className="listrow" style={{ paddingInline: 0, alignItems: 'flex-start' }}>
+                <div key={f.key} className="listrow u-px-0 u-top">
                   <span style={{ color: 'var(--text-3)', marginTop: '2px' }}>
                     <Icon name={f.type === 'Date' ? 'events' : 'forms'} size={17} />
                   </span>{' '}
@@ -182,12 +182,12 @@ export function registrations(tab = '') {
                   {L('No questions yet. Registration works without any.', 'لا أسئلة بعد. يعمل التسجيل بدونها.')}
                 </p>
               )}
-              <button className="btn btn-secondary btn-dense" style={{ marginTop: '14px' }} data-act="field-add">
+              <button className="btn btn-secondary btn-dense u-mt-12" data-act="field-add">
                 <Icon name="plus" size={15} />
                 {L('Add question', 'إضافة سؤال')}
               </button>
             </Panel>{' '}
-            <p className="t-caption dim" style={{ marginTop: '12px' }}>
+            <p className="t-caption dim u-mt-12">
               {L(
                 'Each change saves a new form version. People who already registered keep the version they answered.',
                 'كل تعديل يحفظ نسخة جديدة من الاستمارة. ويحتفظ من سجّل مسبقاً بالنسخة التي أجاب عنها.'
@@ -215,19 +215,15 @@ export function registrations(tab = '') {
                 [L('Guardian needed below', 'يلزم وليّ دون'), selected.childAgeThreshold],
                 [L('Door operators', 'مشغّلو الباب'), selected.doorAccountIds.length]
               ].map(([k, v]) => (
-                <div key={k} className="listrow" style={{ paddingInline: 0 }}>
+                <div key={k} className="listrow u-px-0">
                   <span className="grow">{k}</span>
                   <b className="mono">{v}</b>
                 </div>
               ))}
               {selected.consentRequired ? (
                 <>
-                  <div className="ac-group" style={{ paddingInline: 0 }}>
-                    {L('Consent wording', 'نص الموافقة')}
-                  </div>
-                  <p className="t-body dim" style={{ fontSize: '14px' }}>
-                    {selected.consentText}
-                  </p>
+                  <div className="ac-group u-px-0">{L('Consent wording', 'نص الموافقة')}</div>
+                  <p className="t-body dim u-small">{selected.consentText}</p>
                 </>
               ) : (
                 ''
@@ -271,7 +267,7 @@ export function registrations(tab = '') {
       <>
         {head}
         <div className="tabbody">
-          <div className="toolbar" style={{ marginBottom: '14px', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="toolbar u-mb-12 u-gap-8 u-wrap">
             <button className="btn btn-primary" data-register-participant="" disabled={!selected.open}>
               <Icon name="plus" size={16} />
               {L('Register participant', 'تسجيل مشترك')}
@@ -350,7 +346,7 @@ export function registrations(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }} className="splitview">
+        <div className="splitview u-mt-16">
           <Panel title={L('Payment tracking', 'متابعة الدفعات')} tight={true}>
             <Table
               cols={[
@@ -389,7 +385,7 @@ export function registrations(tab = '') {
               {selectedRows.flatMap(r => r.payments.map(m => ({ r, m }))).length ? (
                 selectedRows.flatMap(r =>
                   r.payments.map(m => (
-                    <div key={m.id} className="listrow" style={{ paddingInline: 0 }}>
+                    <div key={m.id} className="listrow u-px-0">
                       <span className="grow">
                         {registrantName(r)?.lat || ''}
                         <small>
@@ -402,7 +398,7 @@ export function registrations(tab = '') {
                   ))
                 )
               ) : (
-                <p className="t-body dim" style={{ fontSize: '14px' }}>
+                <p className="t-body dim u-small">
                   {L(
                     'Only cash actually received is recorded, in the event’s currency. No online provider is connected.',
                     'يُسجَّل النقد المستلم فعلاً فقط بعملة الحدث. لا مزوّد إلكتروني موصول.'
@@ -438,7 +434,7 @@ export function registrations(tab = '') {
                 <Pill label={refundLabel(r.status)} tone={REFUND_TONE[r.status] || ''} />,
                 <span className="mono dim">{fmtDate(String(r.at).slice(0, 10))}</span>,
                 r.status === 'Requested' ? (
-                  <span className="row" style={{ gap: '6px' }}>
+                  <span className="row u-gap-8">
                     <button className="btn btn-secondary btn-dense" data-refund={`${r.id}|approve`}>
                       {L('Approve', 'وافق')}
                     </button>
@@ -457,7 +453,7 @@ export function registrations(tab = '') {
             }))}
             empty={<Empty glyph="registr" title={L('No refund requests', 'لا طلبات استرجاع')} body="" />}
           />{' '}
-          <p className="t-caption dim" style={{ marginTop: '16px' }}>
+          <p className="t-caption dim u-mt-16">
             {L(
               'A refund is decided in three separate steps by different people: requested, approved by someone else, and recorded as actually repaid by a third person. Cancelling a registration never refunds money.',
               'يُقرَّر الاسترجاع في ثلاث خطوات منفصلة بأشخاص مختلفين: الطلب، ثم موافقة شخص آخر، ثم تسجيل الدفع الفعلي بشخص ثالث. إلغاء التسجيل لا يسترجع المال.'
@@ -473,7 +469,7 @@ export function registrations(tab = '') {
       cells: [
         <>
           <b>{r.event}</b>
-          <small className="dim" style={{ display: 'block' }}>
+          <small className="dim u-block">
             {fmtDate(r.d)} {r.t}
           </small>
         </>,
@@ -482,7 +478,7 @@ export function registrations(tab = '') {
             <span className="t-caption dim tnum">
               {r.taken} / {r.cap}
             </span>{' '}
-            <span className="meter" style={{ marginTop: '6px' }}>
+            <span className="meter u-mt-8">
               <i style={css(`width:${pct}%`)} />
             </span>
           </span>
@@ -504,7 +500,7 @@ export function registrations(tab = '') {
           <span className="dimmer">—</span>
         ),
         policyPill(r),
-        <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+        <span className="row u-gap-8 u-end">
           {r.known ? (
             <button className="btn btn-secondary btn-dense" data-toggle-open={r.id}>
               {r.open ? L('Close', 'أغلق') : L('Open', 'افتح')}
@@ -523,7 +519,7 @@ export function registrations(tab = '') {
     <>
       {head}
       <div className="tabbody">
-        <div className="stats" style={{ marginBottom: '16px' }}>
+        <div className="stats u-mb-16">
           <Stat k={L('Forms', 'الاستمارات')} v={REGISTRATIONS.length} d={L('for parish events', 'لأحداث الرعية')} />{' '}
           <Stat
             k={L('Open forms', 'استمارات مفتوحة')}

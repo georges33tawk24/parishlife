@@ -31,7 +31,7 @@ export function MeetingScheduleField({ schedule, legacy = '' }) {
       <legend className="label">{L('Usual meetings', 'الاجتماعات المعتادة')}</legend>
       <div className="row" style={{ gap: '6px 16px', flexWrap: 'wrap' }} role="group" aria-label={L('Days', 'الأيام')}>
         {DAYS.map(([v, en, ar]) => (
-          <label key={v} className="check" style={{ margin: 0 }}>
+          <label key={v} className="check u-m-0">
             <input type="checkbox" name="schedule-day" defaultValue={v} defaultChecked={s.days.includes(v)} />{' '}
             <span>{L(en, ar)}</span>
           </label>
@@ -45,11 +45,11 @@ export function MeetingScheduleField({ schedule, legacy = '' }) {
           marginTop: '12px'
         }}
       >
-        <label className="formrow" style={{ margin: 0 }}>
+        <label className="formrow u-m-0">
           <span className="label">{L('Time', 'الوقت')}</span>
           <input className="input" type="time" name="schedule-time" defaultValue={s.time} step="300" />
         </label>
-        <div className="formrow" style={{ margin: 0 }}>
+        <div className="formrow u-m-0">
           <label className="label" htmlFor="cf_schedule_frequency">
             {L('How often', 'كم مرة')}
           </label>
@@ -61,7 +61,7 @@ export function MeetingScheduleField({ schedule, legacy = '' }) {
             ))}
           </Select>
         </div>
-        <label className="formrow" style={{ margin: 0 }}>
+        <label className="formrow u-m-0">
           <span className="label">
             {L('Place', 'المكان')} <span className="opt">{L('(optional)', '(اختياري)')}</span>
           </span>

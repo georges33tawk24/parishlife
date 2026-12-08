@@ -195,17 +195,17 @@ function MergeForm({ keep, drop, preview }) {
           )}
         </p>
       ) : null}
-      <div className="grid g2" style={{ gap: '12px', marginBottom: '12px' }} data-merge-sides="">
+      <div className="grid g2 u-gap-12 u-mb-12" data-merge-sides="">
         <div className="card card-flat" style={{ borderColor: 'var(--success-border)' }}>
           <span className="pill pill-success">{t('Kept record', 'السجل الباقي')}</span>
-          <b style={{ display: 'block', marginTop: '6px' }}>{survivor.lat}</b>
+          <b className="u-block u-mt-8">{survivor.lat}</b>
           <span className="t-caption dim">
             {t('Stays in the register with its history.', 'يبقى في السجل مع تاريخه.')}
           </span>
         </div>
         <div className="card card-flat">
           <span className="pill pill-warning">{t('Merged into it', 'يُدمج فيه')}</span>
-          <b style={{ display: 'block', marginTop: '6px' }}>{source.lat}</b>
+          <b className="u-block u-mt-8">{source.lat}</b>
           <span className="t-caption dim">
             {t('Archived after the merge; it can be undone.', 'يُؤرشف بعد الدمج؛ ويمكن التراجع.')}
           </span>
@@ -224,12 +224,12 @@ function MergeForm({ keep, drop, preview }) {
       {preview.conflicts.map(c => (
         <fieldset key={c} className="formrow" style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
           <legend className="label">{fieldName(c)}</legend>
-          <div className="grid g2" style={{ gap: '8px' }}>
+          <div className="grid g2 u-gap-8">
             <label className="check">
               <input type="radio" name={'choice-' + c} value="survivor" defaultChecked />
               <span>
                 <span className="t-caption dim">{t('Keep the kept record’s value', 'إبقاء قيمة السجل الباقي')}</span>
-                <b style={{ display: 'block' }} dir="auto">
+                <b className="u-block" dir="auto">
                   {valueOf(person(survivor.id), c) || t('(empty)', '(فارغ)')}
                 </b>
               </span>
@@ -240,7 +240,7 @@ function MergeForm({ keep, drop, preview }) {
                 <span className="t-caption dim">
                   {t('Use the value from the merged record', 'استعمال قيمة السجل المدموج')}
                 </span>
-                <b style={{ display: 'block' }} dir="auto">
+                <b className="u-block" dir="auto">
                   {valueOf(person(source.id), c) || t('(empty)', '(فارغ)')}
                 </b>
               </span>
@@ -301,7 +301,7 @@ export function MergeHistory() {
   }, [round]);
   if (!rows.length) return null;
   return (
-    <section className="panel" style={{ marginTop: '20px' }}>
+    <section className="panel u-mt-16">
       <div className="panel-h">
         <h3>{t('Merges', 'عمليات الدمج')}</h3>
       </div>

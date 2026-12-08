@@ -35,11 +35,11 @@ export function groupCards(items, tab = '') {
     return (
       <section key={i} className="panel card-link" data-find-item="">
         <div className="panel-b">
-          <div className="row" style={{ gap: '10px', alignItems: 'flex-start' }}>
+          <div className="row u-gap-12 u-top">
             <span className="avatar avatar-lg">
               <Icon name="groups" size={20} />
             </span>{' '}
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="u-grow u-min0">
               <a className="stretch" href={`#/groups/${g.id}${tab ? `/${tab}` : ''}`}>
                 <b style={{ display: 'block', font: '600 16px/22px var(--sans)' }}>{L(g.name, g.ar || g.name)}</b>
               </a>{' '}
@@ -51,9 +51,9 @@ export function groupCards(items, tab = '') {
             {!is('leader') ? CR.recBtn('group', g.id) : ''}
           </div>{' '}
           <div className="divider" />{' '}
-          <div className="row" style={{ gap: '10px' }}>
+          <div className="row u-gap-12">
             <Who p={leader} />
-            <span className="row" style={{ gap: '8px', marginInlineStart: 'auto' }}>
+            <span className="row u-gap-8 u-push">
               <Pill label={visLabel} tone={visTone} mark={g.vis === 'public' ? true : 'lock'} />{' '}
               <span className="badge badge-quiet" title={L('members', 'أعضاء')}>
                 {g.members}

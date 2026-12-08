@@ -99,7 +99,7 @@ export function showStaffInviteLink(result) {
     title: L('Invitation by email', 'دعوة بالبريد'),
     body: <LinkBody result={result} href={staffInviteHref(result)} />,
     foot: (
-      <button className="btn btn-primary" data-close="" style={{ marginInlineStart: 'auto' }}>
+      <button className="btn btn-primary u-push" data-close="">
         {L('Done', 'تم')}
       </button>
     )

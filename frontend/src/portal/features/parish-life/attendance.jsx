@@ -123,7 +123,7 @@ export function meetingReview(mid) {
             );
           })}
         </div>{' '}
-        <p className="t-caption dim" style={{ marginTop: '14px' }}>
+        <p className="t-caption dim u-mt-12">
           {L(
             'Select a person to change their attendance. Changes save immediately.',
             'اختر شخصاً لتغيير حالة حضوره. تُحفظ التغييرات فوراً.'
@@ -217,7 +217,7 @@ export function attendanceMatrix(g, d) {
         />
       </div>
       <div className="toolbar" style={{ margin: '16px 0', gap: '8px', flexWrap: 'wrap' }}>
-        <div className="row" style={{ gap: '6px' }}>
+        <div className="row u-gap-8">
           <C.IconBtn ico="chevL" label={L('Previous month', 'الشهر السابق')} data-attendance-shift="-1" />{' '}
           <b style={{ minWidth: '130px', textAlign: 'center' }}>{periodLabel}</b>{' '}
           <C.IconBtn ico="chevR" label={L('Next month', 'الشهر التالي')} data-attendance-shift="1" />
@@ -366,13 +366,7 @@ export function attendanceMatrix(g, d) {
                       >
                         {L(p?.lat || r.p, p?.ar || r.p)}
                       </button>{' '}
-                      {r.former ? (
-                        <small className="dim" style={{ display: 'block' }}>
-                          {L('Former member', 'عضو سابق')}
-                        </small>
-                      ) : (
-                        ''
-                      )}
+                      {r.former ? <small className="dim u-block">{L('Former member', 'عضو سابق')}</small> : ''}
                     </th>
                     {meetings.map((m, i) => {
                       const value = attendanceValue(m, r.p),
@@ -408,7 +402,7 @@ export function attendanceMatrix(g, d) {
           </table>
         </div>
       )}{' '}
-      <p className="t-caption dim" style={{ marginTop: '10px' }}>
+      <p className="t-caption dim u-mt-8">
         {L(
           'Each cell belongs to a group member and meeting. Changes save as you select a status.',
           'كل خانة مرتبطة بعضو واجتماع. تُحفظ التغييرات عند اختيار الحالة.'

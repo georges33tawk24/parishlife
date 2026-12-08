@@ -177,11 +177,10 @@ export function AddressCascade({ value = {}, prefix = 'address' }) {
           <div className="formrow">
             {label('townAr', 'Town (Arabic)', 'البلدة (بالعربية)', t('(optional)', '(اختياري)'))}
             <input
-              className="input"
+              className="input u-arabic"
               id={`${prefix}_townAr`}
               dir="rtl"
               maxLength={100}
-              style={{ fontFamily: 'var(--arabic)' }}
               defaultValue={listedTown || value.townAr === value.town ? '' : value.townAr || ''}
               disabled={!district}
             />

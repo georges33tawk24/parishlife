@@ -179,7 +179,7 @@ function scheduleDialog({ priest }) {
             <input className="input" type="date" id="pw_end" defaultValue={iso(end)} />
           </div>
         </div>{' '}
-        <div className="seg" role="group" aria-label={L('Quick ranges', 'فترات سريعة')} style={{ marginTop: '12px' }}>
+        <div className="seg u-mt-12" role="group" aria-label={L('Quick ranges', 'فترات سريعة')}>
           {[
             ['day', L('Today', 'اليوم')],
             ['week', L('This week', 'هذا الأسبوع')],
@@ -191,7 +191,7 @@ function scheduleDialog({ priest }) {
             </button>
           ))}
         </div>{' '}
-        <div className="formrow" style={{ marginTop: '16px' }}>
+        <div className="formrow u-mt-16">
           <label className="label" htmlFor="pw_layout">
             {L('Print layout', 'تنسيق الطباعة')}
           </label>
@@ -200,7 +200,7 @@ function scheduleDialog({ priest }) {
             <option value="compact">{L('Compact', 'مختصر')}</option>
           </Select>
         </div>{' '}
-        <p className="t-caption dim" id="pw_count" style={{ marginTop: '16px' }} />
+        <p className="t-caption dim u-mt-16" id="pw_count" />
         <div id="pw_preview" className="panel" style={{ marginTop: '12px', maxHeight: '280px', overflow: 'auto' }} />
       </>
     ),
@@ -209,7 +209,7 @@ function scheduleDialog({ priest }) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <button className="btn btn-secondary" id="pw_ics" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-secondary u-push" id="pw_ics">
           {L('Download .ics', 'تنزيل .ics')}
         </button>{' '}
         <button className="btn btn-primary" id="pw_print">
@@ -241,7 +241,7 @@ function scheduleDialog({ priest }) {
               </b>
               {nodesOr(
                 days.map(([key, rows], i) => (
-                  <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+                  <div key={i} className="listrow u-px-0">
                     <span className="mono">{key}</span>
                     <span className="grow">{rows.map(x => `${x.t} ${x.what}`).join(' · ')}</span>
                   </div>

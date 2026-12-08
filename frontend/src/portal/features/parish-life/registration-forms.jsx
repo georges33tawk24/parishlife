@@ -198,7 +198,7 @@ export function ask({ title, sub, rows, cta, onGo }) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="ask-go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="ask-go">
           {cta}
         </button>
       </>
@@ -445,7 +445,7 @@ function showCode(code) {
         </p>
       ),
       foot: (
-        <button className="btn btn-primary" data-close="" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" data-close="">
           {L('Done', 'تم')}
         </button>
       )
@@ -668,7 +668,7 @@ export function registrantDrawer(row, form) {
         </dl>{' '}
         {row.full ? (
           <form id="amend-form">
-            <h3 style={{ marginTop: '16px' }}>{L('Answers and arrangements', 'الأجوبة والترتيبات')}</h3>
+            <h3 className="u-mt-16">{L('Answers and arrangements', 'الأجوبة والترتيبات')}</h3>
             {fieldInputs(form.fields, row.answers)}
             <C.CheckRow
               label={L('Needs the parish transport', 'يحتاج إلى نقل الرعية')}
@@ -720,7 +720,7 @@ export function registrantDrawer(row, form) {
             {label[a]}
           </button>
         ))}
-        <span style={{ marginInlineStart: 'auto' }} />
+        <span className="u-push" />
         {row.full && row.status !== 'Cancelled' && (form.discounts?.length || row.discountKey) ? (
           <button className="btn btn-secondary" id="rd-discount">
             {L('Discount', 'الحسم')}

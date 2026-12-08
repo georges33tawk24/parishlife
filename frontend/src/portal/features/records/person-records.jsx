@@ -175,7 +175,7 @@ export function ConsentPanel({ id }) {
   const rows = detail(id)?.consents;
   return (
     <Panel title={t('Consent', 'الموافقات')}>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <div className="row u-end">
         <button
           className="btn btn-secondary btn-dense"
           onClick={() =>
@@ -239,7 +239,7 @@ export function ConsentPanel({ id }) {
       ) : (
         <p className="t-caption dim">{t('No consent recorded.', 'لا موافقات مسجّلة.')}</p>
       )}
-      <p className="t-caption dim" style={{ marginTop: '12px' }}>
+      <p className="t-caption dim u-mt-12">
         {t(
           'Every consent is kept with its date and source, and a withdrawal is added beside it rather than replacing it.',
           'تُحفظ كل موافقة بتاريخها ومصدرها، ويُضاف السحب بجانبها ولا يحلّ محلّها.'
@@ -288,7 +288,7 @@ export function MedicalPanel({ id }) {
     m = row?.value;
   return (
     <Panel title={t('Medical declaration', 'الإفادة الصحية')}>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <div className="row u-end">
         <button
           className="btn btn-secondary btn-dense"
           onClick={() =>
@@ -355,7 +355,7 @@ function RelationshipForm({ id }) {
         <label className="label" htmlFor="rel-search">
           {t('Find the other person', 'ابحث عن الشخص الآخر')}
         </label>
-        <div className="row" style={{ gap: '8px' }}>
+        <div className="row u-gap-8">
           <input
             id="rel-search"
             className="input"
@@ -411,7 +411,7 @@ export function RelationshipPanel({ id }) {
   const rows = detail(id)?.relationships;
   return (
     <Panel title={t('Recorded relationships', 'الصلات المسجّلة')}>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <div className="row u-end">
         <button
           className="btn btn-secondary btn-dense"
           onClick={() =>

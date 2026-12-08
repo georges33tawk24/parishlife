@@ -82,7 +82,7 @@ function Decision({ row, done }) {
             <label className="label" htmlFor="mr-search">
               {t('Find the person', 'ابحث عن الشخص')}
             </label>
-            <div className="row" style={{ gap: '8px' }}>
+            <div className="row u-gap-8">
               <input
                 id="mr-search"
                 className="input"

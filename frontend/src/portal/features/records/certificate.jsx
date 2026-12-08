@@ -75,9 +75,7 @@ export function certificate(id, lang = '') {
             L('Person', 'الشخص'),
             <>
               <a href={`#/person/${p.id || ''}`}>{p.lat}</a>
-              <small className="dim" style={{ display: 'block', fontFamily: 'var(--arabic)' }}>
-                {p.ar}
-              </small>
+              <small className="dim u-block u-arabic">{p.ar}</small>
             </>
           ],
           [
@@ -151,9 +149,7 @@ export function certificate(id, lang = '') {
             L('Person', 'الشخص'),
             <>
               <a href={`#/person/${p.id || ''}`}>{p.lat}</a>
-              <small className="dim" style={{ display: 'block', fontFamily: 'var(--arabic)' }}>
-                {p.ar}
-              </small>
+              <small className="dim u-block u-arabic">{p.ar}</small>
             </>
           ],
           [L('Sacrament', 'السرّ'), kindLabel(record.kind, record)],
@@ -166,7 +162,7 @@ export function certificate(id, lang = '') {
             <>
               {twin(record.celebrantName, record.celebrantNameAr) || L('To be assigned', 'يُحدَّد لاحقاً')}
               {record.celebrant && person(record.celebrant) ? (
-                <small className="dim" style={{ display: 'block' }}>
+                <small className="dim u-block">
                   <a href={`#/person/${record.celebrant}`}>{nameIn(person(record.celebrant))}</a>
                 </small>
               ) : (
@@ -191,13 +187,7 @@ export function certificate(id, lang = '') {
                 <>
                   {when(s.officeReviewedAt)}
                   {s.officeReviewedBy ? ` · ${s.officeReviewedBy}` : ''}
-                  {s.officeReviewNote ? (
-                    <small className="dim" style={{ display: 'block' }}>
-                      {s.officeReviewNote}
-                    </small>
-                  ) : (
-                    ''
-                  )}
+                  {s.officeReviewNote ? <small className="dim u-block">{s.officeReviewNote}</small> : ''}
                 </>
               ]
             : null,
@@ -272,14 +262,14 @@ export function certificate(id, lang = '') {
         ))}
       </dl>{' '}
       {s.requestNotes ? (
-        <p className="t-caption" style={{ marginTop: '14px' }}>
+        <p className="t-caption u-mt-12">
           <b>{L('From the family', 'من العائلة')}:</b> {s.requestNotes}
         </p>
       ) : (
         ''
       )}{' '}
       {(s.amendments || []).length ? (
-        <div style={{ marginTop: '14px' }}>
+        <div className="u-mt-12">
           <b className="t-caption">{L('Official corrections', 'التصحيحات الرسمية')}</b>
           {s.amendments.map((a, i) => (
             <p key={i} className="t-caption dim">
@@ -291,7 +281,7 @@ export function certificate(id, lang = '') {
         ''
       )}{' '}
       {s.pendingAmendment ? (
-        <div className="alert alert-warning" style={{ marginTop: '14px' }}>
+        <div className="alert alert-warning u-mt-12">
           <b>{L('Change to the request awaiting the priest', 'تعديل على الطلب بانتظار الكاهن')}</b>
           <br />
           {s.pendingAmendment.reason}
@@ -306,12 +296,12 @@ export function certificate(id, lang = '') {
             ''
           )}
           {Object.entries(s.pendingAmendment.facts).map(([k, v], i) => (
-            <span key={i} style={{ display: 'block' }}>
+            <span className="u-block" key={i}>
               {k}: {s.facts?.[k] || '—'} → {v || L('(removed)', '(حُذف)')}
             </span>
           ))}
           {is('priest') ? (
-            <span className="row" style={{ gap: '6px', marginTop: '8px' }}>
+            <span className="row u-gap-8 u-mt-8">
               <button className="btn btn-primary btn-dense" id="amend_approve">
                 {L('Approve change', 'اعتماد التعديل')}
               </button>
@@ -327,7 +317,7 @@ export function certificate(id, lang = '') {
         ''
       )}{' '}
       {(s.requestAmendments || []).filter(a => a.status !== 'Pending').length ? (
-        <div style={{ marginTop: '14px' }}>
+        <div className="u-mt-12">
           <b className="t-caption">{L('Changes to the request', 'تعديلات الطلب')}</b>
           {s.requestAmendments
             .filter(a => a.status !== 'Pending')
@@ -344,14 +334,14 @@ export function certificate(id, lang = '') {
         ''
       )}{' '}
       {(s.pendingCorrections || []).map((c, i) => (
-        <div key={i} className="alert alert-warning" style={{ marginTop: '14px' }}>
+        <div key={i} className="alert alert-warning u-mt-12">
           <b>{L('Correction awaiting the priest', 'تصحيح بانتظار الكاهن')}</b>
           <br />
           {c.field} → {c.to}
           <br />
           {c.reason} · {c.evidence}
           {is('priest') ? (
-            <span className="row" style={{ gap: '6px', marginTop: '8px' }}>
+            <span className="row u-gap-8 u-mt-8">
               <button className="btn btn-primary btn-dense" data-corr-approve={c.id}>
                 {L('Approve correction', 'اعتماد التصحيح')}
               </button>
@@ -388,7 +378,7 @@ export function certificate(id, lang = '') {
             <span>
               {labelOf(r)}
               {r.recordedAt ? (
-                <small className="dim" style={{ display: 'block' }}>
+                <small className="dim u-block">
                   {r.met ? L('Met', 'مستوفى') : L('Not met', 'غير مستوفى')} · {when(r.recordedAt)}
                   {r.recordedBy ? ` · ${r.recordedBy}` : ''}
                   {r.note ? ` · ${r.note}` : ''}
@@ -447,15 +437,13 @@ export function certificate(id, lang = '') {
       {
         <>
           {people.length ? (
-            <dl className="dl" style={{ marginBottom: '14px' }}>
+            <dl className="dl u-mb-12">
               {people.map(([k, by, at], i) => (
                 <Fragment key={i}>
                   <dt>{k}</dt>
                   <dd>
                     {by}
-                    <small className="dim" style={{ display: 'block' }}>
-                      {when(at)}
-                    </small>
+                    <small className="dim u-block">{when(at)}</small>
                   </dd>
                 </Fragment>
               ))}
@@ -486,15 +474,9 @@ export function certificate(id, lang = '') {
                       ) : (
                         ''
                       )}
-                      {h.reason ? (
-                        <small className="dim" style={{ display: 'block' }}>
-                          {histReason(h)}
-                        </small>
-                      ) : (
-                        ''
-                      )}
+                      {h.reason ? <small className="dim u-block">{histReason(h)}</small> : ''}
                       {h.before && h.after ? (
-                        <small className="dim" style={{ display: 'block' }}>
+                        <small className="dim u-block">
                           {L('Date', 'التاريخ')}: {h.before.date || '—'} → {h.after.date || '—'} ·{' '}
                           {L('Notes', 'ملاحظات')}: {h.before.notes || '—'} → {h.after.notes || '—'}
                         </small>

@@ -178,10 +178,10 @@ function BroadcastForm({ parish, broadcast, preset }) {
         </label>
       ) : null}
       {template ? (
-        <div className="panel" style={{ marginBottom: '14px' }}>
+        <div className="panel u-mb-12">
           <div className="panel-b">
             <b>{template.title}</b>
-            <div style={{ whiteSpace: 'pre-wrap', marginTop: '8px' }} dir="auto">
+            <div className="u-pre u-mt-8" dir="auto">
               {template.body}
             </div>
             <p className="help">{L('The template’s wording is copied when you save.', 'يُنسخ نص القالب عند الحفظ.')}</p>
@@ -583,7 +583,7 @@ export function designTemplate(i) {
       'اسم الرعية موجود. املأ التاريخ والمكان ثم نزّل التصميم.'
     ),
     body: (
-      <div className="grid g2" style={{ gap: '20px', alignItems: 'start' }}>
+      <div className="grid g2 u-gap-16 u-top">
         <div>
           <C.Field label={L('Date and time', 'التاريخ والوقت')} value="" id="dgdate" />{' '}
           <C.Field label={L('Place', 'المكان')} value="" id="dgplace" />{' '}
@@ -602,9 +602,9 @@ export function designTemplate(i) {
           {L('Close', 'إغلاق')}
         </button>{' '}
         <Select
+          style={{ width: 'auto', marginInlineStart: 'auto' }}
           id="dgformat"
           aria-label={L('Download format', 'صيغة التنزيل')}
-          style={{ width: 'auto', marginInlineStart: 'auto' }}
         >
           <option value="svg">SVG</option>
           <option value="png">PNG</option>

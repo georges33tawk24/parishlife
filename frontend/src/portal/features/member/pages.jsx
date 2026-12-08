@@ -1037,7 +1037,7 @@ export function profile() {
               <div key={i} className="member-simple-row">
                 <span>
                   <b>{txt(c.kind)}</b> · {txt(c.purpose)}
-                  <small style={{ display: 'block' }}>
+                  <small className="u-block">
                     {date(c.givenAt)} · {txt(c.policyVersion)}
                     {c.withdrawnAt ? ` · ${L('withdrawn', 'سُحبت')} ${date(c.withdrawnAt)}` : ''}
                   </small>

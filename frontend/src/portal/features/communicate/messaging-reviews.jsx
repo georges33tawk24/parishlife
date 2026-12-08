@@ -76,10 +76,10 @@ export function ReviewsTab({ parishId }) {
           'يبلّغ مشارك عن رسالة واحدة. يطلب مشغّل قراءة هذه الرسالة بالذات ويذكر السبب، ويوافق مشغّل آخر على فترة قصيرة أو يرفض. تُسجَّل كل قراءة. لا يتولى مراجعة المحادثة من شارك فيها.'
         )}
       />
-      <h2 style={{ marginTop: '20px' }}>{L('Reports', 'البلاغات')}</h2>
+      <h2 className="u-mt-16">{L('Reports', 'البلاغات')}</h2>
       {reports.length ? (
         reports.map(r => (
-          <div key={r.id} className="listrow" style={{ alignItems: 'flex-start' }}>
+          <div key={r.id} className="listrow u-top">
             <span className="grow">
               <b dir="auto">{r.explanation}</b>
               <small>
@@ -158,7 +158,7 @@ export function ReviewsTab({ parishId }) {
       <h2 style={{ marginTop: '24px' }}>{L('Review requests', 'طلبات المراجعة')}</h2>
       {queue.reviews.length ? (
         queue.reviews.map(({ value: v, version }) => (
-          <div key={v.id} className="listrow" style={{ alignItems: 'flex-start' }}>
+          <div key={v.id} className="listrow u-top">
             <span className="grow">
               <b dir="auto">{v.reason}</b>
               <small>
@@ -273,7 +273,7 @@ async function read(parishId, review, again) {
           <p className="help">
             {new Date(m.at).toLocaleString()} · {m.capacity}
           </p>
-          <div className="message-body" style={{ whiteSpace: 'pre-wrap' }} dir="auto">
+          <div className="message-body u-pre" dir="auto">
             {m.body}
           </div>
           <p className="help">

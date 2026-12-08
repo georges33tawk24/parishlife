@@ -163,7 +163,7 @@ export function Oversight() {
                 cells: [
                   <>
                     <b>{p.name}</b>
-                    <small style={{ display: 'block' }}>{p.locality}</small>
+                    <small className="u-block">{p.locality}</small>
                   </>,
                   <StatusPill status={p.status} />,
                   <span className="num">{p.currentPriests}</span>,
@@ -237,7 +237,7 @@ export function Eparchy() {
               rows={o.parishes.map(p => ({ cells: [<b>{p.name}</b>, p.locality, <StatusPill status={p.status} />] }))}
               empty={<Empty glyph="portal" title={L('No parishes in this archdiocese', 'لا رعايا في هذه الأبرشية')} />}
             />
-            <p style={{ marginTop: '18px' }}>
+            <p className="u-mt-16">
               <a href="#/assignments" className="text-link">
                 {L('View priest assignments', 'عرض تعيينات الكهنة')}
               </a>

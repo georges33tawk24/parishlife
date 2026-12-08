@@ -171,7 +171,7 @@ export function giving(tab = '') {
                       ? ` · ${L('reversal', 'قيد عكسي')}`
                       : ''}
                 </span>,
-                <span className="row" style={{ gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <span className="row u-gap-8 u-end u-wrap">
                   {receiptOf(c.id) ? (
                     <span className="chip mono">
                       {L('No.', 'رقم')} {receiptOf(c.id).no}
@@ -228,11 +228,11 @@ export function giving(tab = '') {
                   <span className="num">{fmt(p.paid, p.currency)}</span>,
                   <span style={{ display: 'block', minWidth: '130px' }}>
                     <span className="t-caption dim tnum">{pct}%</span>{' '}
-                    <span className="meter" style={{ marginTop: '6px' }}>
+                    <span className="meter u-mt-8">
                       <i style={css(`width:${pct}%`)} />
                     </span>
                   </span>,
-                  <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                  <span className="row u-gap-8 u-end">
                     {can('finance.enter') ? (
                       <button className="btn btn-secondary btn-dense" data-money={`pledge-allocate:${p.id}`}>
                         {L('Count a gift', 'احتساب تقدمة')}
@@ -254,12 +254,12 @@ export function giving(tab = '') {
             }
           />{' '}
           {can('finance.enter') ? (
-            <button className="btn btn-secondary" style={{ marginTop: '16px' }} data-act="rec-new:pledge">
+            <button className="btn btn-secondary u-mt-16" data-act="rec-new:pledge">
               <Icon name="plus" size={17} />
               {L('New pledge', 'تعهّد جديد')}
             </button>
           ) : null}
-          <p className="t-caption dim" style={{ marginTop: '12px' }}>
+          <p className="t-caption dim u-mt-12">
             {L(
               'A pledge cannot be edited after it is recorded; a gift counts toward it only when you allocate it.',
               'لا يُعدَّل التعهّد بعد تسجيله؛ ولا تُحتسب تقدمة عليه إلا بتخصيصها.'
@@ -318,7 +318,7 @@ export function giving(tab = '') {
                   tone={r.status === 'Active' ? 'success' : r.status === 'Paused' ? 'warning' : undefined}
                 />,
                 can('finance.enter') && r.status !== 'Ended' ? (
-                  <span className="row" style={{ gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <span className="row u-gap-8 u-end u-wrap">
                     <button className="btn btn-secondary btn-dense" data-money={`recurring-edit:${r.id}`}>
                       {L('Edit', 'تعديل')}
                     </button>
@@ -349,12 +349,12 @@ export function giving(tab = '') {
             }
           />{' '}
           {can('finance.enter') ? (
-            <button className="btn btn-secondary" style={{ marginTop: '16px' }} data-money="recurring-new">
+            <button className="btn btn-secondary u-mt-16" data-money="recurring-new">
               <Icon name="plus" size={17} />
               {L('New recurring gift', 'عطاء دائم جديد')}
             </button>
           ) : null}
-          <p className="t-caption dim" style={{ marginTop: '16px' }}>
+          <p className="t-caption dim u-mt-16">
             {L(
               'A recurring gift is a record of intention. ParishLife never charges anyone: nothing is taken from anyone without a person recording it, and an expected date is not a debt.',
               'العطاء الدائم سجلّ نيّة. لا يقتطع «حياة الرعية» من أحد: لا يُؤخذ شيء من دون أن يسجّله إنسان، والموعد المتوقَّع ليس ديناً.'
@@ -370,7 +370,7 @@ export function giving(tab = '') {
         <div className="tabbody">
           <div className="toolbar">
             {can('finance.approve') ? (
-              <button className="btn btn-secondary" data-act="rec-new:campaign" style={{ marginInlineStart: 'auto' }}>
+              <button className="btn btn-secondary u-push" data-act="rec-new:campaign">
                 <Icon name="plus" size={17} />
                 {L('New appeal', 'حملة جديدة')}
               </button>
@@ -397,7 +397,7 @@ export function giving(tab = '') {
               return (
                 <section key={i} className="panel">
                   <div className="panel-b">
-                    <div className="row" style={{ gap: '10px', alignItems: 'flex-start' }}>
+                    <div className="row u-gap-12 u-top">
                       <b style={{ font: '600 16px/22px var(--sans)', flex: 1, minWidth: 0 }}>{L(c.name, c.ar)}</b>
                       {can('finance.approve') ? (
                         <button className="btn btn-ghost btn-dense" data-money={`campaign-edit:${c.id}`}>
@@ -406,7 +406,7 @@ export function giving(tab = '') {
                       ) : null}
                     </div>{' '}
                     <p className="t-caption dim">{fundName(c.fund)}</p>
-                    <div className="amount" style={{ marginTop: '10px' }} dir="ltr">
+                    <div className="amount u-mt-8" dir="ltr">
                       <span className="usd">{amounts(c.received)}</span>{' '}
                       <span className="lbp">
                         {L('of', 'من')} {amounts(c.targets)}
@@ -415,22 +415,18 @@ export function giving(tab = '') {
                     <span className="meter" style={{ marginTop: '12px', height: '8px' }}>
                       <i style={css(`width:${pct}%`)} />
                     </span>{' '}
-                    <div className="row" style={{ gap: '12px', marginTop: '10px' }}>
+                    <div className="row u-gap-12 u-mt-8">
                       <span className="t-caption dim">
                         {pct}% · {L('pledged', 'متعهَّد')} {amounts(c.pledged)}
                       </span>{' '}
                       {c.ends ? (
-                        <span className="t-caption dim" style={{ marginInlineStart: 'auto' }}>
+                        <span className="t-caption dim u-push">
                           {L('ends', 'تنتهي')} {fmtDate(c.ends)}
                         </span>
                       ) : null}
                     </div>{' '}
-                    <div className="row" style={{ gap: '6px', marginTop: '14px' }}>
-                      <button
-                        className="btn btn-secondary btn-dense"
-                        style={{ flex: 1 }}
-                        data-go="giving/contributions"
-                      >
+                    <div className="row u-gap-8 u-mt-12">
+                      <button className="btn btn-secondary btn-dense u-grow" data-go="giving/contributions">
                         {L('Gifts', 'التقدمات')}
                       </button>
                     </div>
@@ -446,7 +442,7 @@ export function giving(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }} className="splitview">
+        <div className="splitview u-mt-16">
           <div>
             <Panel title={L('Receipts issued', 'الإيصالات الصادرة')} tight={true}>
               <Table
@@ -502,7 +498,7 @@ export function giving(tab = '') {
           </div>{' '}
           <div className="sidecol">
             <Panel title={L('Annual statements', 'الكشوفات السنوية')}>
-              <p className="t-body dim" style={{ fontSize: '14px' }}>
+              <p className="t-body dim u-small">
                 {L(
                   'A statement lists the gifts a person gave in a year, each in the currency it was given in. Anonymous gifts are left out.',
                   'يسرد الكشف التقدمات التي أعطاها الشخص في سنة، كلاً بعملتها. وتُستثنى التقدمات المجهولة.'
@@ -517,7 +513,7 @@ export function giving(tab = '') {
               </div>
               {/* the two statement buttons and the note between them, evenly spaced */}
               <div style={{ display: 'grid', gap: '12px' }}>
-                <button className="btn btn-secondary" style={{ width: '100%' }} data-money="statement">
+                <button className="btn btn-secondary u-w-full" data-money="statement">
                   <Icon name="doc" size={17} />
                   {L('Statement for this giver', 'كشف لهذا المتبرّع')}
                 </button>
@@ -529,7 +525,7 @@ export function giving(tab = '') {
                     'لا يفترض «حياة الرعية» أن إيصال الرعية يصلح مستنداً ضريبياً في أي بلد.'
                   )}
                 />
-                <button className="btn btn-primary" style={{ width: '100%' }} data-act="statements-all">
+                <button className="btn btn-primary u-w-full" data-act="statements-all">
                   <Icon name="doc" size={17} />
                   {L('Generate for every giver', 'إصدار لكل متبرّع')}
                 </button>
@@ -545,7 +541,7 @@ export function giving(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }}>
+        <div className="u-mt-16">
           <Empty
             glyph="give"
             title={L('No counting session in view', 'لا جلسة عدّ معروضة')}
@@ -583,7 +579,7 @@ export function giving(tab = '') {
   return (
     <>
       {head}
-      <p className="t-caption dim" style={{ marginTop: '8px' }}>
+      <p className="t-caption dim u-mt-8">
         {L('Counted by', 'عدّها')}: {BATCH.counters.map(id => nameOf(session.parishId, id) || '—').join(', ') || '—'}
         {BATCH.verifiedBy
           ? ` · ${L('verified by', 'تحقّق منها')} ${nameOf(session.parishId, BATCH.verifiedBy) || '—'}`
@@ -604,7 +600,7 @@ export function giving(tab = '') {
             <dt>{L('Unattributed', 'غير مسمّى')}</dt>
             <dd className="tnum">{BATCH.lines.filter(l => !l.env && !l.p && !l.anonymous).length}</dd>
           </dl>{' '}
-          <p className="t-caption dim" style={{ marginTop: '14px' }}>
+          <p className="t-caption dim u-mt-12">
             {L(
               'Each currency is kept as counted. ParishLife never adds lira into the dollar total.',
               'تبقى كل عملة كما عُدّت. ولا يضيف «حياة الرعية» الليرة إلى مجموع الدولار.'
@@ -628,7 +624,7 @@ export function giving(tab = '') {
                   BATCH.variance.map(v => `${v.currency} ${v.method}: ${fmt(v.amount, v.currency)}`).join(' · ')
                 }
               />
-              <p className="t-caption dim" style={{ marginTop: '10px' }}>
+              <p className="t-caption dim u-mt-8">
                 {L(
                   'Both counts are kept. Recount, correct the lines, then verify again.',
                   'يُحفظ العدّان. أعد العدّ وصحّح البنود ثم تحقّق من جديد.'
@@ -656,7 +652,7 @@ export function giving(tab = '') {
           )}
           {BATCH.apiStatus === 'Open' || BATCH.apiStatus === 'Variance' ? (
             BATCH.lines.length && can('finance.enter') ? (
-              <button className="btn btn-secondary" style={{ marginTop: '14px' }} data-money="session-verify">
+              <button className="btn btn-secondary u-mt-12" data-money="session-verify">
                 {L('I am the second counter', 'أنا العدّاد الثاني')}
               </button>
             ) : null
@@ -778,7 +774,7 @@ giving.mount = host => {
               ph={L('Loose cash', 'نقد غير مسمّى')}
             />
           </div>{' '}
-          <div className="stack" style={{ gap: '10px' }}>
+          <div className="stack u-gap-12">
             <C.CheckRow
               id="envanon"
               label={L('Anonymous — record the amount, not the giver', 'مجهول — سجّل المبلغ لا المتبرّع')}
@@ -791,7 +787,7 @@ giving.mount = host => {
           <button className="btn btn-secondary" data-close="">
             {L('Close', 'إغلاق')}
           </button>{' '}
-          <button className="btn btn-primary" id="env-save" style={{ marginInlineStart: 'auto' }}>
+          <button className="btn btn-primary u-push" id="env-save">
             {L('Save & add next', 'حفظ وإضافة التالي')}
           </button>
         </>

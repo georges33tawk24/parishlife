@@ -802,9 +802,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
             cells: [
               <span data-archdiocese={a.id}>
                 <b>{a.name}</b>
-                <small className="dim" style={{ display: 'block' }}>
-                  {a.locality}
-                </small>
+                <small className="dim u-block">{a.locality}</small>
               </span>,
               <VerifiedPill verified={a.verified} />,
               <span className="num">{parishes.filter(p => p.jurisdictionArchdioceseId === a.id).length}</span>,
@@ -889,9 +887,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
             cells: [
               <span data-parish={p.id}>
                 <b>{p.name}</b>
-                <small className="dim" style={{ display: 'block' }}>
-                  {[p.locality, p.contact].filter(Boolean).join(' · ')}
-                </small>
+                <small className="dim u-block">{[p.locality, p.contact].filter(Boolean).join(' · ')}</small>
               </span>,
               <Placement
                 p={p}

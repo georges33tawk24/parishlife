@@ -249,7 +249,7 @@ function loansDrawer(eq) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <button className="btn btn-primary" id="book-eq" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="book-eq">
           <Icon name="plus" size={16} />
           {L('Book for an event', 'حجز لحدث')}
         </button>
@@ -326,7 +326,7 @@ function loansDrawer(eq) {
                         <span className="avail-state">
                           <Pill label={label} tone={tone} />
                         </span>
-                        <span className="row" style={{ gap: '6px', marginTop: '6px' }}>
+                        <span className="row u-gap-8 u-mt-8">
                           {b.status === 'Booked' ? (
                             <>
                               <button className="btn btn-secondary btn-dense" data-bk-issue={b.id}>
@@ -564,7 +564,7 @@ function issueDrawer(i) {
           {L('Close', 'إغلاق')}
         </button>
         {open ? (
-          <span className="row" style={{ gap: '6px', marginInlineStart: 'auto' }}>
+          <span className="row u-gap-8 u-push">
             {i.status !== 'InRepair' ? (
               <button className="btn btn-danger-quiet" id="is-dismiss">
                 {L('Dismiss', 'إهمال')}
@@ -754,7 +754,7 @@ export function facilities(tab = '') {
         {head}
         <div className="tabbody">
           <Notice area="equipment" />
-          <div className="toolbar eqbar" style={{ marginBottom: '14px' }}>
+          <div className="toolbar eqbar u-mb-12">
             <div className="grow">
               <C.SearchClear ph={L('Search equipment', 'ابحث في التجهيزات')} id="eqsearch" data-find="" />
             </div>{' '}
@@ -800,7 +800,7 @@ export function facilities(tab = '') {
                     <Pill label={L('Serviceable', 'صالح')} tone="success" />
                   )}
                   {e.grade ? (
-                    <small className="t-caption" style={{ display: 'block' }}>
+                    <small className="t-caption u-block">
                       {
                         {
                           Good: L('Good', 'جيدة'),
@@ -810,13 +810,9 @@ export function facilities(tab = '') {
                       }
                     </small>
                   ) : null}
-                  {e.note ? (
-                    <small className="t-caption dim" style={{ display: 'block' }}>
-                      {e.note}
-                    </small>
-                  ) : null}
+                  {e.note ? <small className="t-caption dim u-block">{e.note}</small> : null}
                 </>,
-                <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                <span className="row u-gap-8 u-end">
                   <button className="btn btn-secondary btn-dense" data-loans={e.id}>
                     {L('Loans', 'الإعارة')}
                   </button>
@@ -860,7 +856,7 @@ export function facilities(tab = '') {
               body={L('Try another name.', 'جرّب اسماً آخر.')}
             />
           </div>{' '}
-          <button className="btn btn-secondary" style={{ marginTop: '16px' }} id="neweq">
+          <button className="btn btn-secondary u-mt-16" id="neweq">
             <Icon name="plus" size={17} />
             {L('Add equipment', 'إضافة تجهيز')}
           </button>
@@ -895,7 +891,7 @@ export function facilities(tab = '') {
                 <span>
                   {L(m.why, m.whyAr)}
                   {m.cancelReason ? (
-                    <small className="t-caption dim" style={{ display: 'block' }}>
+                    <small className="t-caption dim u-block">
                       {L('Cancelled: ', 'أُلغيت: ')}
                       {m.cancelReason}
                     </small>
@@ -903,7 +899,7 @@ export function facilities(tab = '') {
                 </span>,
                 <span className="dim">
                   {m.inCharge || '—'}
-                  <small className="t-caption" style={{ display: 'block' }}>
+                  <small className="t-caption u-block">
                     {L('Recorded by ', 'سجّلها ')}
                     {person(m.by)}
                   </small>
@@ -1014,7 +1010,7 @@ export function facilities(tab = '') {
               />
             }
           />{' '}
-          <button className="btn btn-secondary" style={{ marginTop: '16px' }} id="newissue">
+          <button className="btn btn-secondary u-mt-16" id="newissue">
             <Icon name="plus" size={17} />
             {L('Report an issue', 'الإبلاغ عن عطل')}
           </button>
@@ -1070,7 +1066,7 @@ export function facilities(tab = '') {
               />
             }
           />{' '}
-          <div className="row" style={{ gap: '8px', marginTop: '16px' }}>
+          <div className="row u-gap-8 u-mt-16">
             <button className="btn btn-secondary" id="newrental">
               <Icon name="plus" size={17} />
               {L('Propose rental terms', 'اقتراح شروط إيجار')}
@@ -1080,7 +1076,7 @@ export function facilities(tab = '') {
               {L('Add renter', 'إضافة مستأجر')}
             </button>
           </div>
-          <p className="t-caption dim" style={{ marginTop: '16px' }}>
+          <p className="t-caption dim u-mt-16">
             {L(
               'Approving terms, the renter’s acceptance, deposits, fees and refunds are recorded by finance staff; the hall never keeps its own cash book.',
               'يسجّل موظفو المالية الموافقة على الشروط وقبول المستأجر والعرابين والبدلات والاسترجاعات، فلا تحتفظ القاعة بدفتر نقد خاص بها.'
@@ -1106,8 +1102,8 @@ export function facilities(tab = '') {
           >
             <Icon name="rooms" size={30} />
           </div>{' '}
-          <div className="row" style={{ gap: '10px', alignItems: 'flex-start' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="row u-gap-12 u-top">
+            <div className="u-grow u-min0">
               <b style={{ display: 'block', font: '600 16px/22px var(--sans)' }}>{L(v.name, v.ar)}</b>{' '}
               <small className="t-caption dim">
                 {L(v.kind, v.kindAr)} · {L('seats', 'يتّسع لـ')} <span className="tnum">{v.cap}</span>
@@ -1117,18 +1113,14 @@ export function facilities(tab = '') {
               {L('Edit', 'تعديل')}
             </button>
           </div>{' '}
-          <div className="row" style={{ gap: '6px', marginTop: '12px', flexWrap: 'wrap' }}>
+          <div className="row u-gap-8 u-mt-12 u-wrap">
             {blocked ? <Pill label={L('Out of service', 'خارج الخدمة')} tone="danger" /> : null}
             {v.setup ? <Pill label={L(`${v.setup} min set-up`, `${v.setup} د تجهيز`)} /> : null}
             {v.cleanup ? <Pill label={L(`${v.cleanup} min clean-up`, `${v.cleanup} د تنظيف`)} /> : null}
           </div>
-          {v.desc ? (
-            <p className="t-caption dim" style={{ marginTop: '10px' }}>
-              {L(v.desc, v.descAr || v.desc)}
-            </p>
-          ) : null}{' '}
+          {v.desc ? <p className="t-caption dim u-mt-8">{L(v.desc, v.descAr || v.desc)}</p> : null}{' '}
           <div className="divider" />{' '}
-          <div className="row" style={{ gap: '6px' }}>
+          <div className="row u-gap-8">
             <button
               className="btn btn-secondary"
               style={{ flex: 1, minHeight: '34px', fontSize: '13px' }}
@@ -1159,7 +1151,7 @@ export function facilities(tab = '') {
     <>
       {head}
       <Notice area="facilities" />
-      <Paged style={{ marginTop: '20px' }} className="gridcards">
+      <Paged className="gridcards u-mt-16">
         {cards.length ? (
           cards
         ) : (
@@ -1173,7 +1165,7 @@ export function facilities(tab = '') {
           />
         )}
       </Paged>{' '}
-      <p className="t-caption dim" style={{ marginTop: '16px' }}>
+      <p className="t-caption dim u-mt-16">
         {L(
           'Each room carries its capacity, set-up and clean-up time and what it excludes. Step-free access, photos and usage policy are not kept by the API yet.',
           'تحمل كل قاعة سعتها ووقت التجهيز والتنظيف وما تستبعده. إمكانية الوصول والصور وقواعد الاستعمال لا تحفظها الواجهة البرمجية بعد.'
@@ -1325,7 +1317,7 @@ function availabilityDrawer(vid) {
                 {fmtLong(day)} {day.slice(0, 4)}
               </h4>
             </div>{' '}
-            <span className="row" style={{ gap: '6px' }}>
+            <span className="row u-gap-8">
               <C.IconBtn ico="chevL" label={L('Previous day', 'اليوم السابق')} data-avd="-1" />
               <button type="button" className="btn btn-secondary btn-dense" data-avd="0">
                 {L('Today', 'اليوم')}
@@ -1455,7 +1447,7 @@ function availabilityDrawer(vid) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <button className="btn btn-primary" id="av_book" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="av_book">
           <Icon name="plus" size={16} />
           {L('Request this room', 'طلب هذه القاعة')}
         </button>

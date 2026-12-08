@@ -43,7 +43,7 @@ export function music(id, tab = '') {
       (!f.folder || (m.folders || []).includes(f.folder))
   );
   const choice = (key, all, allAr, values) => (
-    <Select defaultValue={f[key]} style={{ width: 'auto' }} data-mfilter={key} aria-label={L(all, allAr)}>
+    <Select style={{ width: 'auto' }} defaultValue={f[key]} data-mfilter={key} aria-label={L(all, allAr)}>
       <option value="">{L(all, allAr)}</option>
       {values.map(([v, en, ar], i) => (
         <option key={i} value={v}>
@@ -66,19 +66,17 @@ export function music(id, tab = '') {
     cells: [
       <>
         <b style={{ font: '500 14px/20px var(--sans)' }}>{m.title}</b>{' '}
-        <small className="t-caption dim" style={{ display: 'block', fontFamily: 'var(--arabic)' }}>
-          {m.ar}
-        </small>
+        <small className="t-caption dim u-block u-arabic">{m.ar}</small>
       </>,
       <span className="dim">{L(m.occasion, m.occasionAr)}</span>,
       <span className="dim">{L(m.part, PART_AR[m.part] || m.part)}</span>,
       <span className="mono">{m.key}</span>,
       <span className="chip">{L(m.lang, LANG_AR[m.lang] || m.lang)}</span>,
-      <span className="row" style={{ gap: '6px' }}>
+      <span className="row u-gap-8">
         {musicInfo(m).lyrics?.length || musicInfo(m).chords ? <Icon name="doc" size={17} cls="dimmer" /> : ''}
         {m.youtubeUrl || m.anghamiUrl || m.otherUrl ? <Icon name="music" size={17} cls="dimmer" /> : ''}
       </span>,
-      <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+      <span className="row u-gap-8 u-end">
         <button className="btn btn-secondary btn-dense" data-act={`to-service:${m.id}`}>
           {L('Add to service', 'أضف إلى الخدمة')}
         </button>
@@ -109,7 +107,7 @@ export function music(id, tab = '') {
         }
       />{' '}
       <FolderBar />
-      <div className="toolbar" style={{ marginBottom: '16px' }}>
+      <div className="toolbar u-mb-16">
         <div className="grow" style={{ maxWidth: '320px' }}>
           <C.SearchClear
             ph={L('Title, occasion or first line', 'العنوان أو المناسبة أو المطلع')}
@@ -264,7 +262,7 @@ function hymn(id, tab) {
   const head = (
     <>
       <div className="pagehead">
-        <div className="entityhead" style={{ width: '100%' }}>
+        <div className="entityhead u-w-full">
           <div className="id">
             <nav className="crumbs">
               <a href="#/music">{L('Music library', 'مكتبة الألحان')}</a>
@@ -275,7 +273,7 @@ function hymn(id, tab) {
               {m.title} {m.key ? <span className="pill">{m.key}</span> : ''}
               <span className="pill">{L(m.lang, LANG_AR[m.lang] || m.lang)}</span>
             </h1>{' '}
-            <div className="meta" style={{ fontFamily: 'var(--arabic)' }}>
+            <div className="meta u-arabic">
               {[m.ar, L(m.occasion, m.occasionAr), L(m.part, PART_AR[m.part] || m.part)].filter(Boolean).join(' · ')}
             </div>
             <HymnFolders key={m.id + (m.folders || []).join()} hymn={m} />
@@ -316,7 +314,7 @@ function hymn(id, tab) {
             </button>
           }
         >
-          <table className="tbl" style={{ width: '100%' }}>
+          <table className="tbl u-w-full">
             <thead>
               <tr>
                 <th>{L('Syriac', 'سرياني')}</th>
@@ -387,12 +385,12 @@ function hymn(id, tab) {
         </Panel>{' '}
         <div className="sidecol">
           <Panel title={L('Transpose', 'النقل')}>
-            <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-8 u-wrap">
               <span className="chip">{m.key || '—'}</span>
               <Icon name="arrowR" size={16} cls="dimmer" />{' '}
               <span className="chip chip-on">{transposeKey(m.key, shift) || '—'}</span>
             </div>{' '}
-            <div className="presets" style={{ marginTop: '12px' }}>
+            <div className="presets u-mt-12">
               {[-2, -1, 0, 1, 2].map((n, i) => (
                 <button key={i} aria-pressed={n === shift} data-act={`transpose:${m.id}|${n}`}>
                   {n > 0 ? '+' + n : n === 0 ? '0' : '−' + -n}
@@ -416,7 +414,7 @@ function hymn(id, tab) {
         <Panel title={L('Instrument notes', 'ملاحظات الآلات')} tight={true}>
           {nodesOr(
             d.notes.map(([inst, instAr, en, ar], ni) => (
-              <div key={ni} className="listrow" style={{ paddingInline: 0, alignItems: 'flex-start' }}>
+              <div key={ni} className="listrow u-px-0 u-top">
                 <span className="chip" style={{ flex: 'none' }}>
                   {L(inst, instAr)}
                 </span>{' '}
@@ -434,13 +432,7 @@ function hymn(id, tab) {
     versions: () => (
       <div style={{ maxWidth: '760px' }}>
         <Panel title={L('Version history', 'سجل الإصدارات')}>
-          {d.versions.length ? (
-            ''
-          ) : (
-            <p className="dim" style={{ margin: 0 }}>
-              {L('No earlier versions.', 'لا إصدارات سابقة.')}
-            </p>
-          )}
+          {d.versions.length ? '' : <p className="dim u-m-0">{L('No earlier versions.', 'لا إصدارات سابقة.')}</p>}
           <div className="timeline">
             {d.versions.map(([en, ar, when, by, , status], i) => (
               <div key={i} className={`tl-item ${i === 0 ? 'accent' : ''}`}>
@@ -467,11 +459,7 @@ function hymn(id, tab) {
                   )}
                 </div>{' '}
                 {i && status !== 'Withdrawn' ? (
-                  <button
-                    className="btn btn-secondary btn-dense"
-                    style={{ marginTop: '8px' }}
-                    data-act={`hymn-restore:${m.id}|${i}`}
-                  >
+                  <button className="btn btn-secondary btn-dense u-mt-8" data-act={`hymn-restore:${m.id}|${i}`}>
                     {L('Restore', 'استرجاع')}
                   </button>
                 ) : (
@@ -495,7 +483,7 @@ function hymn(id, tab) {
             <dd>{L('Not required', 'غير مطلوب')}</dd>
           </dl>{' '}
           <div className="divider" />{' '}
-          <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+          <div className="row u-gap-8 u-wrap">
             {d.uses.map((u, i) => (
               <span key={i} className="chip chip-on">
                 <Icon name="check" size={13} /> {u}
@@ -515,7 +503,7 @@ function hymn(id, tab) {
             <span className="pill">{L('Deferred — external tool', 'مؤجَّل — أداة خارجية')}</span>
           </Panel>{' '}
           <Panel title={L('Offline copies', 'نسخ للعمل بلا إنترنت')}>
-            <p className="t-body dim" style={{ fontSize: '14px' }}>
+            <p className="t-body dim u-small">
               {L(
                 'Downloadable and offline copies are offered only where the licence allows it. Where it does not, the item can still be projected but not distributed.',
                 'النسخ القابلة للتنزيل والعمل بلا إنترنت تُتاح فقط حيث يسمح الترخيص. وحيث لا يسمح يبقى العرض ممكناً لا التوزيع.'

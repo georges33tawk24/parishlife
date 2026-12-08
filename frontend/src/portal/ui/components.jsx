@@ -275,7 +275,7 @@ export function CurrencyField({ label = t('Amount', 'المبلغ'), value = '1,
         <span className="help mono" data-conv>
           {conv}
         </span>
-        <button className="btn btn-ghost btn-dense" data-swap style={{ marginInlineStart: 'auto' }} onClick={swap}>
+        <button className="btn btn-ghost btn-dense u-push" data-swap onClick={swap}>
           {state.lira ? t('Switch to USD', 'التحويل إلى الدولار') : t('Switch to LBP', 'التحويل إلى الليرة')}
         </button>
       </div>
@@ -395,14 +395,7 @@ export const NamePair = () => (
         {t('Arabic name', 'الاسم العربي')}
         <span className="req">*</span>
       </label>
-      <input
-        className="input"
-        id="arname"
-        dir="rtl"
-        style={{ fontFamily: 'var(--arabic)' }}
-        placeholder="جورج حدّاد"
-        required
-      />
+      <input className="input u-arabic" id="arname" dir="rtl" placeholder="جورج حدّاد" required />
     </div>
   </div>
 );
@@ -668,7 +661,7 @@ export function DatePicker({ y: year = 2026, m: monthIndex = 9, sel: selected = 
       <div className="dp-foot">
         <span className="dot"></span>
         {t('Feast day', 'يوم عيد')}
-        <span style={{ marginInlineStart: 'auto' }}>7 Oct — {t('Our Lady of the Rosary', 'سيدة الورديّة')}</span>
+        <span className="u-push">7 Oct — {t('Our Lady of the Rosary', 'سيدة الورديّة')}</span>
       </div>
     </div>
   );
@@ -950,7 +943,7 @@ function LinkPopover({ range }) {
         }}
       />
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        <button className="btn btn-primary btn-dense" id="rtego" style={{ marginInlineStart: 'auto' }} onClick={apply}>
+        <button className="btn btn-primary btn-dense u-push" id="rtego" onClick={apply}>
           {t('Add link', 'إضافة رابط')}
         </button>
       </div>
@@ -1080,7 +1073,7 @@ export function FilterMenu({ title, opts }) {
         <button className="btn btn-ghost btn-dense" data-act="filter-clear">
           {t('Clear', 'مسح')}
         </button>
-        <button className="btn btn-primary btn-dense" data-act="filter-apply" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary btn-dense u-push" data-act="filter-apply">
           {t('Apply', 'تطبيق')}
         </button>
       </div>
@@ -1102,7 +1095,7 @@ export const KebabMenu = () => (
       <button data-go="certificate/sc6/bilingual">
         <Icon name="doc" size={16} />
         {t('Certificate', 'شهادة')}
-        <span style={{ marginInlineStart: 'auto' }}>
+        <span className="u-push">
           <Icon name="chevR" size={14} />
         </span>
       </button>

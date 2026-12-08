@@ -134,7 +134,7 @@ export function calendar(tab = '') {
       <>
         {head}
         <div className="tabbody">
-          <div className="toolbar" style={{ marginBottom: '12px' }}>
+          <div className="toolbar u-mb-12">
             <span className="t-caption dim">
               {L(
                 'A template fills in a new event draft: its name, kind, audience, usual time and length. It never changes an event.',
@@ -166,7 +166,7 @@ export function calendar(tab = '') {
                   <span className="num">{L(`${x.duration} min`, `${x.duration} د`)}</span>,
                   AUDIENCES().find(([v]) => v === x.visibility)?.[1] || '',
                   canEdit() ? (
-                    <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                    <span className="row u-gap-8 u-end">
                       <button className="btn btn-secondary btn-dense" data-evtpl-use={x.id}>
                         {L('Use', 'استعمال')}
                       </button>{' '}
@@ -316,7 +316,7 @@ function templateDrawer(id) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="et_ok" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="et_ok">
           {x ? L('Save changes', 'حفظ التعديلات') : L('Create template', 'إنشاء القالب')}
         </button>
       </>
@@ -600,7 +600,7 @@ function eventDrawer(id, isNew = false, pre = null) {
           <button className="btn btn-secondary" data-close="">
             {L('Cancel', 'إلغاء')}
           </button>{' '}
-          <button className="btn btn-primary" id="ok" style={{ marginInlineStart: 'auto' }}>
+          <button className="btn btn-primary u-push" id="ok">
             {pre?.id ? L('Save changes', 'حفظ التعديلات') : L('Create event', 'إنشاء الحدث')}
           </button>
         </>
@@ -734,11 +734,9 @@ function eventDrawer(id, isNew = false, pre = null) {
             ''
           )}
         </dl>{' '}
-        <h4 className="t-ui" style={{ marginTop: '14px' }}>
-          {L('Details', 'التفاصيل')}
-        </h4>{' '}
+        <h4 className="t-ui u-mt-12">{L('Details', 'التفاصيل')}</h4>{' '}
         {e.description || e.descriptionAr ? (
-          <p className="t-body dim" style={{ fontSize: '14px', marginTop: '6px' }}>
+          <p className="t-body dim u-small u-mt-8">
             {L(e.description || e.descriptionAr, e.descriptionAr || e.description)}
           </p>
         ) : (
@@ -793,7 +791,7 @@ function eventDrawer(id, isNew = false, pre = null) {
                     {L('Confirm', 'تثبيت')}
                   </button>
                 )}{' '}
-                <button className="btn btn-primary" style={{ marginInlineStart: 'auto' }} id="evedit">
+                <button className="btn btn-primary u-push" id="evedit">
                   {L('Edit', 'تعديل')}
                 </button>
               </>

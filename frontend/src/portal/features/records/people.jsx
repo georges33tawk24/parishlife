@@ -127,7 +127,7 @@ function peopleExport() {
             </label>
           ))}
         </div>{' '}
-        <label className="row" style={{ marginTop: '12px' }}>
+        <label className="row u-mt-12">
           <input type="checkbox" id="ex_archived" />
           <span>{t('Include archived people', 'مع المؤرشفين')}</span>
         </label>
@@ -257,7 +257,7 @@ export function people(tab = '') {
     cls: 'clickable',
     attrs: `data-ri-p="${p.id}"`,
     detail: (
-      <div className="grid g3" style={{ gap: '20px' }}>
+      <div className="grid g3 u-gap-16">
         <dl className="dl">
           <dt>{t('Household', 'العائلة')}</dt>
           <dd>{hh(p.hh) ? t(hh(p.hh).name, hh(p.hh).ar) : '—'}</dd>
@@ -284,7 +284,7 @@ export function people(tab = '') {
       </div>
     ),
     cells: [
-      <span className="row" style={{ gap: '6px' }}>
+      <span className="row u-gap-8">
         <C.IconBtn ico="chevR" label={t('Expand', 'توسيع')} data-expand="" aria-expanded="false" />
         <Who p={p} />
         {onlineNew(p)}
@@ -316,7 +316,7 @@ export function people(tab = '') {
             {S.ui.peopleStatus ? S.ui.peopleStatus.length : t('All', 'الكل')}
           </span>
         </button>{' '}
-        <Select defaultValue={town} style={{ width: 'auto' }} id="ptown" aria-label={t('Town', 'البلدة')}>
+        <Select style={{ width: 'auto' }} defaultValue={town} id="ptown" aria-label={t('Town', 'البلدة')}>
           <option value="">{t('All towns', 'كل البلدات')}</option>
           {[...new Map(PEOPLE.filter(x => x.town).map(x => [x.town, x.townAr])).entries()].sort().map(([en, ar], i) => (
             <option key={i} value={en}>
@@ -324,7 +324,7 @@ export function people(tab = '') {
             </option>
           ))}
         </Select>{' '}
-        <Select defaultValue={rite} style={{ width: 'auto' }} id="prite" aria-label={t('Rite', 'الطقس')}>
+        <Select style={{ width: 'auto' }} defaultValue={rite} id="prite" aria-label={t('Rite', 'الطقس')}>
           <option value="">{t('All rites', 'كل الطقوس')}</option>
           {[...new Set(PEOPLE.map(x => x.rite).filter(Boolean))].sort().map((r, i) => (
             <option key={i} value={r}>
@@ -488,7 +488,7 @@ export function deleteGuard(p, { dry = false } = {}) {
       <>
         <div className="stack">
           {links.map(([a, b], i) => (
-            <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+            <div key={i} className="listrow u-px-0">
               <span className="grow">{a}</span>
               <b className="mono">{b}</b>
             </div>
@@ -498,7 +498,7 @@ export function deleteGuard(p, { dry = false } = {}) {
           ''
         ) : (
           <>
-            <div className="formrow" style={{ marginTop: '16px' }}>
+            <div className="formrow u-mt-16">
               <label htmlFor="dg_in" className="label">
                 {t('Type', 'اكتب')} <b>{p.lat}</b> {t('to confirm', 'للتأكيد')}
               </label>{' '}
@@ -519,7 +519,7 @@ export function deleteGuard(p, { dry = false } = {}) {
         {blocked ? (
           ''
         ) : (
-          <button className="btn btn-danger" id="dg_go" disabled style={{ marginInlineStart: 'auto' }}>
+          <button className="btn btn-danger u-push" id="dg_go" disabled>
             {t('Delete permanently', 'حذف نهائي')}
           </button>
         )}
@@ -645,7 +645,7 @@ people.mount = host => {
               defaultChecked={!!current.includes(k)}
               style={{ accentColor: 'var(--primary)', width: '16px', height: '16px' }}
             />{' '}
-            <span style={{ flex: 1 }}>{lab}</span>
+            <span className="u-grow">{lab}</span>
             <span className="mono t-caption dimmer">{PEOPLE.filter(x => (x.status || 'none') === k).length}</span>
           </label>
         ))}{' '}
@@ -671,9 +671,8 @@ people.mount = host => {
           </button>{' '}
           <button
             type="button"
-            className="btn btn-primary btn-dense"
+            className="btn btn-primary btn-dense u-push"
             id="fapply"
-            style={{ marginInlineStart: 'auto' }}
             onClick={ev => {
               const ticked = [
                 ...ev.currentTarget.closest('[data-status-filter]').querySelectorAll('input:checked')
@@ -738,23 +737,23 @@ function duplicates() {
           'مقترحة للمراجعة فقط. لا يدمج «حياة الرعية» هويات الدخول تلقائياً أبداً.'
         )}
       />{' '}
-      <div className="stack" style={{ gap: '16px', marginTop: '20px' }}>
+      <div className="stack u-gap-16 u-mt-16">
         {DUPLICATES.map((d, i) => (
           <section key={i} className="panel">
             <div className="panel-h">
               <h3>{t('Possible match', 'تطابق محتمل')}</h3>{' '}
-              <span className="pill pill-warning" style={{ marginInlineStart: 'auto' }}>
+              <span className="pill pill-warning u-push">
                 <span className="dot" />
                 {(d.signals || []).join(' · ')}
               </span>
             </div>{' '}
             <div className="panel-b">
-              <div className="grid g2" style={{ gap: '16px' }}>
+              <div className="grid g2 u-gap-16">
                 {[d.a, d.b].map((r, j) => {
                   const full = person(r.id) || r;
                   return (
                     <div key={j} className="card card-flat">
-                      <div className="row" style={{ gap: '10px', alignItems: 'flex-start' }}>
+                      <div className="row u-gap-12 u-top">
                         <span className="avatar">
                           {(full.lat || '')
                             .split(' ')
@@ -762,7 +761,7 @@ function duplicates() {
                             .slice(0, 2)}
                         </span>{' '}
                         <span className="grow">
-                          <b style={{ display: 'block' }}>{isAr() ? full.ar : full.lat}</b>{' '}
+                          <b className="u-block">{isAr() ? full.ar : full.lat}</b>{' '}
                           <small className="t-caption dim">{isAr() ? full.lat : full.ar}</small>
                         </span>
                         <button
@@ -787,7 +786,7 @@ function duplicates() {
                           {full.phones?.length ? phonesText(full.phones) : phoneText(full.phone)}
                         </dd>
                       </dl>{' '}
-                      <label className="check" style={{ marginTop: '12px' }}>
+                      <label className="check u-mt-12">
                         <input type="radio" name={`keep${i}`} defaultChecked={!!(j === 0)} />{' '}
                         <span>
                           {t('Keep this record', 'الإبقاء على هذا السجل')}{' '}
@@ -800,11 +799,11 @@ function duplicates() {
                   );
                 })}
               </div>{' '}
-              <div className="row" style={{ gap: '8px', marginTop: '16px' }}>
+              <div className="row u-gap-8 u-mt-16">
                 <button className="btn btn-secondary" data-act={`dup-dismiss:${i}`}>
                   {t('Not a duplicate', 'ليسا مكرَّرين')}
                 </button>{' '}
-                <button className="btn btn-primary" style={{ marginInlineStart: 'auto' }} data-act={`dup-merge:${i}`}>
+                <button className="btn btn-primary u-push" data-act={`dup-merge:${i}`}>
                   {t('Compare and merge', 'قارن وادمج')}
                 </button>
               </div>
@@ -826,7 +825,7 @@ function importView() {
   const duplicates = importDraft?.map.filter(Boolean).filter((x, i, a) => a.indexOf(x) !== i) || [];
   const small = { fontSize: '12px', lineHeight: '18px' };
   return (
-    <div className="stack" style={{ marginTop: '20px', gap: '16px' }}>
+    <div className="stack u-mt-16 u-gap-16">
       <Panel title={t('1 · Choose a CSV file', '١ · اختر ملف CSV')}>
         <input
           className="input"
@@ -840,7 +839,7 @@ function importView() {
             {importDraft.name} · {importDraft.rows.length} {t('data rows', 'صفوف بيانات')}
           </p>
         ) : null}
-        <details className="import-guide" open={!importDraft} style={{ marginTop: '12px' }} data-import-guide="">
+        <details className="import-guide u-mt-12" open={!importDraft} data-import-guide="">
           <summary className="t-ui" style={{ cursor: 'pointer' }}>
             {t('How to prepare the file', 'كيف تحضّر الملف')}
           </summary>
@@ -1071,9 +1070,7 @@ export function newPersonDrawer() {
         </div>
         <PhoneList />
         <div className="divider" />
-        <h4 className="t-ui" style={{ marginBottom: '12px' }}>
-          {t('Address', 'العنوان')}
-        </h4>
+        <h4 className="t-ui u-mb-12">{t('Address', 'العنوان')}</h4>
         <C.AddressCascade />
         <div className="divider" />
         <LanguagesField value={['ar']} />
@@ -1096,9 +1093,7 @@ export function newPersonDrawer() {
         </div>
         <C.AvatarUpload k="new" />
         <div className="divider" />
-        <h4 className="t-ui" style={{ marginBottom: '12px' }}>
-          {t('Consents', 'الموافقات')}
-        </h4>
+        <h4 className="t-ui u-mb-12">{t('Consents', 'الموافقات')}</h4>
         <ConsentChoices />
       </>
     ),
@@ -1110,7 +1105,7 @@ export function newPersonDrawer() {
         <button className="btn btn-secondary" id="person-save-next">
           {t('Save & add next', 'حفظ وإضافة التالي')}
         </button>{' '}
-        <button className="btn btn-primary" id="person-save" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="person-save">
           {t('Save parishioner', 'حفظ المؤمن')}
         </button>
       </>
@@ -1252,7 +1247,7 @@ function archivedPeople() {
             </a>,
             <span className="mono dim">{fmtDate(p.archived)}</span>,
             <span className="dim">{(isAr() ? person(p.archivedBy)?.ar : person(p.archivedBy)?.lat) || '—'}</span>,
-            <span className="row" style={{ gap: '6px' }}>
+            <span className="row u-gap-8">
               <button className="btn btn-secondary btn-dense" data-act={`restore:${p.id}`}>
                 {t('Restore', 'استرجاع')}
               </button>{' '}

@@ -205,7 +205,7 @@ export function closeSessionDialog() {
       'الإقفال يقيّد كل بند تقدمةً في صندوقه. والتصحيح بعده يكون بقيد عكسي.'
     ),
     intro: (
-      <dl className="dl" style={{ marginBottom: '16px' }}>
+      <dl className="dl u-mb-16">
         {(batch.totals || []).map((x, i) => (
           <span key={i} style={{ display: 'contents' }}>
             <dt>
@@ -312,7 +312,7 @@ export function expenseDecision(id, action) {
     sub: `${expense.what} · ${fmt(expense.amount, expense.currency)}`,
     intro:
       action === 'approve' && expense.missingEvidence ? (
-        <p className="help" style={{ marginBottom: '12px' }}>
+        <p className="help u-mb-12">
           {L(
             'This expense has no receipt. Approving accepts that exception: ',
             'لا إيصال لهذا المصروف. الموافقة تقبل هذا الاستثناء: '
@@ -421,7 +421,7 @@ export function bankMatchDialog(id) {
 }
 function OutstandingLink({ line }) {
   return (
-    <p className="help" style={{ marginTop: '12px' }}>
+    <p className="help u-mt-12">
       <button
         className="btn btn-ghost btn-dense"
         onClick={() => {
@@ -462,7 +462,7 @@ export function reconcileDialog(account, period, reopen = false) {
       : L('Close this bank month', 'إقفال هذا الشهر المصرفي'),
     sub: `${account} · ${period}`,
     intro: reopen ? null : (
-      <p className="help" style={{ marginBottom: '12px' }}>
+      <p className="help u-mb-12">
         {L(
           'Every line must be matched or marked outstanding, and the person closing it must not have matched any of them.',
           'يجب أن يكون كل قيد مطابَقاً أو معلّقاً، وألّا يكون من يقفل الشهر قد طابق أيّاً منها.'
@@ -485,7 +485,7 @@ export function officeDeleteDialog(row) {
       : L('Remove this transaction?', 'إزالة هذه العملية؟'),
     sub: row.description,
     intro: (
-      <p style={{ marginBottom: '12px' }}>
+      <p className="u-mb-12">
         {reverse
           ? L(
               'Its month is closed, so a reversing entry is added in an open month. Both stay in the history.',
@@ -513,7 +513,7 @@ export function officeCloseMonth(period) {
     title: L('Close this office month?', 'إقفال شهر المكتب هذا؟'),
     sub: period,
     intro: (
-      <p style={{ marginBottom: '12px' }}>
+      <p className="u-mb-12">
         {L(
           'A reviewer who entered none of the month’s lines closes it. After that, a line is corrected by a reversal.',
           'يقفله مراجع لم يُدخل أيّاً من بنود الشهر. وبعد ذلك يُصحَّح البند بقيد عكسي.'
@@ -707,7 +707,7 @@ export function issueReceiptDialog(contributionId) {
     title: L('Issue a numbered receipt?', 'إصدار إيصال مرقّم؟'),
     sub: `${fmt(gift.amount, gift.currency)} · ${fundName(gift.fund)} · ${fmtDate(gift.date)}`,
     intro: (
-      <p className="help" style={{ marginBottom: '12px' }}>
+      <p className="help u-mb-12">
         {L(
           'The receipt takes the next parish number. A gift gets one receipt; a voided receipt keeps its number. It records a gift received and is not a tax document.',
           'يأخذ الإيصال الرقم التالي للرعية. لكل تقدمة إيصال واحد؛ والإيصال الملغى يحتفظ برقمه. وهو سجلّ تقدمة مستلمة وليس مستنداً ضريبياً.'

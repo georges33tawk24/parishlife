@@ -245,7 +245,7 @@ export function services(tab = '', planId = '') {
       <>
         {head}
         <div className="tabbody">
-          <div className="toolbar" style={{ marginBottom: '16px', gap: '10px', flexWrap: 'wrap' }}>
+          <div className="toolbar u-mb-16 u-gap-12 u-wrap">
             <label className="formrow" style={{ margin: 0, minWidth: '220px', flex: 1 }}>
               <span className="label">{L('Find a service', 'ابحث عن خدمة')}</span>
               <input
@@ -255,7 +255,7 @@ export function services(tab = '', planId = '') {
                 placeholder={L('Name', 'الاسم')}
               />
             </label>{' '}
-            <label className="formrow" style={{ margin: 0 }}>
+            <label className="formrow u-m-0">
               <span className="label">{L('Status', 'الحالة')}</span>
               <Select defaultValue={f.status} data-service-filter="status">
                 {[
@@ -272,16 +272,16 @@ export function services(tab = '', planId = '') {
                 ))}
               </Select>
             </label>{' '}
-            <label className="formrow" style={{ margin: 0 }}>
+            <label className="formrow u-m-0">
               <span className="label">{L('From', 'من')}</span>
               <input className="input" type="date" data-service-filter="from" defaultValue={f.from || ''} />
             </label>{' '}
-            <label className="formrow" style={{ margin: 0 }}>
+            <label className="formrow u-m-0">
               <span className="label">{L('Through', 'حتى')}</span>
               <input className="input" type="date" data-service-filter="to" defaultValue={f.to || ''} />
             </label>
           </div>{' '}
-          <p className="t-caption dim" style={{ marginBottom: '10px' }}>
+          <p className="t-caption dim u-mb-8">
             {plans.length} {L('plans shown', 'خطط معروضة')}
           </p>
           <Table
@@ -356,7 +356,7 @@ export function services(tab = '', planId = '') {
                     style={{ cursor: 'pointer', textAlign: 'start' }}
                     data-act={`svc-request-new:${en}|${ar}`}
                   >
-                    <div className="row" style={{ gap: '10px' }}>
+                    <div className="row u-gap-12">
                       <Icon name={ic} size={19} cls="dimmer" />
                       <b style={{ font: '500 14px/20px var(--sans)' }}>{L(en, ar)}</b>
                     </div>
@@ -373,7 +373,7 @@ export function services(tab = '', planId = '') {
       <>
         {head}
         <div className="tabbody">
-          <div className="toolbar" style={{ marginBottom: '12px' }}>
+          <div className="toolbar u-mb-12">
             <span className="t-caption dim">
               {L(
                 'A template is structure only, with no people or fixed times. It must be approved before plans can start from it.',
@@ -401,7 +401,7 @@ export function services(tab = '', planId = '') {
                 <b>{L(tpl.name, tpl.ar)}</b>,
                 <span className="num">{tpl.order?.length || 0}</span>,
                 <Status k={tpl.status || 'draft'} />,
-                <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                <span className="row u-gap-8 u-end">
                   {canEdit ? (
                     <>
                       {tpl.apiStatus === 'Approved' ? (
@@ -494,7 +494,7 @@ export function services(tab = '', planId = '') {
       <div className="splitview">
         <div>
           {canEdit ? (
-            <div className="row" style={{ gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-8 u-mb-8 u-wrap">
               <span className={`pill ${planDirty() ? 'pill-warning' : 'pill-success'}`} aria-live="polite">
                 {planDirty()
                   ? L('Unsaved changes', 'تغييرات غير محفوظة')
@@ -510,13 +510,13 @@ export function services(tab = '', planId = '') {
           {/* The review steps, in plain sight (owner, 28 November 2026): the next step as the main button, cancelling
               as a danger button. A plan with unsaved changes is saved first. */}
           {canEdit && STEPS.some(([, , , from]) => from.includes(plan.apiStatus)) ? (
-            <div className="panel" style={{ marginBottom: '14px' }}>
-              <div className="panel-b row" style={{ gap: '10px', flexWrap: 'wrap' }}>
-                <span className="row" style={{ gap: '8px' }}>
+            <div className="panel u-mb-12">
+              <div className="panel-b row u-gap-12 u-wrap">
+                <span className="row u-gap-8">
                   <span className="t-caption dim">{L('Status', 'الحالة')}</span>
                   <Status k={plan.status || 'scheduled'} />
                 </span>
-                <span className="row" style={{ gap: '8px', flexWrap: 'wrap', marginInlineStart: 'auto' }}>
+                <span className="row u-gap-8 u-wrap u-push">
                   {STEPS.filter(([, , , from]) => from.includes(plan.apiStatus)).map(([action, en, ar]) => (
                     <button
                       key={action}
@@ -559,7 +559,7 @@ export function services(tab = '', planId = '') {
             )}
           </Panel>{' '}
           {canEdit ? (
-            <p className="t-caption dim" style={{ marginTop: '6px' }}>
+            <p className="t-caption dim u-mt-8">
               {L(
                 'Items follow their scheduled times. Drag or use the arrow buttons to change the order; then choose Save plan.',
                 'تتبع البنود أوقاتها المحدّدة. اسحب أو استخدم الأسهم لتغيير الترتيب، ثم اختر حفظ الخطة.'

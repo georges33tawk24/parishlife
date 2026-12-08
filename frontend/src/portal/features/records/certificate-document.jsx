@@ -498,7 +498,7 @@ export function viewDoc(s, lang) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <button className="btn btn-secondary" id="dv_dl" aria-haspopup="menu" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-secondary u-push" id="dv_dl" aria-haspopup="menu">
           <Icon name="export" size={16} />
           {L('Download', 'تنزيل')}
           <Icon name="chevD" size={14} />

@@ -397,7 +397,7 @@ function askReason(title, cta, then) {
         <button className="btn btn-secondary" data-close="">
           {L('Back', 'رجوع')}
         </button>
-        <button className="btn btn-primary" id="pr_ok" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="pr_ok">
           {cta}
         </button>
       </>
@@ -598,9 +598,7 @@ export function svcRequestOpen(id) {
           )}
         </dl>{' '}
         <div className="divider" />
-        <h4 className="t-ui" style={{ marginBottom: '10px' }}>
-          {L('Progress', 'التقدّم')}
-        </h4>{' '}
+        <h4 className="t-ui u-mb-8">{L('Progress', 'التقدّم')}</h4>{' '}
         <p className="t-caption dim">
           {L('Request → priest approval → preparation → celebration', 'طلب ← موافقة الكاهن ← تحضير ← احتفال')}
         </p>{' '}
@@ -652,7 +650,7 @@ export function svcRequestOpen(id) {
           ''
         )}{' '}
         {canAdvance ? (
-          <button className="btn btn-primary" id="srok" style={{ marginInlineStart: 'auto' }}>
+          <button className="btn btn-primary u-push" id="srok">
             {r.status === 'pending'
               ? L('Approve request', 'الموافقة على الطلب')
               : r.status === 'approved'
@@ -782,7 +780,7 @@ export function svcRequestNew(kind = 'Mass|قدّاس') {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="sq_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="sq_go">
           {L('Send request', 'إرسال الطلب')}
         </button>
       </>

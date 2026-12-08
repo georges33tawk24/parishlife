@@ -449,13 +449,13 @@ function treasurer() {
   const fundRows = FUNDS.map((f, i) => {
     const pct = Math.min(100, Math.round((f.actual / f.budget) * 100));
     return (
-      <div key={i} className="listrow" style={{ alignItems: 'flex-start' }}>
+      <div key={i} className="listrow u-top">
         <span className="grow">
           <b>{t(f.name, f.ar)}</b>{' '}
           <small dir="ltr" style={{ textAlign: 'start' }}>
             {usd(f.actual)} {t('of', 'من')} {usd(f.budget)} · {pct}%
           </small>{' '}
-          <span className="meter" style={{ marginTop: '8px' }}>
+          <span className="meter u-mt-8">
             <i style={css(`width:${pct}%`)} />
           </span>
         </span>{' '}
@@ -533,7 +533,7 @@ function treasurer() {
               </button>
             </div>
           </div>{' '}
-          <p className="t-caption dim" style={{ marginTop: '14px' }}>
+          <p className="t-caption dim u-mt-12">
             {t(
               'Two counters signed in: Nabil Saade and Joseph Sfeir. A session cannot be closed by the person who opened it alone.',
               'عدّادان مسجّلان: نبيل سعادة وجوزيف صفير. لا يُقفل الجلسة من فتحها وحده.'
@@ -568,9 +568,9 @@ function leader() {
     .sort((a, b) => (a.m.d + a.m.t).localeCompare(b.m.d + b.m.t));
   const recorded = meetings.reduce((count, meeting) => count + Object.keys(meeting.attendance || {}).length, 0);
   const cards = mine.map((g, i) => (
-    <a key={i} className="panel card-link" href={`#/groups/${g.id}`} style={{ display: 'block' }}>
+    <a key={i} className="panel card-link u-block" href={`#/groups/${g.id}`}>
       <div className="panel-b">
-        <div className="row" style={{ gap: '10px' }}>
+        <div className="row u-gap-12">
           <span className="avatar">
             <Icon name="groups" size={17} />
           </span>{' '}
@@ -578,9 +578,7 @@ function leader() {
             <b style={{ display: 'block', font: '600 15px/22px var(--sans)' }}>{t(g.name, g.ar)}</b>{' '}
             <small className="dim t-caption">{t(g.meets, g.meetsAr)}</small>
           </span>{' '}
-          <span className="badge badge-quiet" style={{ marginInlineStart: 'auto' }}>
-            {g.members}
-          </span>
+          <span className="badge badge-quiet u-push">{g.members}</span>
         </div>
       </div>
     </a>
@@ -652,7 +650,7 @@ function leader() {
         </Panel>
         {todayPanel()}
       </div>{' '}
-      <p className="t-caption dim" style={{ marginTop: '20px' }}>
+      <p className="t-caption dim u-mt-16">
         {t(
           'A ministry leader sees only the people in the groups they lead. The parish list, giving and other groups are not in the rail at all.',
           'مسؤول الخدمة يرى فقط أفراد مجموعاته. لائحة الرعية والتقدمات والمجموعات الأخرى ليست في الشريط إطلاقاً.'

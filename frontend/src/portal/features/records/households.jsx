@@ -90,20 +90,18 @@ export function households() {
     return (
       <section key={i} className="panel" data-find-item="" data-household-id={h.id}>
         <div className="panel-b">
-          <div className="row" style={{ gap: '12px', alignItems: 'flex-start' }}>
+          <div className="row u-gap-12 u-top">
             {selectBox(h)}
             <span className="avatar avatar-lg">{t(h.name, h.ar).slice(0, 2)}</span>{' '}
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="u-grow u-min0">
               <b style={{ display: 'block', font: '600 16px/22px var(--sans)' }}>{t(h.name, h.ar)}</b>{' '}
               <small className="t-caption dim">{t(h.town, h.townAr)}</small>
             </div>
             {CR.recBtn('household', h.id)}
           </div>{' '}
-          <p className="t-caption dim" style={{ marginTop: '12px' }}>
-            {t(h.address, h.addressAr) || t('No address yet', 'لا عنوان بعد')}
-          </p>{' '}
+          <p className="t-caption dim u-mt-12">{t(h.address, h.addressAr) || t('No address yet', 'لا عنوان بعد')}</p>{' '}
           <div className="divider" />{' '}
-          <div className="row" style={{ gap: '8px' }}>
+          <div className="row u-gap-8">
             <span className="avatar-stack">
               {members.map((m, i) => (
                 <Avatar key={i} p={m} cls="avatar-sm" />
@@ -112,7 +110,7 @@ export function households() {
             <span className="t-caption dim">
               {members.length} {t(members.length === 1 ? 'member' : 'members', 'أفراد')}
             </span>{' '}
-            <span style={{ marginInlineStart: 'auto' }}>{open(h)}</span>
+            <span className="u-push">{open(h)}</span>
           </div>
         </div>
       </section>
@@ -134,7 +132,7 @@ export function households() {
           <b>{t(h.name, h.ar)}</b>,
           <span className="dim">{t(h.town, h.townAr)}</span>,
           <span className="num">{h.members.length}</span>,
-          <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+          <span className="row u-gap-8 u-end">
             {open(h)}
             {CR.recBtn('household', h.id)}
           </span>
@@ -179,7 +177,7 @@ export function households() {
           </>
         }
       />{' '}
-      <div className="toolbar" style={{ marginBottom: '16px' }}>
+      <div className="toolbar u-mb-16">
         <div className="grow" style={{ maxWidth: '320px' }}>
           <SearchField ph={t('Family name', 'اسم العائلة')} data-find="" />
         </div>{' '}
@@ -206,7 +204,7 @@ export function households() {
       ) : (
         tableView
       )}{' '}
-      <p className="help" style={{ marginTop: '18px' }}>
+      <p className="help u-mt-16">
         {t(
           'New households reuse existing people. Review suggested surname matches, select several members, and enter one shared address. No people or households are merged automatically.',
           'تستخدم العائلات الجديدة أشخاصاً مسجّلين. راجع اقتراحات اسم العائلة، واختر عدة أفراد، وأدخل عنواناً مشتركاً واحداً. لا تُدمج السجلات تلقائياً.'
@@ -303,7 +301,7 @@ export function householdView(id = '') {
         </span>
       </div>{' '}
       <div className="splitview">
-        <div className="stack" style={{ gap: '16px' }}>
+        <div className="stack u-gap-16">
           {view === 'list' ? '' : <Panel title={t('Family tree', 'شجرة العائلة')}>{familyTree(h, h.head)}</Panel>}{' '}
           {view === 'tree' ? (
             ''
@@ -313,7 +311,7 @@ export function householdView(id = '') {
                 members.map((m, i) =>
                   canEditRoles() ? (
                     <div key={i} className="listrow" data-member-row={m.id}>
-                      <a href={`#/person/${m.id}`} style={{ minWidth: 0 }}>
+                      <a className="u-min0" href={`#/person/${m.id}`}>
                         <Who p={m} />
                       </a>
                       <span className="grow" />

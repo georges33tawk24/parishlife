@@ -37,7 +37,7 @@ export function pickPerson({ title, sub = '', cta, onPick, exclude = [], allow =
     body: (
       <>
         <C.SearchClear ph={L('Type a name in either script', 'اكتب الاسم بأي حرف')} id="ppq" />{' '}
-        <div className="stack" id="pplist" style={{ marginTop: '12px' }}>
+        <div className="stack u-mt-12" id="pplist">
           {list.map((p, i) => (
             <label
               key={i}
@@ -65,7 +65,7 @@ export function pickPerson({ title, sub = '', cta, onPick, exclude = [], allow =
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="ppgo" disabled style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="ppgo" disabled>
           {cta}
         </button>
       </>
@@ -180,7 +180,7 @@ export function portalCompare(id) {
     title: L(r.what, r.whatAr),
     sub: `${L('Submitted from the member portal', 'مُرسل من بوّابة المؤمنين')} · ${fmtDate(r.at)}`,
     body: (
-      <div className="grid g2" style={{ gap: '12px' }}>
+      <div className="grid g2 u-gap-12">
         {col(L('On record', 'في السجل'), L(r.now, r.nowAr))}
         {col(L('Submitted', 'المُرسَل'), L(r.to, r.toAr))}
       </div>
@@ -190,7 +190,7 @@ export function portalCompare(id) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <button className="btn btn-danger-quiet" id="pq_no" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-danger-quiet u-push" id="pq_no">
           {L('Decline', 'رفض')}
         </button>{' '}
         <button className="btn btn-primary" id="pq_yes">
@@ -332,7 +332,7 @@ export async function personEdit(id) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="e_save" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="e_save">
           {L('Save changes', 'حفظ التعديلات')}
         </button>
       </>
@@ -468,7 +468,7 @@ export function relationEdit(pid) {
         ) : (
           ''
         )}{' '}
-        <div className="stack" style={{ gap: '10px' }}>
+        <div className="stack u-gap-12">
           <C.CheckRow label={L('Emergency contact', 'جهة اتصال في الطوارئ')} checked={!!p.emergency} id="rel_em" />{' '}
           <C.CheckRow label={L('May collect children', 'مفوَّض باستلام الأطفال')} checked={!!p.canCollect} id="rel_cc" />
         </div>
@@ -483,7 +483,7 @@ export function relationEdit(pid) {
         ) : (
           ''
         )}{' '}
-        <button className="btn btn-secondary" data-close="" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-secondary u-push" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
         <button className="btn btn-primary" id="relok">
@@ -652,7 +652,7 @@ export function familyAdd(hid, pid) {
           <Select id="fa_to" />
         </div>{' '}
         <C.CheckRow label={L('Emergency contact', 'جهة اتصال في الطوارئ')} id="fa_em" />{' '}
-        <p className="help" style={{ marginTop: '10px' }}>
+        <p className="help u-mt-8">
           {L(
             'Someone who is in another household is moved here; their record and history move with them.',
             'من هو في عائلة أخرى يُنقل إلى هنا؛ ويرافقه سجلّه وتاريخه.'
@@ -665,7 +665,7 @@ export function familyAdd(hid, pid) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="fa_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="fa_go">
           {fixedH ? L('Add to household', 'إضافة إلى العائلة') : L('Link', 'ربط')}
         </button>
       </>

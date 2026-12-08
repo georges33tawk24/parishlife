@@ -75,7 +75,7 @@ export function finance(tab = '') {
             ]}
             rows={EXPENSES.map(x => ({
               detail: (
-                <div className="grid g3" style={{ gap: '20px' }}>
+                <div className="grid g3 u-gap-16">
                   <dl className="dl">
                     <dt>{L('Paid to', 'المدفوع له')}</dt>
                     <dd>{x.payee || '—'}</dd>
@@ -116,14 +116,14 @@ export function finance(tab = '') {
               ),
               cells: [
                 <span className="mono dim">{fmtDate(x.d)}</span>,
-                <span className="row" style={{ gap: '6px' }}>
+                <span className="row u-gap-8">
                   <C.IconBtn ico="chevR" label={L('Expand', 'توسيع')} data-expand="" aria-expanded="false" />{' '}
                   <b style={{ font: '500 14px/20px var(--sans)' }}>{L(x.what, x.whatAr)}</b>
                 </span>,
                 <span className="dim">{fundName(x.fund)}</span>,
                 <span className="num">{fmt(x.amount, x.currency)}</span>,
                 <State k={x.status} />,
-                <span className="row" style={{ gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <span className="row u-gap-8 u-end u-wrap">
                   {['Draft', 'Returned'].includes(x.apiStatus) && can('finance.enter') ? (
                     <>
                       <button className="btn btn-secondary btn-dense" data-money={`exp-edit:${x.id}`}>
@@ -178,7 +178,7 @@ export function finance(tab = '') {
               />
             }
           />
-          <p className="t-caption dim" style={{ marginTop: '12px' }}>
+          <p className="t-caption dim u-mt-12">
             {L(
               'A different person from whoever entered or submitted an expense approves it. A receipt is a reference to the document; ParishLife does not store the photo here.',
               'يوافق على المصروف شخص غير من أدخله أو أرسله. والإيصال مرجع للمستند؛ ولا يحفظ «حياة الرعية» صورته هنا.'
@@ -201,7 +201,7 @@ export function finance(tab = '') {
         <div className="tabbody">
           <div className="toolbar">
             {can('finance.enter') ? (
-              <button className="btn btn-secondary" data-money="bank-import" style={{ marginInlineStart: 'auto' }}>
+              <button className="btn btn-secondary u-push" data-money="bank-import">
                 <Icon name="plus" size={17} />
                 {L('Import statement lines', 'استيراد قيود الكشف')}
               </button>
@@ -228,7 +228,7 @@ export function finance(tab = '') {
               />
             )
           ) : null}{' '}
-          <div style={{ marginTop: '16px' }}>
+          <div className="u-mt-16">
             <Table
               cols={[
                 { label: L('Date', 'التاريخ') },
@@ -296,11 +296,11 @@ export function finance(tab = '') {
                   }}
                 >
                   {months.map(m => (
-                    <li key={m.account + m.period} className="row" style={{ gap: '10px' }}>
+                    <li key={m.account + m.period} className="row u-gap-12">
                       <span className="t-caption">
                         {m.account} · {m.period}
                       </span>
-                      <span style={{ marginInlineStart: 'auto' }}>
+                      <span className="u-push">
                         {reconciled(m.account, m.period) ? (
                           can('finance.approve') ? (
                             <button className="btn btn-ghost btn-dense" data-money={`reopen:${m.account}|${m.period}`}>
@@ -359,7 +359,7 @@ export function finance(tab = '') {
           rows={FUNDS.map(f => ({
             detail: f.purpose ? <p className="t-caption dim">{L(f.purpose, f.purposeAr || f.purpose)}</p> : null,
             cells: [
-              <span className="row" style={{ gap: '6px' }}>
+              <span className="row u-gap-8">
                 {f.purpose ? (
                   <C.IconBtn ico="chevR" label={L('Expand', 'توسيع')} data-expand="" aria-expanded="false" />
                 ) : null}
@@ -377,7 +377,7 @@ export function finance(tab = '') {
               f.budgets.length ? (
                 <span className="num">
                   {f.budgets.map(b => (
-                    <span key={b.currency} style={{ display: 'block' }}>
+                    <span className="u-block" key={b.currency}>
                       {fmt(b.spent, b.currency)} / {fmt(b.amount, b.currency)}
                     </span>
                   ))}
@@ -386,7 +386,7 @@ export function finance(tab = '') {
                 <span className="dimmer">—</span>
               ),
               can('finance.approve') ? (
-                <span className="row" style={{ gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                <span className="row u-gap-8 u-end u-wrap">
                   <button className="btn btn-ghost btn-dense" data-money={`fund-edit:${f.id}`}>
                     {L('Edit names', 'تعديل الاسم')}
                   </button>
@@ -411,12 +411,12 @@ export function finance(tab = '') {
           }
         />{' '}
         {can('finance.approve') ? (
-          <button className="btn btn-secondary" style={{ marginTop: '16px' }} data-act="rec-new:fund">
+          <button className="btn btn-secondary u-mt-16" data-act="rec-new:fund">
             <Icon name="plus" size={17} />
             {L('New fund', 'صندوق جديد')}
           </button>
         ) : null}
-        <p className="t-caption dim" style={{ marginTop: '12px' }}>
+        <p className="t-caption dim u-mt-12">
           {L(
             'Budget shows what was paid this year against the budget, in each currency. A fund keeps its restriction once created; its names can be corrected.',
             'تُظهر الموازنة ما دُفع هذه السنة مقابلها، بكل عملة. ويحتفظ الصندوق بتقييده بعد إنشائه؛ ويمكن تصحيح اسمه.'
@@ -456,7 +456,7 @@ export function finance(tab = '') {
             ) : (
               <p className="t-caption dim">{L('No rate recorded yet.', 'لم يُسجَّل سعر بعد.')}</p>
             )}
-            <p className="t-caption dim" style={{ marginTop: '10px' }}>
+            <p className="t-caption dim u-mt-8">
               {L(
                 'A rate is what the office read from the named source on that date. ParishLife never fetches one, never converts an amount with it and never adds currencies together.',
                 'السعر هو ما قرأه المكتب من المصدر المذكور في ذلك التاريخ. لا يجلب «حياة الرعية» سعراً، ولا يحوّل به أي مبلغ، ولا يجمع العملات معاً.'

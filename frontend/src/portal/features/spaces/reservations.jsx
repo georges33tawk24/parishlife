@@ -317,7 +317,7 @@ function stageBar(r) {
   return (
     <div style={{ display: 'flex', margin: '4px 0 20px' }}>
       {STEPS.map(([en, ar], i) => (
-        <div key={i} style={{ flex: 1, minWidth: 0 }}>
+        <div className="u-grow u-min0" key={i}>
           <div
             style={css(
               `height:4px;border-radius:99px;background:${i <= idx ? 'var(--primary)' : 'var(--border)'};margin-inline-end:${i === 2 ? 0 : '4px'}`
@@ -562,9 +562,7 @@ function resDrawer(id) {
         {r.checklist.length ? (
           <>
             <div className="divider" />
-            <h4 className="t-ui" style={{ marginBottom: '10px' }}>
-              {L('Checklist', 'قائمة التحقق')}
-            </h4>
+            <h4 className="t-ui u-mb-8">{L('Checklist', 'قائمة التحقق')}</h4>
             <ul className="blocklist">
               {r.checklist.map((c, i) => (
                 <li key={i}>
@@ -593,9 +591,7 @@ function resDrawer(id) {
         {r.reason ? (
           <>
             <div className="divider" />
-            <h4 className="t-ui" style={{ marginBottom: '10px' }}>
-              {L('Last decision', 'آخر قرار')}
-            </h4>
+            <h4 className="t-ui u-mb-8">{L('Last decision', 'آخر قرار')}</h4>
             <p>
               <bdi>{r.reason}</bdi>
             </p>
@@ -604,16 +600,14 @@ function resDrawer(id) {
         {r.decisions.length ? (
           <>
             <div className="divider" />
-            <h4 className="t-ui" style={{ marginBottom: '10px' }}>
-              {L('History', 'السجلّ')}
-            </h4>
+            <h4 className="t-ui u-mb-8">{L('History', 'السجلّ')}</h4>
             <ul className="blocklist">
               {r.decisions.map((x, i) => (
                 <li key={i}>
                   <b>{DECISION[x.action] ? L(...DECISION[x.action]) : x.action}</b> · {person(x.actorId)} ·{' '}
                   <span className="mono dim">{fmtDate(x.at)}</span>
                   {x.reason ? (
-                    <small className="t-caption dim" style={{ display: 'block' }}>
+                    <small className="t-caption dim u-block">
                       <bdi>{x.reason}</bdi>
                     </small>
                   ) : null}
@@ -629,7 +623,7 @@ function resDrawer(id) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>
-        <span className="row" style={{ gap: '6px', marginInlineStart: 'auto' }}>
+        <span className="row u-gap-8 u-push">
           {!r.redacted && !['Declined', 'Cancelled'].includes(r.api) ? (
             <button className="btn btn-secondary" id="res-details">
               {L('Details…', 'التفاصيل…')}

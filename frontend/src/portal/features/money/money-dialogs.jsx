@@ -135,13 +135,13 @@ export function statementsAll() {
     ),
     body: (
       <>
-        <div className="row" style={{ gap: '10px' }}>
+        <div className="row u-gap-12">
           <span className="spinner" />
           <span className="t-ui" id="sgtext">
             0 / {givers.length}
           </span>
         </div>{' '}
-        <span className="progress" style={{ marginTop: '12px' }}>
+        <span className="progress u-mt-12">
           <i id="sgbar" style={{ width: '0%' }} />
         </span>
       </>
@@ -197,7 +197,7 @@ export function lineEdit(i) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="le_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="le_go">
           {L('Save', 'حفظ')}
         </button>
       </>

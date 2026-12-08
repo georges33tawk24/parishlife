@@ -148,7 +148,7 @@ export function PhoneList({ phones = [], max = 5 }) {
   return (
     <div className="formrow" data-phone-list="">
       <span className="label">{t('Phone numbers', 'أرقام الهاتف')}</span>
-      <div className="stack" style={{ gap: '8px' }}>
+      <div className="stack u-gap-8">
         {rows.map((row, i) => {
           const value = rowValue(row);
           return (
@@ -201,11 +201,10 @@ export function PhoneList({ phones = [], max = 5 }) {
                   </span>
                 ) : (
                   <select
-                    className="select"
+                    className="select u-w-auto"
                     aria-label={t('Kind of number', 'نوع الرقم')}
                     value={row.kind}
                     onChange={e => set(i, { kind: e.target.value })}
-                    style={{ width: 'auto' }}
                   >
                     <option value="">{t('Kind not stated', 'النوع غير محدد')}</option>
                     <option value="Mobile">{t('Mobile', 'خلوي')}</option>
@@ -387,7 +386,7 @@ export function SkillsEditor({ value = [] }) {
       <label className="label" htmlFor="pf_skill">
         {t('Skills', 'المهارات')}
       </label>
-      <div className="row" style={{ gap: '8px' }}>
+      <div className="row u-gap-8">
         <input
           className="input grow"
           id="pf_skill"
@@ -407,7 +406,7 @@ export function SkillsEditor({ value = [] }) {
         </button>
       </div>
       {problem ? <span className="help help-error">{problem}</span> : null}
-      <div className="row" style={{ gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+      <div className="row u-gap-8 u-wrap u-mt-8">
         {skills.length ? (
           skills.map(s => (
             <span key={s} className="chip">
@@ -448,7 +447,7 @@ export const CONSENTS = [
 
 export function ConsentChoices() {
   return (
-    <div className="stack" style={{ gap: '10px' }} data-consents="">
+    <div className="stack u-gap-12" data-consents="">
       {CONSENTS.map(([kind, en, ar]) => (
         <C.CheckRow key={kind} label={t(en, ar)} value={kind} checked={true} id={`consent-${kind.toLowerCase()}`} />
       ))}

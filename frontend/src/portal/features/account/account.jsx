@@ -36,7 +36,7 @@ import { toParish } from '../../../public/api-data.js';
 import { t } from '../../../lib/i18n.js';
 import { SignerProfilePanel } from './signer-profile.jsx';
 import { Drawing, SignaturePad } from '../../ui/signature.jsx';
-import { PageHead, Panel, toast, openDrawer, closeOverlays, Icon, Paged } from '../../ui/ui.jsx';
+import { PageHead, Panel, toast, openDrawer, closeOverlays, Icon, Pill, Table } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { applyTheme } from '../../../lib/theme.js';
 import { Appearance } from './account-appearance.jsx';
@@ -89,6 +89,7 @@ export function AccountPage() {
     [busy, setBusy] = useState(''),
     [mine, setMine] = useState([]);
   const [query, setQuery] = useState(''),
+    [show, setShow] = useState(''),
     [signature, setSignature] = useState(0);
   const [welcome] = useState(() => {
     try {
@@ -369,40 +370,66 @@ export function AccountPage() {
               'تابع الرعايا واختر رعيتك الأساسية. لتصبح عضواً أرسل طلباً: يتحقق مكتب الرعية من هويتك أولاً.'
             )}
           </p>
-          <input
-            className="input"
-            type="search"
-            data-parish-search=""
-            placeholder={t('Search parishes', 'ابحث عن رعية')}
-            aria-label={t('Search parishes', 'ابحث عن رعية')}
-            ref={search}
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
+          {/* the super admin's accounts table, shared (ui Table): a search and a filter above it, one row per parish */}
+          <form className="acct-filter" onSubmit={e => e.preventDefault()}>
+            <input
+              className="input"
+              type="search"
+              data-parish-search=""
+              placeholder={t('Search parishes by name or town', 'ابحث عن رعية بالاسم أو البلدة')}
+              aria-label={t('Search parishes', 'ابحث عن رعية')}
+              ref={search}
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+            <Select
+              value={show}
+              data-parish-filter=""
+              onChange={e => setShow(e.target.value)}
+              aria-label={t('Show', 'عرض')}
+            >
+              <option value="">{t('All parishes', 'كل الرعايا')}</option>
+              <option value="mine">{t('Following or member', 'متابَعة أو عضوية')}</option>
+              <option value="other">{t('Not following', 'غير متابَعة')}</option>
+            </Select>
+          </form>
           {loaded.directoryFailed ? (
             <p className="help-error">{t('The parish directory could not be loaded.', 'تعذّر تحميل دليل الرعايا.')}</p>
           ) : null}
-          <Paged className="account-parishes" data-paginate="">
-            {directory.map(p => {
-              const a = mine.find(x => x.parishId === p.id),
-                name = (p.name + ' ' + p.town).toLowerCase();
-              return (
-                <article key={p.id} data-name={name} hidden={!name.includes(q)}>
-                  <div>
-                    <h3>
+          <Table
+            id="my-parishes"
+            className="acct-table account-parish-table"
+            cols={[
+              { label: t('Parish', 'الرعية'), sort: true },
+              { label: t('Status', 'الحالة'), cls: 'shrink' },
+              { label: '', cls: 'shrink' }
+            ]}
+            rows={directory
+              .map(p => ({ p, a: mine.find(x => x.parishId === p.id) }))
+              .filter(
+                ({ p, a }) =>
+                  (p.name + ' ' + p.town).toLowerCase().includes(q) && (show === '' || (show === 'mine') === !!a)
+              )
+              .map(({ p, a }) => ({
+                key: p.id,
+                props: { 'data-parish-row': p.id },
+                cells: [
+                  <>
+                    <b>
                       <a href={`public.html?parish=${encodeURIComponent(p.id)}`}>{p.name}</a>
-                    </h3>
-                    <p>
-                      {p.town}
-                      {a?.primary ? ' · ' + t('Primary parish', 'الرعية الأساسية') : ''}
-                    </p>
-                    <small>
-                      {a ? RELATIONSHIP()[a.relationship] || a.relationship : t('Not following', 'غير متابَعة')}
-                    </small>
-                  </div>
-                  <div className="account-actions">
+                    </b>
+                    <small className="acct-sub">{p.town}</small>
+                  </>,
+                  <span className="acct-checks">
+                    <Pill
+                      label={a ? RELATIONSHIP()[a.relationship] || a.relationship : t('Not following', 'غير متابَعة')}
+                      tone={a?.relationship === 'Member' ? 'success' : a ? 'info' : ''}
+                    />
+                    {a?.primary ? <Pill label={t('Primary parish', 'الرعية الأساسية')} tone="info" mark="pin" /> : null}
+                  </span>,
+                  <span className="row rows-actions acct-actions">
                     <button
-                      className="btn btn-secondary"
+                      className="btn btn-secondary btn-dense"
                       data-parish={p.id}
                       data-affiliation={a ? 'unfollow' : 'follow'}
                       disabled={a?.relationship === 'Member' || busy === p.id + (a ? 'unfollow' : 'follow')}
@@ -411,7 +438,7 @@ export function AccountPage() {
                       {a ? t('Unfollow', 'إلغاء المتابعة') : t('Follow', 'متابعة')}
                     </button>
                     <button
-                      className="btn btn-secondary"
+                      className="btn btn-secondary btn-dense"
                       data-parish={p.id}
                       data-affiliation="primary"
                       disabled={!a || !!a.primary || busy === p.id + 'primary'}
@@ -421,7 +448,7 @@ export function AccountPage() {
                     </button>
                     {a?.relationship === 'Member' ? null : (
                       <button
-                        className="btn btn-primary"
+                        className="btn btn-primary btn-dense"
                         data-parish={p.id}
                         data-affiliation="request"
                         onClick={() =>
@@ -434,11 +461,10 @@ export function AccountPage() {
                         {t('Request membership', 'طلب العضوية')}
                       </button>
                     )}
-                  </div>
-                </article>
-              );
-            })}
-          </Paged>
+                  </span>
+                ]
+              }))}
+          />
         </Panel>
         <Appearance profile={profile} store={store} />
       </div>

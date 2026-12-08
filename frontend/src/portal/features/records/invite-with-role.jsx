@@ -39,7 +39,7 @@ const showLink = (p, result) => {
     body: <InvitationLink p={p} href={link.href} withRole={!!result.roleAllows?.length} />,
     // "Done" sits at the end of the footer (the right in English, the left in Arabic).
     foot: (
-      <button className="btn btn-primary" data-close="" style={{ marginInlineStart: 'auto' }}>
+      <button className="btn btn-primary u-push" data-close="">
         {t('Done', 'تم')}
       </button>
     )

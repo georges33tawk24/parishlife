@@ -117,7 +117,7 @@ export function personView(id, tab = '') {
     <>
       <PersonLoader id={id} />
       <div className="pagehead">
-        <div className="entityhead" style={{ width: '100%' }}>
+        <div className="entityhead u-w-full">
           <span style={{ marginTop: '22px', display: 'flex' }}>
             <Avatar p={p} cls="avatar-xl" />
           </span>{' '}
@@ -136,7 +136,7 @@ export function personView(id, tab = '') {
               {joinNodes(
                 [
                   p.ar && p.ar !== p.lat ? (
-                    <span style={{ fontFamily: 'var(--arabic)' }} dir="auto">
+                    <span className="u-arabic" dir="auto">
                       {p.ar}
                     </span>
                   ) : (
@@ -182,7 +182,7 @@ export function personView(id, tab = '') {
         .filter(Boolean)
         .join(', ');
       const fact = (en, ar, value, props = {}) => (
-        <div className="person-fact" style={{ minWidth: 0 }}>
+        <div className="person-fact u-min0">
           <div className="t-caption dim">{t(en, ar)}</div>
           <div style={{ overflowWrap: 'anywhere' }} {...props}>
             {value || '—'}
@@ -191,7 +191,7 @@ export function personView(id, tab = '') {
       );
       const languages = x.languages?.length ? x.languages : x.lang ? [x.lang] : [];
       return (
-        <div className="stack" style={{ gap: '16px', marginTop: '16px' }}>
+        <div className="stack u-gap-16 u-mt-16">
           <Panel title={t('Record', 'السجل')}>
             <div
               data-person-record=""
@@ -263,7 +263,7 @@ export function personView(id, tab = '') {
                 </button>
               }
             >
-              <div className="row" style={{ gap: '6px', flexWrap: 'wrap' }}>
+              <div className="row u-gap-8 u-wrap">
                 {(x.skills || []).length ? (
                   x.skills.map((s, i) => (
                     <span key={i} className="chip">
@@ -274,7 +274,7 @@ export function personView(id, tab = '') {
                   <span className="dim">{t('No skills recorded.', 'لا مهارات مسجّلة.')}</span>
                 )}
               </div>
-              <p className="t-caption dim" style={{ marginTop: '10px' }}>
+              <p className="t-caption dim u-mt-8">
                 {t('Languages', 'اللغات')}: {languages.map(languageLabel).join(', ') || '—'}
               </p>
             </Panel>
@@ -413,7 +413,7 @@ export function personView(id, tab = '') {
                   'تُدار من شاشة التسجيل ليحافظ عليها فريق الباب نفسه.'
                 )}
               </p>{' '}
-              <a className="btn btn-secondary btn-dense" style={{ marginTop: '10px' }} href="#/checkin/pickup">
+              <a className="btn btn-secondary btn-dense u-mt-8" href="#/checkin/pickup">
                 {t('Open pickup list', 'فتح لائحة الاستلام')}
               </a>
             </Panel>
@@ -583,7 +583,7 @@ export function personView(id, tab = '') {
         gifts = BATCH.lines.filter(l => l.p === p.id);
       return (
         <div className="splitview">
-          <div className="stack" style={{ gap: '16px' }}>
+          <div className="stack u-gap-16">
             <Panel title={t('Contributions', 'المساهمات')} tight={true}>
               <Table
                 cols={[
@@ -630,7 +630,7 @@ export function personView(id, tab = '') {
                     {t('of', 'من')} {usd(pledge.pledged)}
                   </span>
                 </div>{' '}
-                <span className="meter" style={{ marginTop: '10px' }}>
+                <span className="meter u-mt-8">
                   <i style={css(`width:${Math.round((pledge.paid / pledge.pledged) * 100)}%`)} />
                 </span>
               </Panel>
@@ -644,11 +644,7 @@ export function personView(id, tab = '') {
                   'يعرض فقط التقدمات المسجّلة لهذا الشخص في جلسة العدّ الحالية. ليس كشف سنة كاملة ولا مستنداً ضريبياً.'
                 )}
               </p>{' '}
-              <button
-                className="btn btn-secondary btn-dense"
-                style={{ marginTop: '10px' }}
-                data-act={`statement:${p.id}`}
-              >
+              <button className="btn btn-secondary btn-dense u-mt-8" data-act={`statement:${p.id}`}>
                 <Icon name="doc" size={15} />
                 {t('Download statement', 'تنزيل الكشف')}
               </button>
@@ -662,10 +658,10 @@ export function personView(id, tab = '') {
         <Panel title={t('Notes & Tasks', 'الملاحظات والمهام')} tight={true}>
           {nodesOr(
             NOTES.filter(n => n.p === p.id).map((n, i) => (
-              <div key={i} className="listrow" style={{ alignItems: 'flex-start' }}>
+              <div key={i} className="listrow u-top">
                 <span className="grow">
                   <small className="mono dim">{n.at}</small>
-                  <span style={{ display: 'block' }}>{t(n.body, n.bodyAr)}</span>
+                  <span className="u-block">{t(n.body, n.bodyAr)}</span>
                 </span>
                 {n.priority !== 'ordinary' ? (
                   <Pill
@@ -691,7 +687,7 @@ export function personView(id, tab = '') {
             />
           )}
         </Panel>
-        <button className="btn btn-primary" style={{ marginTop: '16px' }} data-act={`note-new:${p.id}`}>
+        <button className="btn btn-primary u-mt-16" data-act={`note-new:${p.id}`}>
           <Icon name="plus" size={16} />
           {t('Add pastoral note', 'إضافة ملاحظة رعوية')}
         </button>
@@ -700,7 +696,7 @@ export function personView(id, tab = '') {
     files: () => (
       <div style={{ maxWidth: '720px' }}>
         <Panel title={t('Attachments', 'المرفقات')}>
-          <p className="help" style={{ marginBottom: '12px' }}>
+          <p className="help u-mb-12">
             {t(
               'Only real uploaded files appear here. Access and deletion are logged.',
               'تظهر هنا الملفات المرفوعة فعلياً فقط. يُسجّل فتحها وحذفها.'
@@ -782,7 +778,7 @@ function accountPanel(p) {
         )}
       </dl>{' '}
       {unverified(p) || (account && account.canResetPassword) ? (
-        <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
+        <div className="row u-gap-8 u-wrap u-mt-12">
           {unverified(p) ? (
             <button className="btn btn-primary btn-dense" data-act={`person-verify:${p.id}`}>
               <Icon name="check" size={15} />

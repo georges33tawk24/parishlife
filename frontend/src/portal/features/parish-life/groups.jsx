@@ -105,7 +105,7 @@ export function groups(id, tab) {
         }
       />{' '}
       <Paged className="gridcards">{cards}</Paged>{' '}
-      <p className="t-caption dim" style={{ marginTop: '20px' }}>
+      <p className="t-caption dim u-mt-16">
         {is('secretary')
           ? L(
               'Open a group to find its members, roles, contact information, meetings and resources.',
@@ -299,7 +299,7 @@ function groupDetail(id, tab) {
   const head = (
     <>
       <div className="pagehead">
-        <div className="entityhead" style={{ width: '100%' }}>
+        <div className="entityhead u-w-full">
           <div className="id">
             <nav className="crumbs">
               <a href="#/groups">{L('Groups', 'المجموعات')}</a>
@@ -354,7 +354,7 @@ function groupDetail(id, tab) {
   const T = {
     '': () => (
       <div className="splitview">
-        <div className="stack" style={{ gap: '16px' }}>
+        <div className="stack u-gap-16">
           <Panel title={L('Leadership', 'المسؤوليات')} tight={true}>
             {(d.leaders || []).map((l, i) => (
               <div key={i} className="listrow">
@@ -412,7 +412,7 @@ function groupDetail(id, tab) {
                         : L('applications closed', 'باب الانتساب مغلق')
                     ].join(' · ')}
               </p>
-              <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+              <div className="row u-gap-8 u-wrap u-mt-8">
                 {(g.status === 'Draft'
                   ? [['approve', 'Approve', 'اعتماد']]
                   : [
@@ -439,7 +439,7 @@ function groupDetail(id, tab) {
                   'انقل مسؤولية المجموعة ومهامها المفتوحة إلى عضو موجود. يبقى تاريخ الشخص محفوظاً.'
                 )}
               </p>{' '}
-              <button className="btn btn-secondary btn-dense" style={{ marginTop: '10px' }} data-act="handover">
+              <button className="btn btn-secondary btn-dense u-mt-8" data-act="handover">
                 {L('Start handover', 'بدء التسليم')}
               </button>
             </Panel>
@@ -450,13 +450,13 @@ function groupDetail(id, tab) {
             <C.BarChart
               rows={[{ label: L('Youth & catechism', 'الشبيبة والتعليم'), v: d.budget.spent, max: d.budget.allocated }]}
             />{' '}
-            <p className="t-caption dim" style={{ marginTop: '12px' }}>
+            <p className="t-caption dim u-mt-12">
               {L(
                 'Income and expenses live in Finance; the group sees only its own allocation.',
                 'المداخيل والمصاريف في المالية؛ وترى المجموعة مخصّصها فقط.'
               )}
             </p>{' '}
-            <a className="btn btn-secondary btn-dense" style={{ marginTop: '10px' }} href="#/finance">
+            <a className="btn btn-secondary btn-dense u-mt-8" href="#/finance">
               {L('Open in Finance', 'فتح في المالية')}
             </a>
           </Panel>{' '}
@@ -481,11 +481,7 @@ function groupDetail(id, tab) {
                   <p className="t-caption dim">
                     {recorded} {L('statuses in the last four meetings', 'حالات في آخر أربعة اجتماعات')}
                   </p>{' '}
-                  <a
-                    className="btn btn-secondary btn-dense"
-                    style={{ marginTop: '10px' }}
-                    href={`#/groups/${g.id}/attendance`}
-                  >
+                  <a className="btn btn-secondary btn-dense u-mt-8" href={`#/groups/${g.id}/attendance`}>
                     {L('Open attendance', 'فتح الحضور')}
                   </a>
                 </>
@@ -607,7 +603,7 @@ function groupDetail(id, tab) {
                     )}
               </p>
             </div>{' '}
-            <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+            <div className="row u-gap-8 u-wrap">
               <button
                 className="btn btn-secondary btn-dense"
                 data-meeting-order=""
@@ -736,7 +732,7 @@ function groupDetail(id, tab) {
     },
     posts: () => (
       <div className="splitview">
-        <div className="stack" style={{ gap: '16px' }}>
+        <div className="stack u-gap-16">
           <Panel title={L('Announcements', 'الإعلانات')}>
             <C.RichText body="" />{' '}
             <button className="btn btn-primary btn-dense" style={{ margin: '12px 0' }} data-act="post-add">
@@ -745,27 +741,22 @@ function groupDetail(id, tab) {
             <div className="divider" />
             {d.posts.map((p, i) => (
               <div key={i} className="group-announcement">
-                <div className="row" style={{ gap: '10px' }}>
+                <div className="row u-gap-12">
                   <Avatar p={person(p.by)} cls="avatar-sm" />{' '}
                   <span>
                     <b style={{ font: '500 13px/18px var(--sans)' }}>{isAr() ? person(p.by).ar : person(p.by).lat}</b>{' '}
-                    <small className="t-caption dim" style={{ display: 'block' }}>
-                      {fmtDate(p.at)}
-                    </small>
+                    <small className="t-caption dim u-block">{fmtDate(p.at)}</small>
                   </span>
                 </div>{' '}
                 {p.html ? (
                   /* the editor's markup, through the same allow-list as the public site's published bodies */
                   <div
-                    className="t-body"
-                    style={{ fontSize: '14px', marginTop: '10px' }}
+                    className="t-body u-small u-mt-8"
                     dir="auto"
                     dangerouslySetInnerHTML={{ __html: safeRichText(p.html) }}
                   />
                 ) : (
-                  <div className="t-body" style={{ fontSize: '14px', marginTop: '10px' }}>
-                    {L(p.body, p.bodyAr)}
-                  </div>
+                  <div className="t-body u-small u-mt-8">{L(p.body, p.bodyAr)}</div>
                 )}
               </div>
             ))}
@@ -774,7 +765,7 @@ function groupDetail(id, tab) {
         <div className="sidecol">
           <Panel title={L('Files and learning resources', 'الملفات وموارد التنشئة')}>
             {d.files.map(([en, ar, size], i) => (
-              <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+              <div key={i} className="listrow u-px-0">
                 <Icon name="doc" size={17} cls="dimmer" />{' '}
                 <span className="grow">
                   <b>{isAr() ? ar : en}</b>
@@ -871,7 +862,7 @@ function groupDetail(id, tab) {
                       ) : (
                         ''
                       )}{' '}
-                      <div className="row" style={{ gap: '6px', flexWrap: 'wrap' }}>
+                      <div className="row u-gap-8 u-wrap">
                         <C.IconBtn ico="edit" label={L('Edit', 'تعديل')} data-resource-edit={r.id} />
                         <C.IconBtn ico="trash" label={L('Delete', 'حذف')} data-resource-delete={r.id} />
                         <button
@@ -919,7 +910,7 @@ function groupDetail(id, tab) {
                   }
                   tone={l.overdue || l.followUp ? 'danger' : l.status === 'Issued' ? 'warning' : ''}
                 />,
-                <span className="row" style={{ gap: '6px' }}>
+                <span className="row u-gap-8">
                   {loanSteps(l).map(([action, en, ar]) => (
                     <button key={action} className="btn btn-secondary btn-dense" data-loan-step={`${l.id}|${action}`}>
                       {L(en, ar)}
@@ -974,7 +965,7 @@ function groupDetail(id, tab) {
                 (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (a.due || '9999').localeCompare(b.due || '9999')
               )
               .map((tk, i) => (
-                <div key={i} className="listrow pastoral-row" style={{ paddingInline: 0 }}>
+                <div key={i} className="listrow pastoral-row u-px-0">
                   <button
                     className="btn-icon"
                     data-group-task-done={tk.index}
@@ -1115,7 +1106,7 @@ function groupDetail(id, tab) {
                     {Object.entries(m.progress || {})
                       .filter(([, x]) => ['EvidenceSubmitted', 'Reviewed', 'NeedsInformation'].includes(x.status))
                       .map(([pid, x], i) => (
-                        <div key={'p' + i} className="listrow" style={{ paddingInline: 0 }}>
+                        <div key={'p' + i} className="listrow u-px-0">
                           <span className="grow">
                             <b>{L(person(pid)?.lat || '—', person(pid)?.ar || person(pid)?.lat || '—')}</b>{' '}
                             <small>
@@ -1147,7 +1138,7 @@ function groupDetail(id, tab) {
                     {names.length ? (
                       `<details><summary>${L('View completions', 'عرض الإنجازات')} · ${names.length}</summary>` +
                       names.map(([pid, record], i) => (
-                        <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+                        <div key={i} className="listrow u-px-0">
                           <span className="grow">
                             <b>{L(person(pid)?.lat || pid, person(pid)?.ar || pid)}</b>{' '}
                             <small>
@@ -1444,7 +1435,7 @@ groups.mount = host => {
               </span>
             </div>
             {rows.map((m, i) => (
-              <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+              <div key={i} className="listrow u-px-0">
                 <span className="grow">
                   {fmtDate(m.d)} · {m.t}
                 </span>{' '}
@@ -1506,7 +1497,7 @@ groups.mount = host => {
               <Icon name="qr" size={64} />
             </div>
           </div>{' '}
-          <div className="formgrid" style={{ marginTop: '16px' }}>
+          <div className="formgrid u-mt-16">
             <div className="formrow">
               <label className="label" htmlFor="gq_expires">
                 {L('Expires', 'ينتهي')}
@@ -1530,7 +1521,7 @@ groups.mount = host => {
           <button className="btn btn-danger-quiet" data-act="qr-revoke">
             {L('Revoke code', 'إلغاء الرمز')}
           </button>{' '}
-          <button className="btn btn-primary" style={{ marginInlineStart: 'auto' }} data-act="print">
+          <button className="btn btn-primary u-push" data-act="print">
             {L('Print', 'طباعة')}
           </button>
         </>

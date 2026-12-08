@@ -35,7 +35,7 @@ export function FolderBar() {
   };
   if (!MUSIC_FOLDERS.length && !canOrganise()) return null;
   return (
-    <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }} data-music-folders="">
+    <div className="row u-gap-8 u-wrap u-mb-12" data-music-folders="">
       <button type="button" className="chip" aria-pressed={!chosen} onClick={() => pick('')}>
         {L('All songs', 'كل الألحان')}
       </button>
@@ -102,7 +102,7 @@ function FolderRow({ folder }) {
       }
     });
   return (
-    <form className="listrow" style={{ paddingInline: 0, gap: '8px' }} onSubmit={rename}>
+    <form className="listrow u-px-0 u-gap-8" onSubmit={rename}>
       <Icon name={glyph(folder.kind)} size={16} />
       <input
         className="input grow"
@@ -150,7 +150,7 @@ function NewFolder() {
     }
   };
   return (
-    <form onSubmit={create} style={{ marginTop: '16px' }} data-music-folder-new="">
+    <form className="u-mt-16" onSubmit={create} data-music-folder-new="">
       <div className="formrow">
         <label className="label" htmlFor="mf-name">
           {L('New folder or album', 'مجلّد أو ألبوم جديد')}
@@ -167,9 +167,9 @@ function NewFolder() {
       </div>
       <fieldset className="formrow" style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
         <legend className="label">{L('Kind', 'النوع')}</legend>
-        <div className="row" style={{ gap: '16px' }}>
+        <div className="row u-gap-16">
           {['Folder', 'Album'].map(k => (
-            <label key={k} className="row" style={{ gap: '6px' }}>
+            <label key={k} className="row u-gap-8">
               <input type="radio" name="mf-kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
               {kindText(k)}
             </label>
@@ -213,7 +213,7 @@ export function HymnFolders({ hymn }) {
   const placed = MUSIC_FOLDERS.filter(f => (hymn.folders || []).includes(f.id));
   if (!organise)
     return placed.length ? (
-      <p className="t-caption dim" style={{ marginTop: '8px' }}>
+      <p className="t-caption dim u-mt-8">
         {L('In', 'في')}: {placed.map(f => f.name).join(' · ')}
       </p>
     ) : null;
@@ -237,7 +237,7 @@ export function HymnFolders({ hymn }) {
       {MUSIC_FOLDERS.length ? (
         <div className="row" style={{ gap: '8px 18px', flexWrap: 'wrap' }}>
           {MUSIC_FOLDERS.map(f => (
-            <label key={f.id} className="row" style={{ gap: '6px' }}>
+            <label key={f.id} className="row u-gap-8">
               <input
                 type="checkbox"
                 checked={chosen.has(f.id)}

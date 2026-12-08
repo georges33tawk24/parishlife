@@ -235,7 +235,7 @@ function CrmDetail({ id, name, done }) {
           <input className="input" name="reason" required maxLength="500" />
         </label>
       </DrawerForm>
-      <h3 style={{ marginTop: '18px' }}>{L('Add a note', 'إضافة ملاحظة')}</h3>
+      <h3 className="u-mt-16">{L('Add a note', 'إضافة ملاحظة')}</h3>
       <DrawerForm
         close={false}
         label={L('Add note', 'إضافة ملاحظة')}
@@ -258,7 +258,7 @@ function CrmDetail({ id, name, done }) {
           placeholder={L('What was said or agreed', 'ما قيل أو اتُّفق عليه')}
         />
       </DrawerForm>
-      <h3 style={{ marginTop: '18px' }}>{L('History', 'السجل')}</h3>
+      <h3 className="u-mt-16">{L('History', 'السجل')}</h3>
       <ol className="ins-notes">
         {history.length ? (
           history.map(h => (

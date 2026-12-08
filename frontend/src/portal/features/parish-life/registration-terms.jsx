@@ -135,7 +135,7 @@ export function termsDialog(form) {
           max={2000}
           value={instalmentsText(form.installments || [])}
         />{' '}
-        <div className="ac-group" style={{ paddingInline: 0 }}>
+        <div className="ac-group u-px-0">
           {L(
             'Accepted payment methods (recorded only; nothing is charged)',
             'طرق الدفع المقبولة (تسجيل فقط؛ لا يُقتطع شيء)'
@@ -172,7 +172,7 @@ export function termsDialog(form) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="rt_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="rt_go">
           {L('Save terms', 'احفظ الشروط')}
         </button>
       </>
@@ -260,7 +260,7 @@ export function householdDialog(form) {
             {memberRows(h)}
           </div>
         ))}
-        <h3 style={{ marginTop: '16px' }}>{L('Answers for every chosen member', 'الأجوبة لكل عضو مختار')}</h3>
+        <h3 className="u-mt-16">{L('Answers for every chosen member', 'الأجوبة لكل عضو مختار')}</h3>
         {fieldInputs(form.fields, {})}
         <C.CheckRow label={L('Needs the parish transport', 'يحتاج إلى نقل الرعية')} id="hh-transport" />{' '}
         {form.consentRequired ? (
@@ -285,7 +285,7 @@ export function householdDialog(form) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="hh_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="hh_go">
           {L('Register', 'سجّل')}
         </button>
       </>

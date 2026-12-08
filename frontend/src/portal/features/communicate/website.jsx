@@ -301,7 +301,7 @@ export function portal(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }} className="splitview">
+        <div className="splitview u-mt-16">
           <Panel title={L('Waiting for review', 'بانتظار المراجعة')} tight={false}>
             {
               <>
@@ -309,7 +309,7 @@ export function portal(tab = '') {
                 {PORTAL_REQUESTS.length ? (
                   <>
                     {PORTAL_REQUESTS.map((r, i) => (
-                      <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+                      <div key={i} className="listrow u-px-0">
                         <span className="grow">
                           <b>{L(r.what, r.whatAr)}</b>{' '}
                           <small>
@@ -324,7 +324,7 @@ export function portal(tab = '') {
                         </button>
                       </div>
                     ))}{' '}
-                    <p className="t-caption dim" style={{ marginTop: '12px' }}>
+                    <p className="t-caption dim u-mt-12">
                       {L(
                         'Nothing a member submits lands in the record directly. The office reviews every change first.',
                         'لا شيء يقدّمه المؤمن يدخل السجل مباشرة. يراجع المكتب كل تعديل أولاً.'
@@ -373,7 +373,7 @@ export function portal(tab = '') {
                   [L('See their volunteer schedule and registrations', 'رؤية مناوباته وتسجيلاته'), 'vol'],
                   [L('Set their own notification preferences', 'ضبط تفضيلات إشعاراته'), 'bell']
                 ].map(([x, i], k) => (
-                  <li key={k} className="row" style={{ gap: '10px', alignItems: 'flex-start' }}>
+                  <li key={k} className="row u-gap-12 u-top">
                     <Icon name={i} size={17} cls="dimmer" />
                     <span className="t-caption">{x}</span>
                   </li>
@@ -404,7 +404,7 @@ export function portal(tab = '') {
               'النيّة الخاصة يراها الكاهن وحده ولا تُنشر أبداً. والنيّة المعروضة للائحة العامة تُراجَع قبل ظهورها.'
             )}
           />{' '}
-          <div style={{ marginTop: '16px' }}>
+          <div className="u-mt-16">
             <Table
               cols={[
                 { label: L('From', 'من') },
@@ -431,7 +431,7 @@ export function portal(tab = '') {
                   ) : (
                     <Status k={p.status} />
                   ),
-                  <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                  <span className="row u-gap-8 u-end">
                     {p.status === 'awaiting-approval' && (session.user?.roles || []).includes('priest') ? (
                       <button className="btn btn-primary btn-dense" onClick={() => decidePrayer(p)}>
                         {L('Decide', 'قرار')}

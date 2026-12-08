@@ -113,6 +113,10 @@
 .acct-date{display:block;color:var(--text-2);font-variant-numeric:tabular-nums}
 .acct-ref{font-size:11px;word-break:break-all;color:var(--text-2)}
 .acct-actions{justify-content:flex-end;flex-wrap:wrap}
+/* On a phone the shared accounts-style table (super admin accounts, My parishes) stacks each row instead of scrolling sideways,
+   so the actions stay in view (owner, 8 December 2026). */
+@media (max-width:600px){.acct-table thead{display:none}.acct-table,.acct-table tbody,.acct-table tr,.acct-table td{display:block;inline-size:100%}
+.acct-table tr{border-block-end:1px solid var(--border);padding-block:6px}.acct-table td{padding-block:6px;border:0}.acct-table .acct-actions{justify-content:flex-start}}
 .acct-table tr.is-operator td{background:#2f7d4f;color:#fff}
 .acct-table tr.is-operator .acct-sub,.acct-table tr.is-operator .acct-date,.acct-table tr.is-operator .acct-ref,
 .acct-table tr.is-operator .acct-mark{color:#fff}

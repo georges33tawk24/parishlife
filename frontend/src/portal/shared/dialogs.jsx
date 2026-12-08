@@ -75,7 +75,7 @@ export function share({ title, url = location.href, text = '' }) {
             </button>
           </div>
         </div>{' '}
-        <div className="grid g3" style={{ gap: '10px' }}>
+        <div className="grid g3 u-gap-12">
           <a
             className="card card-flat"
             href={wa}
@@ -160,7 +160,7 @@ export function recordChooser() {
     title: L('New record', 'سجل جديد'),
     sub: L('What are you adding?', 'ماذا تضيف؟'),
     body: (
-      <div className="grid g2" style={{ gap: '10px' }}>
+      <div className="grid g2 u-gap-12">
         {[
           ['people', L('Parishioner', 'مؤمن'), 'people', 'newperson'],
           ['family', L('Household', 'عائلة'), 'households', 'hhnew'],

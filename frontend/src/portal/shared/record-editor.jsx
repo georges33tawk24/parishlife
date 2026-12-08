@@ -1525,7 +1525,7 @@ function form(kind, x, isNew) {
             {L('Delete', 'حذف')}
           </button>
         )}{' '}
-        <button className="btn btn-secondary" data-close="" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-secondary u-push" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
         <button className="btn btn-primary" id="cf_save">

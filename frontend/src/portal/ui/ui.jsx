@@ -402,8 +402,20 @@ export function Paged({ as: Tag = 'div', children, ...props }) {
 
 /* ---------- the data table ----------
    Sticky header, optional selection, sort, expandable rows and pages.
-   cols: [{label, cls, sort}]; rows: [{cells, detail, cls, props, attrs, key}] or arrays of cells (attrs: attributes as text). */
-export function Table({ cols, rows, foot, pick = false, empty: emptyMsg, id = 'tbl', onBulk, manual = false }) {
+   cols: [{label, cls, sort}]; rows: [{cells, detail, cls, props, attrs, key}] or arrays of cells (attrs: attributes as text);
+   className: an extra class on the table. Every list of records uses this one table (owner, 8 December 2026: My parishes
+   and the super admin's accounts look alike). */
+export function Table({
+  cols,
+  rows,
+  foot,
+  pick = false,
+  empty: emptyMsg,
+  id = 'tbl',
+  onBulk,
+  manual = false,
+  className = ''
+}) {
   const wrap = useRef(null);
   const [sort, setSort] = useState(null); // {i, dir, order}
   const [open, setOpen] = useState(() => new Set());
@@ -483,7 +495,7 @@ export function Table({ cols, rows, foot, pick = false, empty: emptyMsg, id = 't
     <>
       <div className="tablewrap" data-table={id} ref={wrap} data-manual-pagination={manual ? '' : undefined}>
         <div className="tablescroll">
-          <table className="tbl">
+          <table className={'tbl' + (className ? ' ' + className : '')}>
             <thead>
               <tr>
                 {pick ? (
@@ -728,7 +740,7 @@ function Sheet({ kind, opts, full = false }) {
   return (
     <>
       <div className={`${kind}-head`}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="u-grow u-min0">
           <h2 id={`${kind}-title`}>{opts.title}</h2>
           {opts.sub ? (
             <p className="t-caption dim" style={{ marginTop: 4 }}>
@@ -810,7 +822,7 @@ function MenuItems({ items, onSub }) {
         }}
       >
         {it.icon ? <Icon name={it.icon} size={16} /> : null}
-        <span style={{ flex: 1 }}>{it.label}</span>
+        <span className="u-grow">{it.label}</span>
         {it.hint ? <span className="t-caption dimmer">{it.hint}</span> : null}
         {it.sub ? <Icon name="chevR" size={14} /> : null}
       </button>

@@ -113,7 +113,7 @@ function Schedules() {
               <Pill label={s.status} tone={s.status === 'Active' ? 'success' : 'warning'} />,
               <span className="mono dim">{when(s.nextRunAt)}</span>,
               s.emailRequested ? s.emailStatus || L('requested', 'مطلوب') : '—',
-              <span className="row" style={{ gap: '6px' }}>
+              <span className="row u-gap-8">
                 {s.status === 'Active' ? (
                   <button className="btn btn-secondary btn-dense" onClick={() => act(s, version, 'Pause')}>
                     {L('Pause', 'إيقاف')}

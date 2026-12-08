@@ -281,13 +281,7 @@ export function rateDialog() {
         <button className="btn btn-secondary" data-close>
           {t('Cancel', 'إلغاء')}
         </button>
-        <button
-          className="btn btn-primary"
-          id="saverate"
-          disabled={!canEdit}
-          style={{ marginInlineStart: 'auto' }}
-          onClick={saveRate}
-        >
+        <button className="btn btn-primary u-push" id="saverate" disabled={!canEdit} onClick={saveRate}>
           {t('Save rate', 'حفظ السعر')}
         </button>
       </>
@@ -414,9 +408,7 @@ function Palette({ open, onClose }) {
                       <Mark text={t(a[0], a[1])} q={q} />
                     </b>
                   </span>
-                  <span className="kbd" style={{ marginInlineStart: 'auto' }}>
-                    ↵
-                  </span>
+                  <span className="kbd u-push">↵</span>
                 </Opt>
               ))}
             </>
@@ -522,9 +514,8 @@ function Notifications() {
       <div className="pop-h">
         <b>{t('Notifications', 'الإشعارات')}</b>
         <button
-          className="btn btn-ghost btn-dense"
+          className="btn btn-ghost btn-dense u-push"
           id="markread"
-          style={{ marginInlineStart: 'auto' }}
           onClick={() => {
             D.NOTIFICATIONS.forEach(n => {
               n[4] = false;
@@ -1015,9 +1006,7 @@ export function Portal() {
       ),
       body: (
         <>
-          <div className="ac-group" style={{ paddingInline: 0 }}>
-            {t(PARISH.eparchy, PARISH.eparchyAr)}
-          </div>
+          <div className="ac-group u-px-0">{t(PARISH.eparchy, PARISH.eparchyAr)}</div>
           {session.accountUser?.role === 'super_admin' ? (
             <button
               className="ac-opt"
@@ -1036,7 +1025,7 @@ export function Portal() {
           <ParishChoices onPick={switchParish} />
           <div className="divider"></div>
           {S.role === 'bishop' ? (
-            <a className="listrow" href="#/bishopeparchy" style={{ paddingInline: 0 }}>
+            <a className="listrow u-px-0" href="#/bishopeparchy">
               <Icon name="portal" size={17} cls="dimmer" />
               <span className="grow">
                 <b>{t('Eparchy view', 'عرض الأبرشية')}</b>

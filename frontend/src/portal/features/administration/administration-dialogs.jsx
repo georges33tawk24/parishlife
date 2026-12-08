@@ -49,7 +49,7 @@ export function ruleAdd() {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="ru_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="ru_go">
           {L('Add rule', 'إضافة القاعدة')}
         </button>
       </>
@@ -97,10 +97,8 @@ export function webhookAdd() {
     body: (
       <>
         <C.Field label={L('Endpoint', 'الوجهة')} req={true} id="wh_u" dir="ltr" ph="https://" />{' '}
-        <div className="ac-group" style={{ paddingInline: 0 }}>
-          {L('Events', 'الأحداث')}
-        </div>{' '}
-        <div className="stack" style={{ gap: '8px' }}>
+        <div className="ac-group u-px-0">{L('Events', 'الأحداث')}</div>{' '}
+        <div className="stack u-gap-8">
           {['sacrament.registered', 'report.published', 'message.failed', 'reservation.approved'].map((ev, i) => (
             <label key={i} className="check">
               <input type="checkbox" defaultValue={ev} />
@@ -117,7 +115,7 @@ export function webhookAdd() {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="wh_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="wh_go">
           {L('Add webhook', 'إضافة الخطّاف')}
         </button>
       </>
@@ -158,7 +156,7 @@ export function deleteSpecimen() {
         <button className="btn btn-secondary" data-close="">
           {L('Keep record', 'الاحتفاظ بالسجل')}
         </button>{' '}
-        <button className="btn btn-danger" id="ds_go" disabled style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-danger u-push" id="ds_go" disabled>
           {L('Delete permanently', 'حذف نهائي')}
         </button>
       </>

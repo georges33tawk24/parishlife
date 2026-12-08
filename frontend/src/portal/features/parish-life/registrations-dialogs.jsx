@@ -123,7 +123,7 @@ export function formNew() {
             max="25"
           />
         </div>{' '}
-        <div className="stack" style={{ gap: '10px' }}>
+        <div className="stack u-gap-12">
           <C.CheckRow label={L('Waiting list once full', 'لائحة انتظار عند الامتلاء')} id="rf_waitlist" />{' '}
           <C.CheckRow label={L('Consent required', 'الموافقة مطلوبة')} id="rf_consent" />
         </div>{' '}
@@ -132,7 +132,7 @@ export function formNew() {
           id="rf_ctext"
           max={10000}
         />{' '}
-        <div className="stack" style={{ gap: '10px', marginTop: '8px' }}>
+        <div className="stack u-gap-12 u-mt-8">
           <C.CheckRow label={L('I will operate the door', 'سأتولّى الباب')} id="rf_me" checked={true} />
         </div>
         <C.Textarea
@@ -150,7 +150,7 @@ export function formNew() {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="rf_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="rf_go">
           {L('Create form', 'إنشاء الاستمارة')}
         </button>
       </>
@@ -276,7 +276,7 @@ export function fieldAdd() {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="ff_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="ff_go">
           {L('Add question', 'إضافة السؤال')}
         </button>
       </>

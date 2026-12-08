@@ -391,7 +391,7 @@ export function sacraments(tab = '', below = null) {
         {head}
         <div className="tabbody">
           {/* the counts sit on the filters themselves (owner, 28 November 2026: no board above, All first) */}
-          <div className="toolbar" style={{ marginBottom: '10px', flexWrap: 'wrap' }}>
+          <div className="toolbar u-mb-8 u-wrap">
             <span className="seg seg-counts" role="group" aria-label={L('Show', 'عرض')}>
               {[
                 ['all', 'All', 'الكل', items.length],
@@ -426,10 +426,10 @@ export function sacraments(tab = '', below = null) {
               <C.SearchClear ph={L('Name or reference', 'الاسم أو المرجع')} id="requestsearch" data-find="" />
             </div>{' '}
             <Select
+              style={{ width: 'auto' }}
               defaultValue={cat}
               id="reqcategory"
               aria-label={L('Request category', 'فئة الطلب')}
-              style={{ width: 'auto' }}
             >
               <option value="">{L('All categories', 'كل الفئات')}</option>
               {categories.map(([v, en, ar], i) => (
@@ -439,10 +439,10 @@ export function sacraments(tab = '', below = null) {
               ))}
             </Select>{' '}
             <Select
+              style={{ width: 'auto' }}
               defaultValue={state}
               id="reqstatus"
               aria-label={L('Request status', 'حالة الطلب')}
-              style={{ width: 'auto' }}
             >
               <option value="">{L('Any status', 'كل الحالات')}</option>
               {[...new Set(items.map(x => x.state))].sort().map((v, i) => (
@@ -452,10 +452,10 @@ export function sacraments(tab = '', below = null) {
               ))}
             </Select>{' '}
             <Select
+              style={{ width: 'auto' }}
               defaultValue={owner}
               id="reqowner"
               aria-label={L('Responsible role', 'الدور المسؤول')}
-              style={{ width: 'auto' }}
             >
               <option value="">{L('All responsible roles', 'كل المسؤولين')}</option>
               {[...new Set(items.map(x => x.owner).filter(Boolean))].map((v, i) => (
@@ -465,17 +465,17 @@ export function sacraments(tab = '', below = null) {
               ))}
             </Select>
           </div>{' '}
-          <div className="toolbar" style={{ marginBottom: '14px', flexWrap: 'wrap' }}>
+          <div className="toolbar u-mb-12 u-wrap">
             <label className="t-caption dim" htmlFor="reqdate">
               {L('Date since', 'التاريخ منذ')}
             </label>
-            <input className="input" id="reqdate" type="date" defaultValue={date} style={{ width: 'auto' }} />
+            <input className="input u-w-auto" id="reqdate" type="date" defaultValue={date} />
             {items.some(x => x.priority) ? (
               <Select
+                style={{ width: 'auto' }}
                 defaultValue={priority}
                 id="reqpriority"
                 aria-label={L('Priority', 'الأولوية')}
-                style={{ width: 'auto' }}
               >
                 <option value="">{L('Any priority', 'أي أولوية')}</option>
                 {[...new Set(items.map(x => x.priority).filter(Boolean))].map((v, i) => (
@@ -522,7 +522,7 @@ export function sacraments(tab = '', below = null) {
                     x.mark || ''
                   )}
                   {x.ref ? (
-                    <small className="t-caption dim mono" style={{ display: 'block' }} dir="ltr">
+                    <small className="t-caption dim mono u-block" dir="ltr">
                       {x.ref}
                     </small>
                   ) : (
@@ -542,7 +542,7 @@ export function sacraments(tab = '', below = null) {
                 ),
                 <b>{x.next}</b>,
                 x.owner,
-                <span className="row" style={{ gap: '6px' }}>
+                <span className="row u-gap-8">
                   {x.portalId ? (
                     <button className="btn btn-secondary btn-dense" data-act={`portal-compare:${x.portalId}`}>
                       {L('Review', 'مراجعة')}
@@ -644,7 +644,7 @@ export function sacraments(tab = '', below = null) {
                   {renderTable(items.filter(a => a.kind === kind))}
                 </Panel>
               ))}{' '}
-          <p className="t-caption dim" style={{ marginTop: '16px' }}>
+          <p className="t-caption dim u-mt-16">
             {L(
               'Baptism, chrismation, first Communion and marriage anniversaries come only from registered entries with a recorded celebration date, for the next 92 days. A person recorded as deceased gets none.',
               'تُؤخذ ذكريات المعمودية والميرون والمناولة الأولى والإكليل من القيود المسجَّلة التي لها تاريخ احتفال مدوَّن فقط، للأيام الـ92 القادمة. ولا ذكرى لمن سُجّل أنه متوفّى.'
@@ -709,21 +709,19 @@ export function sacraments(tab = '', below = null) {
               <>
                 <Status k={s.status} />
                 {(s.requirements || []).length ? (
-                  <small className="dim" style={{ display: 'block' }}>
+                  <small className="dim u-block">
                     {L('Checklist', 'اللائحة')} {s.requirements.filter(r => r.met).length}/{s.requirements.length}
                   </small>
                 ) : (
                   ''
                 )}
                 {s.pendingAmendment ? (
-                  <small className="dim" style={{ display: 'block' }}>
-                    {L('Change awaiting the priest', 'تعديل بانتظار الكاهن')}
-                  </small>
+                  <small className="dim u-block">{L('Change awaiting the priest', 'تعديل بانتظار الكاهن')}</small>
                 ) : (
                   ''
                 )}
               </>,
-              <span className="row" style={{ gap: '8px' }}>
+              <span className="row u-gap-8">
                 <a className="btn btn-secondary btn-dense" href={`#/certificate/${s.id}`}>
                   {L('View', 'عرض')}
                 </a>
@@ -987,7 +985,7 @@ sacraments.mount = host => {
             <C.Field label={L('What is being recorded?', 'ما الذي يُسجَّل؟')} id="srq_other_kind" req={true} />
           </div>
           {/* several people: from People, and anyone not listed yet */}
-          <div id="srq-group" className="stack" style={{ gap: '12px' }}>
+          <div id="srq-group" className="stack u-gap-12">
             <PeopleSearch
               id="srq_people"
               label={L('People receiving it, from People', 'الأشخاص الذين سيقبلونه، من المسجّلين')}
@@ -997,14 +995,14 @@ sacraments.mount = host => {
               )}
               search={searchCandidates}
             />
-            <div id="srq-new-rows" className="stack" style={{ gap: '10px' }}></div>
+            <div id="srq-new-rows" className="stack u-gap-12"></div>
             <button type="button" className="btn btn-secondary" id="srq-add-row">
               {L('Add someone not in People', 'إضافة شخص غير مسجّل')}
             </button>
           </div>{' '}
           {/* a marriage: the two spouses */}
           <div id="srq-couple" hidden className="stack" style={{ gap: '14px' }}>
-            <fieldset className="stack" style={{ gap: '10px' }}>
+            <fieldset className="stack u-gap-12">
               <legend className="label">{L('First spouse', 'الزوج الأوّل')}</legend>
               <PeopleSearch id="srq_spouse1" label={L('From People', 'من المسجّلين')} search={searchCandidates} />
               <C.Field
@@ -1013,7 +1011,7 @@ sacraments.mount = host => {
               />
               {religion('srq_spouse1_rel', L('Church or religion', 'الكنيسة أو الديانة'))}
             </fieldset>
-            <fieldset className="stack" style={{ gap: '10px' }}>
+            <fieldset className="stack u-gap-12">
               <legend className="label">{L('Second spouse', 'الزوج الثاني')}</legend>
               <PeopleSearch id="srq_spouse" label={L('From People', 'من المسجّلين')} search={searchCandidates} />
               <C.Field

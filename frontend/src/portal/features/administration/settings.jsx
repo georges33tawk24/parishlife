@@ -84,7 +84,7 @@ const Modules = () => {
   return (
     <Panel title={L('Modules', 'الوحدات')}>
       {MODULES.map(([key, en, ar]) => (
-        <div key={key} className="listrow" style={{ paddingInline: 0 }}>
+        <div key={key} className="listrow u-px-0">
           <span className="grow">{L(en, ar)}</span>
           <Pill
             label={active.has(key) ? L('On', 'مفعّلة') : L('Off', 'متوقفة')}

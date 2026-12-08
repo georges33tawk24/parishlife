@@ -221,7 +221,7 @@ function Editor({ initial, onContent }) {
       <p className="help-error" role="alert">
         {error}
       </p>
-      <div className="row" style={{ gap: '10px' }}>
+      <div className="row u-gap-12">
         <button
           type="button"
           className="btn btn-secondary"

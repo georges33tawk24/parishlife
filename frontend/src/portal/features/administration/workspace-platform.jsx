@@ -10,7 +10,7 @@
    Main members: Platform (the tab), accountStatus (the suspend/reinstate form, also used by the people list), superAdmin,
    deleteAccount and PlatformAccounts. */
 import { useState } from 'react';
-import { Pill, openDrawer, toast, ListSkeleton } from '../../ui/ui.jsx';
+import { Pill, openDrawer, toast, ListSkeleton, Table } from '../../ui/ui.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { Select } from '../../ui/components.jsx';
 import { session } from '../../model/api.js';
@@ -198,100 +198,85 @@ function PlatformAccounts() {
       <Loading state={state} />
       {state.data && !rows.length ? <p>{L('No account matches.', 'لا حساب مطابق.')}</p> : null}
       {rows.length ? (
-        <div className="tablewrap">
-          <div className="tablescroll">
-            <table className="tbl acct-table">
-              <thead>
-                <tr>
-                  <th>{L('Account', 'الحساب')}</th>
-                  <th className="shrink">{L('Status', 'الحالة')}</th>
-                  <th>{L('Checks', 'التحقق')}</th>
-                  <th>{L('Reference', 'المرجع')}</th>
-                  <th className="shrink" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(a => {
-                  const [label, tone] = ACCOUNT_STATUS[a.status] || [a.status, ''];
-                  const mine = a.accountId === me;
-                  const changeable = !a.platformOperator && !mine && a.status !== 'Pending';
-                  const deletable = !a.platformOperator && !mine && !verified(a);
-                  return (
-                    <tr
-                      key={a.accountId}
-                      data-account={a.accountId}
-                      className={a.platformOperator ? 'is-operator' : ''}
+        <Table
+          id="platform-accounts"
+          className="acct-table"
+          cols={[
+            { label: L('Account', 'الحساب') },
+            { label: L('Status', 'الحالة'), cls: 'shrink' },
+            { label: L('Checks', 'التحقق') },
+            { label: L('Reference', 'المرجع') },
+            { label: '', cls: 'shrink' }
+          ]}
+          rows={rows.map(a => {
+            const [label, tone] = ACCOUNT_STATUS[a.status] || [a.status, ''];
+            const mine = a.accountId === me;
+            const changeable = !a.platformOperator && !mine && a.status !== 'Pending';
+            const deletable = !a.platformOperator && !mine && !verified(a);
+            return {
+              key: a.accountId,
+              cls: a.platformOperator ? 'is-operator' : '',
+              props: { 'data-account': a.accountId },
+              cells: [
+                <>
+                  <b>{a.displayName || a.userName}</b>
+                  {a.platformOperator ? <span className="acct-role">{L('Super admin', 'مشرف عام')}</span> : null}
+                  <small className="acct-sub">
+                    {a.email || a.userName}
+                    {a.email && a.userName && a.userName.toLowerCase() !== a.email.toLowerCase()
+                      ? ` · ${a.userName}`
+                      : ''}
+                  </small>
+                  <small className="acct-sub">{`${L('Since', 'منذ')} ${shortDay(a.createdAt)}`}</small>
+                </>,
+                <Pill label={label} tone={tone} />,
+                <span className="acct-checks">
+                  <Mark on={verified(a)} icon="check" at={a.verifiedAt}>
+                    {verified(a) ? L('Verified', 'موثّق') : L('Not verified', 'غير موثّق')}
+                  </Mark>
+                  <Mark on={a.twoFactorEnabled} icon="shield" at={a.authenticatorEnabledAt}>
+                    {a.twoFactorEnabled ? L('Authenticator', 'المصادقة') : L('No authenticator', 'بلا مصادقة')}
+                  </Mark>
+                </span>,
+                <code className="acct-ref">{a.accountId}</code>,
+                <span className="row rows-actions acct-actions">
+                  <button className="btn btn-secondary btn-dense" onClick={() => historyDrawer(a, names)}>
+                    {L('History', 'السجل')}
+                  </button>
+                  {!mine && a.status === 'Active' ? (
+                    <button
+                      className="btn btn-secondary btn-dense"
+                      data-super-admin={a.accountId}
+                      onClick={() => superAdmin(a.accountId, state.reload).catch(fail)}
                     >
-                      <td>
-                        <b>{a.displayName || a.userName}</b>
-                        {a.platformOperator ? <span className="acct-role">{L('Super admin', 'مشرف عام')}</span> : null}
-                        <small className="acct-sub">
-                          {a.email || a.userName}
-                          {a.email && a.userName && a.userName.toLowerCase() !== a.email.toLowerCase()
-                            ? ` · ${a.userName}`
-                            : ''}
-                        </small>
-                        <small className="acct-sub">{`${L('Since', 'منذ')} ${shortDay(a.createdAt)}`}</small>
-                      </td>
-                      <td>
-                        <Pill label={label} tone={tone} />
-                      </td>
-                      <td>
-                        <span className="acct-checks">
-                          <Mark on={verified(a)} icon="check" at={a.verifiedAt}>
-                            {verified(a) ? L('Verified', 'موثّق') : L('Not verified', 'غير موثّق')}
-                          </Mark>
-                          <Mark on={a.twoFactorEnabled} icon="shield" at={a.authenticatorEnabledAt}>
-                            {a.twoFactorEnabled ? L('Authenticator', 'المصادقة') : L('No authenticator', 'بلا مصادقة')}
-                          </Mark>
-                        </span>
-                      </td>
-                      <td>
-                        <code className="acct-ref">{a.accountId}</code>
-                      </td>
-                      <td>
-                        <span className="row rows-actions acct-actions">
-                          <button className="btn btn-secondary btn-dense" onClick={() => historyDrawer(a, names)}>
-                            {L('History', 'السجل')}
-                          </button>
-                          {!mine && a.status === 'Active' ? (
-                            <button
-                              className="btn btn-secondary btn-dense"
-                              data-super-admin={a.accountId}
-                              onClick={() => superAdmin(a.accountId, state.reload).catch(fail)}
-                            >
-                              {a.platformOperator
-                                ? L('Remove super admin', 'إزالة المشرف العام')
-                                : L('Make super admin', 'تعيين مشرفاً عاماً')}
-                            </button>
-                          ) : null}
-                          {deletable ? (
-                            <button
-                              className="btn btn-danger btn-dense"
-                              data-account-delete={a.accountId}
-                              onClick={() => deleteAccount(a.accountId, state.reload).catch(fail)}
-                            >
-                              {L('Delete', 'حذف')}
-                            </button>
-                          ) : null}
-                          {changeable ? (
-                            <button
-                              className={'btn btn-dense ' + (a.status === 'Active' ? 'btn-danger' : 'btn-secondary')}
-                              data-account-status={a.accountId}
-                              onClick={() => accountStatus(a.accountId, state.reload).catch(fail)}
-                            >
-                              {a.status === 'Active' ? L('Suspend', 'تعليق') : L('Reinstate', 'إعادة التفعيل')}
-                            </button>
-                          ) : null}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                      {a.platformOperator
+                        ? L('Remove super admin', 'إزالة المشرف العام')
+                        : L('Make super admin', 'تعيين مشرفاً عاماً')}
+                    </button>
+                  ) : null}
+                  {deletable ? (
+                    <button
+                      className="btn btn-danger btn-dense"
+                      data-account-delete={a.accountId}
+                      onClick={() => deleteAccount(a.accountId, state.reload).catch(fail)}
+                    >
+                      {L('Delete', 'حذف')}
+                    </button>
+                  ) : null}
+                  {changeable ? (
+                    <button
+                      className={'btn btn-dense ' + (a.status === 'Active' ? 'btn-danger' : 'btn-secondary')}
+                      data-account-status={a.accountId}
+                      onClick={() => accountStatus(a.accountId, state.reload).catch(fail)}
+                    >
+                      {a.status === 'Active' ? L('Suspend', 'تعليق') : L('Reinstate', 'إعادة التفعيل')}
+                    </button>
+                  ) : null}
+                </span>
+              ]
+            };
+          })}
+        />
       ) : null}
       <p className="help acct-note">
         {L(

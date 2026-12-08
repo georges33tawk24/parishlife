@@ -42,13 +42,13 @@ export function setlistOpen(id) {
     body: s.items.map((mid, i) => {
       const m = D.MUSIC.find(x => x.id === mid);
       return m ? (
-        <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+        <div key={i} className="listrow u-px-0">
           <span className="mono dim" style={{ width: '22px' }}>
             {i + 1}
           </span>
           <span className="grow">
             <b>{m.title}</b>{' '}
-            <small style={{ fontFamily: 'var(--arabic)' }}>
+            <small className="u-arabic">
               {m.ar} · {m.key}
             </small>
           </span>{' '}
@@ -65,7 +65,7 @@ export function setlistOpen(id) {
         <button className="btn btn-secondary" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
-        <button className="btn btn-primary" id="sl_print" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="sl_print">
           <Icon name="print" size={16} />
           {L('Print choir folder', 'طباعة ملف الجوقة')}
         </button>
@@ -108,7 +108,7 @@ export function sheetOpen(id) {
             'اختر عدة متطوعين ثم احفظ. إزالة علامة متطوع مسمّى تُخرجه من اللائحة.'
           )}
         </p>{' '}
-        <div className="choice-grid" style={{ marginTop: '14px' }}>
+        <div className="choice-grid u-mt-12">
           {D.VOLUNTEERS.map(v => D.person(v.p))
             .filter(Boolean)
             .map((p, i) => (
@@ -134,7 +134,7 @@ export function sheetOpen(id) {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="sh_save" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="sh_save">
           {L('Save participants', 'حفظ المشاركين')}
         </button>
       </>
@@ -168,7 +168,7 @@ export function textEdit({ title, label, value, onSave, max = 400, help = '', ph
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
-        <button className="btn btn-primary" id="txok" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="txok">
           {L('Save', 'حفظ')}
         </button>
       </>

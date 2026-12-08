@@ -21,7 +21,7 @@ export function notices() {
   };
   const rows = nodesOr(
     NOTICES.map(n => (
-      <div key={n.id} className="listrow" style={{ alignItems: 'flex-start' }}>
+      <div key={n.id} className="listrow u-top">
         <span className="grow">
           <b dir="auto">{L(n.title, n.ar)}</b>{' '}
           <small>
@@ -95,7 +95,7 @@ export function notices() {
               EVENTS.filter(m => m.kind === 'mass' && m.d >= new Date().toISOString().slice(0, 10))
                 .slice(0, 8)
                 .map((m, i) => (
-                  <div key={i} className="listrow" style={{ paddingInline: 0 }}>
+                  <div key={i} className="listrow u-px-0">
                     <span className="mono dim" style={{ width: '94px', flex: 'none' }}>
                       {m.d} · {m.t}
                     </span>{' '}
@@ -116,8 +116,7 @@ export function notices() {
               )}
             </p>{' '}
             <a
-              className="btn btn-secondary"
-              style={{ marginTop: '12px' }}
+              className="btn btn-secondary u-mt-12"
               href={`public.html?parish=${encodeURIComponent(session.parishId || '')}`}
               target="_blank"
               rel="noopener"
@@ -192,7 +191,7 @@ notices.mount = host => {
           <button className="btn btn-secondary" data-close="">
             {L('Close', 'إغلاق')}
           </button>
-          <button className="btn btn-primary" id="bulletin-print" style={{ marginInlineStart: 'auto' }}>
+          <button className="btn btn-primary u-push" id="bulletin-print">
             {L('Print', 'طباعة')}
           </button>
         </>
@@ -229,8 +228,7 @@ notices.mount = host => {
                   {L('Weekly bulletin', 'النشرة الأسبوعية')} · {from} – {through}
                 </div>
               </div>{' '}
-              {intro ? <p style={{ marginTop: '18px', whiteSpace: 'pre-wrap' }}>{intro}</p> : ''}{' '}
-              <h4>{L('Masses', 'القداديس')}</h4>
+              {intro ? <p className="u-mt-16 u-pre">{intro}</p> : ''} <h4>{L('Masses', 'القداديس')}</h4>
               {nodesOr(
                 masses.map((m, i) => (
                   <div key={i} className="listrow">

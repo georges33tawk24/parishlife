@@ -151,7 +151,7 @@ export function checkin(tab = '') {
               'لا يُسلَّم من لا يغادر بمفرده إلا لشخص من هذه اللائحة بعد التحقّق من هويته.'
             )}
           />{' '}
-          <div className="stack" style={{ gap: '16px', marginTop: '16px' }}>
+          <div className="stack u-gap-16 u-mt-16">
             {people.length ? (
               people.map(r => {
                 const v = PICKUP[r.id] || { approved: [], independent: false, canEdit: false };
@@ -159,7 +159,7 @@ export function checkin(tab = '') {
                   <section key={r.id} className="panel">
                     <div className="panel-h">
                       <Who p={registrantName(r)} />
-                      <span style={{ marginInlineStart: 'auto' }} />{' '}
+                      <span className="u-push" />{' '}
                       {r.pickupCodeRequired ? (
                         <Pill label={L('Pickup code required', 'رمز الاستلام مطلوب')} tone="info" />
                       ) : null}{' '}
@@ -172,11 +172,9 @@ export function checkin(tab = '') {
                       )}
                     </div>{' '}
                     <div className="panel-b">
-                      <div className="ac-group" style={{ paddingInline: 0 }}>
-                        {L('Approved to collect', 'مفوَّضون بالاستلام')}
-                      </div>{' '}
+                      <div className="ac-group u-px-0">{L('Approved to collect', 'مفوَّضون بالاستلام')}</div>{' '}
                       {v.approved.map(c => (
-                        <div key={c.id} className="listrow" style={{ paddingInline: 0 }}>
+                        <div key={c.id} className="listrow u-px-0">
                           <span className="grow">
                             <b>{c.name}</b>
                             {c.evidence ? <small>{c.evidence}</small> : null}
@@ -191,11 +189,7 @@ export function checkin(tab = '') {
                         </div>
                       ))}{' '}
                       {v.canEdit ? (
-                        <button
-                          className="btn btn-secondary btn-dense"
-                          style={{ marginTop: '12px' }}
-                          data-collectors={r.id}
-                        >
+                        <button className="btn btn-secondary btn-dense u-mt-12" data-collectors={r.id}>
                           <Icon name="plus" size={15} />
                           {L('Edit authorised people', 'تعديل المفوَّضين')}
                         </button>
@@ -208,7 +202,7 @@ export function checkin(tab = '') {
               <p className="help">{L('No confirmed participants at this event.', 'لا مشتركون مؤكّدون في هذا الحدث.')}</p>
             )}
           </div>{' '}
-          <p className="t-caption dim" style={{ marginTop: '14px' }}>
+          <p className="t-caption dim u-mt-12">
             {L(
               'Pickup codes are issued by the office and entered at checkout; the door never sees them. The API has no do-not-release entries, so none are shown.',
               'يُصدر المكتب رموز الاستلام وتُدخل عند الخروج؛ لا يراها الباب. لا يوفّر الخادم قيوداً بعدم التسليم، لذلك لا تُعرض.'
@@ -230,11 +224,11 @@ export function checkin(tab = '') {
               'يتطلّب التقرير صلاحية تسجيل الحوادث. بعد الحفظ لا يقرؤه إلا المكلّفون بالحوادث، ولهم وحدهم تظهر هذه اللائحة.'
             )}
           />{' '}
-          <button className="btn btn-primary" style={{ marginTop: '14px' }} data-incident="">
+          <button className="btn btn-primary u-mt-12" data-incident="">
             {L('Report an incident', 'الإبلاغ عن حادث')}
           </button>
           {(session.incidents || []).length ? (
-            <div style={{ marginTop: '16px' }}>
+            <div className="u-mt-16">
               <Panel title={L('Incidents at this event', 'حوادث هذا الحدث')} tight={true}>
                 {session.incidents.map(i => (
                   <div key={i.id} className="listrow">
@@ -266,7 +260,7 @@ export function checkin(tab = '') {
               L('Recorded present participants for this event only.', 'المشتركون المسجَّل حضورهم في هذا الحدث فقط.')
             }
           />{' '}
-          <div style={{ marginTop: '16px' }}>
+          <div className="u-mt-16">
             <Panel title={L('Present participants', 'المشتركون الحاضرون')} tight={true}>
               <Table
                 cols={[{ label: L('Participant', 'المشترك') }, { label: L('Arrived', 'وقت الوصول'), cls: 'shrink' }]}
@@ -277,13 +271,13 @@ export function checkin(tab = '') {
               />
             </Panel>
           </div>
-          <p className="t-caption dim" style={{ marginTop: '12px' }}>
+          <p className="t-caption dim u-mt-12">
             {session.asOf ? `${L('As of', 'حتى')} ${new Date(session.asOf).toLocaleTimeString()} · ` : ''}
             {L('Muster point', 'نقطة التجمّع')}: {L(evac.muster, evac.musterAr || evac.muster) || '—'} ·{' '}
             {L('Emergency messages are not connected.', 'رسائل الطوارئ غير موصولة.')}
           </p>
           {openCall ? (
-            <div style={{ marginTop: '16px' }}>
+            <div className="u-mt-16">
               <Panel
                 title={`${L('Roll call', 'التفقّد')} · ${openCall.accounted} / ${openCall.total} ${L('accounted for', 'تمّ تفقّدهم')}`}
                 tight={true}
@@ -304,16 +298,16 @@ export function checkin(tab = '') {
                   </div>
                 ))}
               </Panel>
-              <button className="btn btn-secondary" style={{ marginTop: '12px' }} data-close-rollcall="">
+              <button className="btn btn-secondary u-mt-12" data-close-rollcall="">
                 {L('Close roll call', 'إنهاء التفقّد')}
               </button>
             </div>
           ) : (
-            <button className="btn btn-primary" style={{ marginTop: '14px' }} data-start-rollcall="">
+            <button className="btn btn-primary u-mt-12" data-start-rollcall="">
               {L('Start roll call', 'بدء التفقّد')}
             </button>
           )}{' '}
-          <p className="t-caption dim" style={{ marginTop: '8px' }}>
+          <p className="t-caption dim u-mt-8">
             {L(
               'A roll call lists participants recorded present when it starts and what operators marked; it is not a census of the building.',
               'يضمّ التفقّد المشتركين المسجَّل حضورهم عند بدئه وما علّمه المشغّلون؛ ليس إحصاءً للمبنى.'
@@ -322,7 +316,7 @@ export function checkin(tab = '') {
               ? ` ${L('Closed roll calls', 'تفقّدات منتهية')}: ${evac.rollCalls.filter(c => c.status === 'Closed').length}`
               : ''}
           </p>
-          <button className="btn btn-secondary" style={{ marginTop: '14px' }} data-act="print">
+          <button className="btn btn-secondary u-mt-12" data-act="print">
             <Icon name="print" size={17} />
             {L('Print event roster', 'طباعة لائحة الحدث')}
           </button>

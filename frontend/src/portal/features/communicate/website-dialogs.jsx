@@ -172,7 +172,7 @@ function SectionEditor({ portalKey, apiKey }) {
       <p className="help-error" role="alert">
         {error}
       </p>
-      <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+      <div className="row u-gap-8 u-wrap">
         {!waiting ? (
           <>
             <button className="btn btn-secondary" disabled={busy} onClick={() => setMessage('draft')}>
@@ -239,7 +239,7 @@ function Decision({ p }) {
   });
   return (
     <form onSubmit={submit}>
-      <p dir="auto" style={{ whiteSpace: 'pre-wrap' }}>
+      <p className="u-pre" dir="auto">
         {p.body}
       </p>
       <label className="formrow">

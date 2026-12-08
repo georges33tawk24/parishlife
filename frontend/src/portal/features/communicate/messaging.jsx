@@ -137,7 +137,7 @@ function AutomationsTab() {
             cells: [
               <span>
                 <b>{L(a.name, a.nameAr || a.name)}</b>
-                <small style={{ display: 'block' }} className="dim">
+                <small className="dim u-block">
                   {(TEMPLATES.find(x => x.id === a.templateId)?.name || L('A template', 'قالب')) +
                     ' · ' +
                     (a.recurrence === 'Monthly' ? L('every month', 'كل شهر') : L('every week', 'كل أسبوع'))}
@@ -148,7 +148,7 @@ function AutomationsTab() {
                       )
                     : ''}
                 </small>
-                {a.statusReason ? <small style={{ display: 'block' }}>{a.statusReason}</small> : null}
+                {a.statusReason ? <small className="u-block">{a.statusReason}</small> : null}
               </span>,
               <span className="dim mono" dir="ltr">
                 {a.status === 'Active' ? new Date(a.nextRunAt).toLocaleString() : '—'}
@@ -158,7 +158,7 @@ function AutomationsTab() {
                 label={L(...(STATUS[a.status] || [a.status, a.status]))}
                 tone={a.status === 'Active' ? 'success' : 'warning'}
               />,
-              <span className="row" style={{ gap: '6px' }}>
+              <span className="row u-gap-8">
                 {a.status !== 'Ended' ? (
                   <button
                     className="btn btn-secondary btn-dense"
@@ -282,7 +282,7 @@ export function messaging(tab = '') {
                 <span>
                   {L(item.trigger, item.triggerAr || item.trigger)}
                   {!automation && item.action ? (
-                    <small style={{ display: 'block' }}>{L(item.action, item.actionAr || item.action)}</small>
+                    <small className="u-block">{L(item.action, item.actionAr || item.action)}</small>
                   ) : (
                     ''
                   )}
@@ -379,7 +379,7 @@ export function messaging(tab = '') {
                           ? L('Retired', 'متوقف')
                           : L('Draft', 'مسودة')}
                     </small>
-                    <div className="row" style={{ gap: '6px', flexWrap: 'wrap' }}>
+                    <div className="row u-gap-8 u-wrap">
                       {tp.status === 'draft' ? (
                         <>
                           <button className="btn btn-secondary btn-dense" onClick={() => templateForm(tp)}>
@@ -421,7 +421,7 @@ export function messaging(tab = '') {
               )}
             />
           )}
-          <p className="t-caption dim" style={{ marginTop: '16px' }}>
+          <p className="t-caption dim u-mt-16">
             {L(
               'A poster is made from a template’s subject: fill in the date and place, then download it. The file is not sent anywhere.',
               'يُصنع الملصق من موضوع القالب: املأ التاريخ والمكان ثم نزّله. لا يُرسل الملف إلى أي جهة.'
@@ -434,7 +434,7 @@ export function messaging(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }} className="grid g2">
+        <div className="grid g2 u-mt-16">
           <Panel title={L('Available now', 'المتاح الآن')}>
             <p>
               {L(
@@ -442,7 +442,7 @@ export function messaging(tab = '') {
                 'يرسل ParishLife رسائل داخل التطبيق إلى حسابات محدّدة وينشر مستجدات المجموعات والرعية للأعضاء المخوّلين.'
               )}
             </p>{' '}
-            <a className="btn btn-secondary btn-dense" style={{ marginTop: '12px' }} href="#/memberhub">
+            <a className="btn btn-secondary btn-dense u-mt-12" href="#/memberhub">
               {L('Review in-app communication', 'مراجعة التواصل داخل التطبيق')}
             </a>
           </Panel>{' '}
@@ -475,7 +475,7 @@ export function messaging(tab = '') {
         {m.when ? fmtDate(m.when.slice(0, 10)) : '—'}
       </span>,
       <BroadcastStatus m={m} />,
-      <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+      <span className="row u-gap-8 u-end">
         {m.status === 'draft' ? (
           <button className="btn btn-secondary btn-dense" onClick={() => broadcastForm(m)}>
             {L('Edit', 'تعديل')}
@@ -515,11 +515,11 @@ export function messaging(tab = '') {
     ],
     detail: (
       <div className="stack" style={{ padding: '4px 0' }}>
-        <div style={{ whiteSpace: 'pre-wrap' }} dir="auto">
+        <div className="u-pre" dir="auto">
           {m.body}
         </div>
         {m.titleAr ? (
-          <div style={{ whiteSpace: 'pre-wrap' }} dir="rtl">
+          <div className="u-pre" dir="rtl">
             <b>{m.titleAr}</b>
             {'\n'}
             {m.arabicBody}

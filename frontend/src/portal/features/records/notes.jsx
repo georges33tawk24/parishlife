@@ -166,7 +166,7 @@ export function notes() {
           <span className="v">{counts.pinned}</span>
         </div>
       </div>{' '}
-      <div className="toolbar pastoral-tools" style={{ marginBottom: '14px' }}>
+      <div className="toolbar pastoral-tools u-mb-12">
         <input
           className="input"
           id="note-search"
@@ -372,7 +372,7 @@ export function openPastoralForm(item = null, type = 'note', initialPerson = nul
         ) : (
           ''
         )}{' '}
-        <button className="btn btn-secondary" data-close="" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-secondary u-push" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>{' '}
         <button className="btn btn-primary" id="pastoral-save">

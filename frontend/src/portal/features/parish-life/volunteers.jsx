@@ -232,7 +232,7 @@ export function volunteers(tab = '') {
                     <span className="dimmer">—</span>
                   ),
                   <span className="num">{v.hours}</span>,
-                  <span className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                  <span className="row u-gap-8 u-end">
                     <button className="btn btn-secondary btn-dense" data-vol={v.p}>
                       {L('Open', 'فتح')}
                     </button>
@@ -252,7 +252,7 @@ export function volunteers(tab = '') {
               }
             />
           </div>{' '}
-          <p className="t-caption dim" style={{ marginTop: '16px' }}>
+          <p className="t-caption dim u-mt-16">
             {L(
               'A high load is flagged for a human to look at. ParishLife does not diagnose burnout and never penalises anyone automatically.',
               'يُعلَّم العبء المرتفع لينظر فيه إنسان. ولا يشخّص «حياة الرعية» الإنهاك ولا يعاقب أحداً تلقائياً.'
@@ -267,7 +267,7 @@ export function volunteers(tab = '') {
         {head}
         <div className="tabbody">
           <div className="toolbar">
-            <button className="btn btn-secondary" data-act="rec-new:sheet" style={{ marginInlineStart: 'auto' }}>
+            <button className="btn btn-secondary u-push" data-act="rec-new:sheet">
               <Icon name="plus" size={17} />
               {L('New sign-up sheet', 'لائحة تطوّع جديدة')}
             </button>
@@ -287,7 +287,7 @@ export function volunteers(tab = '') {
           {SIGNUP_SHEETS.map((s, i) => (
             <section key={i} className="panel">
               <div className="panel-b">
-                <div className="row" style={{ gap: '12px', flexWrap: 'wrap' }}>
+                <div className="row u-gap-12 u-wrap">
                   <div style={{ flex: 1, minWidth: '200px' }}>
                     <b style={{ font: '600 15px/21px var(--sans)' }}>{L(s.what, s.whatAr)}</b>{' '}
                     <div className="t-caption dim" style={{ marginTop: '3px' }}>
@@ -301,18 +301,14 @@ export function volunteers(tab = '') {
                   )}
                   {CR.recBtn('sheet', s.id)}
                 </div>{' '}
-                <span className="meter" style={{ marginTop: '12px' }}>
+                <span className="meter u-mt-12">
                   <i style={css(`width:${Math.round((s.taken / s.slots) * 100)}%`)} />
                 </span>{' '}
-                <div className="row" style={{ gap: '8px', marginTop: '14px' }}>
+                <div className="row u-gap-8 u-mt-12">
                   <span className="t-caption dim">
                     {s.taken} / {s.slots} {L('places taken', 'مركزاً مأخوذاً')}
                   </span>{' '}
-                  <button
-                    className="btn btn-secondary btn-dense"
-                    style={{ marginInlineStart: 'auto' }}
-                    data-act={`sheet-open:${s.id}`}
-                  >
+                  <button className="btn btn-secondary btn-dense u-push" data-act={`sheet-open:${s.id}`}>
                     {L('Manage participants', 'إدارة المشاركين')}
                   </button>{' '}
                   <button className="btn btn-primary btn-dense" data-act={`sheet-open:${s.id}`}>
@@ -329,7 +325,7 @@ export function volunteers(tab = '') {
     return (
       <>
         {head}
-        <div style={{ marginTop: '20px' }} className="splitview">
+        <div className="splitview u-mt-16">
           <Panel title={L('Service hours, this year', 'ساعات الخدمة، هذه السنة')}>
             <C.BarChart
               rows={VOLUNTEERS.map(v => ({
@@ -342,13 +338,13 @@ export function volunteers(tab = '') {
           </Panel>{' '}
           <div className="sidecol">
             <Panel title={L('Recognition', 'التقدير')}>
-              <p className="t-body dim" style={{ fontSize: '14px' }}>
+              <p className="t-body dim u-small">
                 {L(
                   'Optional and never automatic. A parish can thank people; ParishLife will not rank them.',
                   'اختياري وغير تلقائي أبداً. تستطيع الرعية أن تشكر؛ ولن يرتّب «حياة الرعية» أحداً.'
                 )}
               </p>{' '}
-              <button className="btn btn-secondary btn-dense" style={{ marginTop: '12px' }} data-act="print">
+              <button className="btn btn-secondary btn-dense u-mt-12" data-act="print">
                 {L('Print thank-you cards', 'طباعة بطاقات شكر')}
               </button>
             </Panel>
@@ -635,7 +631,7 @@ function placeForm() {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>
-        <button className="btn btn-primary" id="vp_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="vp_go">
           {L('Add the place', 'إضافة المركز')}
         </button>
       </>
@@ -739,7 +735,7 @@ function assignForm(placeId = '') {
         <button className="btn btn-secondary" data-close="">
           {L('Cancel', 'إلغاء')}
         </button>
-        <button className="btn btn-primary" id="va_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-primary u-push" id="va_go">
           {L('Assign', 'إسناد')}
         </button>
       </>
@@ -798,7 +794,7 @@ function removeForm(s, a) {
         <button className="btn btn-secondary" data-close="">
           {L('Keep them', 'إبقاؤه')}
         </button>
-        <button className="btn btn-danger" id="vr_go" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-danger u-push" id="vr_go">
           {L('Remove', 'إزالة')}
         </button>
       </>
@@ -963,7 +959,7 @@ function volDrawer(id) {
             )}
           />
         )}{' '}
-        <p className="t-caption dim" style={{ marginTop: '14px' }}>
+        <p className="t-caption dim u-mt-12">
           {L(
             'Who may see this documentation is controlled separately from who may schedule the team.',
             'من يرى هذه المستندات يُضبط بمعزل عمّن يجدول الفريق.'
@@ -977,7 +973,7 @@ function volDrawer(id) {
           <Icon name="trash" size={16} />
           {L('Remove', 'إزالة')}
         </button>{' '}
-        <button className="btn btn-secondary" data-close="" style={{ marginInlineStart: 'auto' }}>
+        <button className="btn btn-secondary u-push" data-close="">
           {L('Close', 'إغلاق')}
         </button>{' '}
         <button className="btn btn-primary" data-act={`vol-edit:${id}`}>

@@ -226,7 +226,7 @@ export function openRun(id) {
             </div>
           ))}
         </dl>
-        <div className="row" style={{ gap: '8px', marginTop: '16px' }}>
+        <div className="row u-gap-8 u-mt-16">
           {r.status === 'InProgress' ? (
             <button className="btn btn-primary" data-run-step="" onClick={step}>
               {L('Record step', 'تسجيل الخطوة')}
@@ -397,7 +397,7 @@ function Builder() {
         </div>
         <Panel title={L('Fields', 'الحقول')}>
           {draft.fields.map((f, i) => (
-            <div key={f.key} className="listrow" style={{ paddingInline: 0 }}>
+            <div key={f.key} className="listrow u-px-0">
               <span className="grow">
                 <b>
                   {f.label}
@@ -505,7 +505,7 @@ function Builder() {
             {L('Add rule', 'إضافة قاعدة')}
           </button>
         </Panel>
-        <div className="row" style={{ gap: '8px' }}>
+        <div className="row u-gap-8">
           <button className="btn btn-secondary" data-save-draft="" onClick={() => saveDraft(false)}>
             {L('Save draft', 'حفظ المسوّدة')}
           </button>
@@ -608,7 +608,7 @@ function FormsPage({ tab }) {
         </Panel>
         <Panel title={L('Run mode', 'نمط التشغيل')}>
           {WORKFLOWS.map(w => (
-            <div key={w.id} className="listrow" style={{ paddingInline: 0 }}>
+            <div key={w.id} className="listrow u-px-0">
               <span className="grow">
                 <b>{w.name}</b>
                 <small>
@@ -636,7 +636,7 @@ function FormsPage({ tab }) {
         {WORKFLOWS.map(w => (
           <section key={w.id} className="panel" data-workflow={w.id}>
             <div className="panel-b">
-              <div className="row" style={{ gap: '10px' }}>
+              <div className="row u-gap-12">
                 <b className="grow">{w.name}</b>
                 {w.mode !== 'Open' ? <Pill label={MODES[w.mode]} tone="warning" /> : null}
                 <span className={`badge ${w.open ? '' : 'badge-quiet'}`}>{w.open}</span>
@@ -649,7 +649,7 @@ function FormsPage({ tab }) {
                   </li>
                 ))}
               </ol>
-              <div className="row" style={{ gap: '8px', marginTop: '12px' }}>
+              <div className="row u-gap-8 u-mt-12">
                 <button
                   className="btn btn-primary btn-dense"
                   data-start={w.id}
