@@ -942,7 +942,7 @@ export function Auth({ enter, error = '', onLanguage }) {
                       type="button"
                       className="auth-provider"
                       data-passkey
-                      aria-label={t('Sign in with a passkey', 'الدخول بمفتاح مرور')}
+                      aria-label={t('Sign in with a passkey', 'الدخول باستخدام مفتاح مرور')}
                       disabled={busy.passkey || busy.provider}
                       onClick={signInWithKey}
                     >

@@ -63,7 +63,12 @@ export function CalendarView({ events, state, onOpen, onPeriod, printTitle = '' 
       ? `${p.start.toLocaleDateString(locale)} – ${p.end.toLocaleDateString(locale)}`
       : p.start.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const longDate = key =>
-    new Date(key + 'T12:00:00').toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+    // Western digits in the spoken label, matching the day number shown on the button (axe label-content-name-mismatch).
+    new Date(key + 'T12:00:00').toLocaleDateString(isAr() ? 'ar-LB-u-nu-latn' : locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long'
+    });
   const query = (state.query || '').toLocaleLowerCase();
   const items = events
     .filter(
