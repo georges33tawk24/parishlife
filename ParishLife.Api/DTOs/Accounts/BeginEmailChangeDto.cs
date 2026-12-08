@@ -14,7 +14,7 @@ public class BeginEmailChangeDto
     [Required, EmailAddress, StringLength(254)]
     public string NewEmail { get; set; } = string.Empty;
 
-    [Required, StringLength(200)]
+    [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 
     [StringLength(12, MinimumLength = 6)]

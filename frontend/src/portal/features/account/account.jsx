@@ -349,7 +349,7 @@ export function AccountPage() {
             ) : null}
             <Reach />
             <Sessions />
-            <AccountData mfa={mfa} hasPassword={account.hasPassword !== false} />
+            <AccountData mfa={mfa} />
           </Panel>
         </div>
         <div data-signature="">

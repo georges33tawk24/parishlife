@@ -475,7 +475,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             issuer = new Issuer(OperatorAuthority + actor.AccountId, null);
         }
         var user = await proof.RequireMfaAsync(ct);
-        await proof.PasswordAsync(user, password);
+        await proof.PasswordOrFreshSignInAsync(user, password, ct);
         await proof.AuthenticatorAsync(user, code);
         return issuer;
     }

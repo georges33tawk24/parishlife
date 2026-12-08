@@ -4,6 +4,7 @@
 // unverified email creates nothing (not-verified); the only sign-in method cannot be unlinked; "Add a password" needs a provider
 // sign-in of this session within ten minutes, then the password signs in and unlinking is allowed; Microsoft redeems the code with
 // the managed-identity client assertion (no secret sent) and its email counts only under the personal-account / xms_edov rule.
+// A passwordless account turns on the authenticator with a sign-in of the session within fifteen minutes instead of a password.
 
 using System.Net;
 using System.Net.Http.Json;
@@ -144,6 +145,41 @@ public class ExternalSignUpTests
         // With a password the provider is no longer the only method, so unlinking (with the password as proof) is allowed.
         Assert.Equal("Applied", (await Read<AccountSecurityChangeDto>(await withPassword.PostAsJsonAsync("/api/auth/external/google/unlink",
             new UnlinkExternalLoginDto { OperationId = Guid.NewGuid(), CurrentPassword = NewPassword }))).Status);
+    }
+
+    // Owner, 8 December 2026: an account without a ParishLife password is never asked for one. Turning on the authenticator takes
+    // a sign-in of this session within fifteen minutes instead; a stale one is refused with a clear reason, and a fresh one works.
+    [Fact]
+    public async Task A_passwordless_account_turns_on_the_authenticator_with_a_fresh_sign_in_instead_of_a_password()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var clock = new ShiftedClock();
+        const string userinfo = """{"sub":"signup-subject-mfa","email":"mfa.passwordless@fixture.example","email_verified":true}""";
+        await using var factory = Google(f, userinfo, clock);
+        using var browser = factory.Client();
+        await Csrf(browser);
+        await RoundTripAsync(browser, "google", await browser.PostAsync("/api/auth/external/google/sign-up", Form(("returnTo", "portal"), ("ageConfirmed", "true"))));
+        await Csrf(browser);
+
+        clock.Offset = TimeSpan.FromMinutes(16);
+        Assert.Equal("fresh_sign_in_required", await Title(await browser.PostAsJsonAsync("/api/auth/mfa/enrollment",
+            new BeginMfaEnrollmentDto { OperationId = Guid.NewGuid() })));
+
+        using var fresh = factory.Client();
+        await Csrf(fresh);
+        await RoundTripAsync(fresh, "google", await fresh.PostAsync("/api/auth/external/google/sign-in", Form(("returnTo", "portal"))));
+        await Csrf(fresh);
+        var setup = await Read<MfaEnrollmentDto>(await fresh.PostAsJsonAsync("/api/auth/mfa/enrollment", new BeginMfaEnrollmentDto { OperationId = Guid.NewGuid() }));
+        Assert.StartsWith("otpauth://totp/ParishLife:", setup.AuthenticatorUri, StringComparison.Ordinal);
+        var codes = await Read<MfaRecoveryCodesDto>(await fresh.PostAsJsonAsync("/api/auth/mfa/enrollment/complete", new CompleteMfaEnrollmentDto
+        {
+            OperationId = Guid.NewGuid(), EnrollmentId = Guid.Parse(setup.EnrollmentId), Code = TestAuthenticator.Code(setup.SharedKey)
+        }));
+        Assert.True(codes.Enabled);
+        var account = (await f.Services.GetRequiredService<UserManager<ParishUser>>().FindByEmailAsync("mfa.passwordless@fixture.example"))!;
+        Assert.True(account.TwoFactorEnabled);
+        Assert.Null(account.PasswordHash);
     }
 
     [Fact]

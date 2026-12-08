@@ -1,8 +1,8 @@
 // Purpose: a person's own account closure and data copy (privacy page: "a copy of your data, deleting your account", by request).
 // Main functions: ExportAsync (the downloadable copy: account, sign-in methods without secrets, personal profile and each parish's own-data
 // view for the account's own linked person, plus personal notes and tasks; never another household member or a child) and CloseAsync.
-// CloseAsync: personal capacity only (no selected appointment, no recovery session), fresh proof (password, or a provider sign-in of this
-// session within ten minutes for an account without one, plus the authenticator code when the account has one) and the word CLOSE.
+// CloseAsync: personal capacity only (no selected appointment, no recovery session), fresh proof (password, or a Google, Microsoft or passkey sign-in of this
+// session within fifteen minutes for an account without one, plus the authenticator code when the account has one) and the word CLOSE.
 // One account-partition transaction anonymizes the account document (no email, username, password, authenticator, recovery codes,
 // passkeys or provider links; inactive; new security stamp, so every session ends at once) and removes the personal profile and drawn
 // signature; the sign-in aliases are then released so the address can be used again, and the encrypted personal notes are removed in
@@ -28,8 +28,8 @@ using Microsoft.AspNetCore.Identity;
 namespace ParishLife.Api.Services.Accounts;
 
 public class AccountClosureService(IRecordTransactions records, MfaAccountAccess proof, ParishUserManager users, IUserStore<ParishUser> store,
-    ICurrentActor actor, AccountSessionService sessions, AccountProfileService profiles, AccountRecordsService parishRecords,
-    PersonDataService personData, PersonalWorkspaceService workspace, IHttpContextAccessor context, TimeProvider clock,
+    ICurrentActor actor, AccountProfileService profiles, AccountRecordsService parishRecords,
+    PersonDataService personData, PersonalWorkspaceService workspace, TimeProvider clock,
     IParishDirectory parishDirectory, IParishRepository parishes, IPlatformDirectory platform, IStaffAppointmentDirectory appointments)
 {
     private static readonly string[] PersonalContent = ["personalWorkspaceItem", "personalWorkspaceRevision", "personalWorkspaceCommand"];
@@ -170,21 +170,8 @@ public class AccountClosureService(IRecordTransactions records, MfaAccountAccess
     }
 
     private async Task<ParishUser> ProveAsync(CloseAccountDto request, CancellationToken ct)
-    {
-        var user = await proof.CurrentAsync(ct);
-        if (user.PasswordHash is not null)
-            return await proof.FreshPersonalProofAsync(request.CurrentPassword, request.CurrentCode, ct);
-        // An account made by provider sign-up has no password: a provider sign-in of this very session stands in for it (as for "Add a password").
-        user = await PersonalAsync(ct);
-        var sid = context.HttpContext?.User.FindFirstValue("sid");
-        var session = sid is null ? null : await sessions.FindValidAsync(user.Id, sid, user.SecurityStamp!, ct);
-        if (session is not { AuthenticationMethod: "external" } || session.CreatedAt < clock.GetUtcNow() - AccountPasswordService.FreshExternalSignIn)
-            throw new DomainException("fresh_external_sign_in_required",
-                "Sign out, sign in again with Google or Microsoft, then close the account within 10 minutes.", FailureKind.Forbidden);
-        if (user.TwoFactorEnabled)
-            await proof.AuthenticatorAsync(user, request.CurrentCode);
-        return user;
-    }
+        // An account without a password proves itself by a fresh sign-in of this session instead (MfaAccountAccess.PasswordOrFreshSignInAsync).
+        => await proof.FreshPersonalProofAsync(request.CurrentPassword, request.CurrentCode, ct);
 
     // Encrypted personal notes and tasks with their history; at most 90 removals per transaction.
     private async Task RemovePersonalContentAsync(string accountId, CancellationToken ct)

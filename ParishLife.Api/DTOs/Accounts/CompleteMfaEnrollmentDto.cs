@@ -15,7 +15,6 @@ public class CompleteMfaEnrollmentDto
     [NotEmptyGuid]
     public Guid EnrollmentId { get; set; }
 
-    [Required]
     [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 

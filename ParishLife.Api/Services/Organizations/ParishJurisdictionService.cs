@@ -59,7 +59,7 @@ public class ParishJurisdictionService(IRecordTransactions records, IParishRepos
         try { bishop = (await bishops.RequireBishopAppointmentAsync(row.Value.ArchdioceseId, ct)).Value.Id; }
         catch (DomainException e) when (e.Kind is FailureKind.Forbidden or FailureKind.NotFound) { await platform.RequireOperatorAsync(ct); }
         var user = await proof.RequireMfaAsync(ct);
-        await proof.PasswordAsync(user, request.CurrentPassword);
+        await proof.PasswordOrFreshSignInAsync(user, request.CurrentPassword, ct);
         await proof.AuthenticatorAsync(user, request.CurrentCode);
         var operation = Operation.Create(request.OperationId, actor.AccountId,
             new { Kind = "jurisdiction.decide", ParishId = parishId, ProposalId = id, request.Version, request.Accept, request.Reason },
@@ -94,7 +94,7 @@ public class ParishJurisdictionService(IRecordTransactions records, IParishRepos
     {
         await platform.RequireOperatorAsync(ct);
         var user = await proof.RequireMfaAsync(ct);
-        await proof.PasswordAsync(user, request.CurrentPassword);
+        await proof.PasswordOrFreshSignInAsync(user, request.CurrentPassword, ct);
         await proof.AuthenticatorAsync(user, request.CurrentCode);
         var arch = Guard.Id(request.ArchdioceseId);
         var operation = Operation.Create(request.OperationId, actor.AccountId,

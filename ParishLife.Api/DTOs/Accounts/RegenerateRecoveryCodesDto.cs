@@ -12,7 +12,6 @@ public class RegenerateRecoveryCodesDto
     [NotEmptyGuid]
     public Guid OperationId { get; set; }
 
-    [Required]
     [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 

@@ -32,7 +32,7 @@ public class MfaSecurityService(IRecordTransactions records, MfaAccountAccess pr
     public async Task<MfaEnrollmentDto> BeginAsync(BeginMfaEnrollmentDto request, CancellationToken ct)
     {
         var user = await proof.CurrentAsync(ct);
-        await proof.PasswordAsync(user, request.CurrentPassword);
+        await proof.PasswordOrFreshSignInAsync(user, request.CurrentPassword, ct);
         var scope = MfaRecoveryService.Scope(user.Id);
         var id = Guard.Id(request.OperationId);
         var grant = await ReplacementProofAsync(user, request.CurrentCode, request.RecoveryRequestId?.ToString("N"), id, allowRebind: true, ct);
@@ -74,7 +74,7 @@ public class MfaSecurityService(IRecordTransactions records, MfaAccountAccess pr
     public async Task<MfaRecoveryCodesDto> CompleteAsync(CompleteMfaEnrollmentDto request, CancellationToken ct)
     {
         var user = await proof.CurrentAsync(ct);
-        await proof.PasswordAsync(user, request.CurrentPassword);
+        await proof.PasswordOrFreshSignInAsync(user, request.CurrentPassword, ct);
         var scope = MfaRecoveryService.Scope(user.Id);
         var id = Guard.Id(request.EnrollmentId);
         var operation = Operation.Create(request.OperationId, user.Id, new { Kind = "mfa.complete", EnrollmentId = id }, clock);
@@ -112,7 +112,7 @@ public class MfaSecurityService(IRecordTransactions records, MfaAccountAccess pr
     public async Task<MfaRecoveryCodesDto> RegenerateAsync(RegenerateRecoveryCodesDto request, CancellationToken ct)
     {
         var user = await proof.CurrentAsync(ct);
-        await proof.PasswordAsync(user, request.CurrentPassword);
+        await proof.PasswordOrFreshSignInAsync(user, request.CurrentPassword, ct);
         await proof.AuthenticatorAsync(user, request.CurrentCode);
         var scope = MfaRecoveryService.Scope(user.Id);
         var operation = Operation.Create(request.OperationId, user.Id, new { Kind = "mfa.codes.replace" }, clock);

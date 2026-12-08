@@ -23,7 +23,6 @@ public class DecideParishJurisdictionDto
     [StringLength(2000)]
     public string Reason { get; set; } = string.Empty;
 
-    [Required]
     [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 

@@ -281,3 +281,20 @@ video.att-media{cursor:auto;background:#000}
 .emoji-grid button{display:grid;place-items:center;block-size:34px;padding:0;border:0;border-radius:8px;background:none;font-size:20px;cursor:pointer}
 .emoji-grid button:hover,.emoji-grid button:focus-visible{background:var(--muted)}
 
+/* Two-factor setup (account-mfa.jsx, owner 8 December 2026): the four numbered steps, the QR code beside its
+   instructions, the key as a fallback, and the "sign in again" note for an account without a password. */
+.mfa-steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 16px;padding:0;list-style:none;font-size:14px;color:var(--text-3)}
+.mfa-steps li{display:flex;align-items:center;gap:8px}
+.mfa-step-n{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid var(--border);border-radius:50%;font-weight:700;font-size:13px}
+.mfa-steps .is-current{color:var(--text);font-weight:600}
+.mfa-steps .is-current .mfa-step-n{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
+.mfa-steps .is-done .mfa-step-n{border-color:var(--success);color:var(--success)}
+.mfa-scan{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:start;margin-bottom:18px}
+.mfa-qr{display:block;width:200px;height:200px;border:1px solid var(--border);border-radius:var(--r-input);background:#fff}
+.mfa-manual summary{cursor:pointer;font-weight:600;color:var(--primary)}
+.mfa-key{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.mfa-key code{font-size:16px;letter-spacing:.06em;word-break:break-all}
+.mfa-h{margin:6px 0 10px;font-size:16px}
+.mfa-success{margin:0 0 12px;padding:10px 14px;border-radius:var(--r-input);background:var(--success-subtle);color:var(--success-ink);font-weight:700}
+.proof-fresh{display:grid;gap:8px;justify-items:start}
+@media(max-width:560px){.mfa-scan{grid-template-columns:1fr}.mfa-qr{width:min(240px,100%);height:auto;aspect-ratio:1}}

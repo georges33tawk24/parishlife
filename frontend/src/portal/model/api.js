@@ -394,6 +394,7 @@ export async function loadSession() {
     email: account.email,
     username: account.username,
     verified: !!account.accountVerified,
+    hasPassword: account.hasPassword !== false,
     role: ['super_admin', 'diocesan_admin', 'bishop'].find(r => across.has(r)) || 'member',
     person_id: null
   };

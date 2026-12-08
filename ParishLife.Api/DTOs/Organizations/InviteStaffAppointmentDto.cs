@@ -70,7 +70,6 @@ public class InviteStaffAppointmentDto
 
     public Guid? EvidenceFileId { get; set; } = null;
 
-    [Required]
     [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 

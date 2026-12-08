@@ -17,7 +17,7 @@ public class ConfirmEmailChangeDto
     [Required, StringLength(12, MinimumLength = 6)]
     public string Code { get; set; } = string.Empty;
 
-    [Required, StringLength(200)]
+    [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 
     [StringLength(12, MinimumLength = 6)]

@@ -1,6 +1,6 @@
 /* Purpose: the forms that change how the signed-in account signs in: password and email, and the pieces the
    other security forms share.
-   Main members: ProofFields (the current password and, with two-factor, an authenticator code), proofOf,
+   Main members: ProofFields (the current password, or for an account without one FreshSignInNote, and with two-factor an authenticator code), proofOf,
    endSession (these changes sign every session out, this one included), changeAccountPassword, changeAccountEmail.
 
    ParishLife.Api asks for fresh proof before it changes a sign-in method, and ends all sessions afterwards
@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { changePassword, beginEmailChange, confirmEmailChange } from '../../model/account.js';
 import { t } from '../../../lib/i18n.js';
 import { openDrawer } from '../../ui/ui.jsx';
-import { ProofBox } from '../../ui/proof-box.jsx';
+import { ProofBox, FreshSignInNote, accountHasPassword } from '../../ui/proof-box.jsx';
 
 /* After a change that signed every session out: say why on the sign-in page. */
 export function endSession(message) {
@@ -26,10 +26,20 @@ export function ProofFields({ mfa, prefix = '' }) {
   const needsCode = mfa === null || mfa?.enabled;
   return (
     <ProofBox>
-      <label className="formrow">
-        <span className="label">{t('Current password', 'كلمة المرور الحالية')}</span>
-        <input className="input" name={prefix + 'password'} type="password" required autoComplete="current-password" />
-      </label>
+      {accountHasPassword() ? (
+        <label className="formrow">
+          <span className="label">{t('Current password', 'كلمة المرور الحالية')}</span>
+          <input
+            className="input"
+            name={prefix + 'password'}
+            type="password"
+            required
+            autoComplete="current-password"
+          />
+        </label>
+      ) : (
+        <FreshSignInNote />
+      )}
       {needsCode ? (
         <label className="formrow">
           <span className="label">

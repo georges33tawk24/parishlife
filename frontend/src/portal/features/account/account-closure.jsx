@@ -19,7 +19,7 @@ async function download() {
   saveBlob(name, await response.blob());
 }
 
-function CloseForm({ mfa, hasPassword }) {
+function CloseForm({ mfa }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const submit = async e => {
@@ -50,16 +50,7 @@ function CloseForm({ mfa, hasPassword }) {
           'يزيل الإغلاق بريد الدخول واسم المستخدم وكلمة المرور والمصادقة ومفاتيح المرور وربط Google أو Microsoft وكل الجلسات، وملفك الشخصي وتوقيعك وملاحظاتك. لا يمكن التراجع عنه. لا يحتفظ ParishLife إلا بإشارة إلى أن الحساب كان موجوداً وأُغلق (رقمه ووقت إغلاقه، من دون اسمك أو بريدك) وبسجلات الأمان والتدقيق الخاصة به. السجلات التي تحتفظ بها رعية عنك (سجلك الشخصي والأسرار والتقدمات والإيصالات والتسجيلات وتاريخ الخدمة والحماية) تبقى لدى تلك الرعية وفق مدة حفظها؛ اطلب من مكتب الرعية إغلاق البيانات الاختيارية.'
         )}
       </p>
-      {hasPassword ? (
-        <ProofFields mfa={mfa} />
-      ) : (
-        <p className="help">
-          {t(
-            'This account has no password: sign out, sign in again with Google or Microsoft, then close it within 10 minutes.',
-            'لا كلمة مرور لهذا الحساب: اخرج ثم ادخل مجدداً عبر Google أو Microsoft، ثم أغلقه خلال ١٠ دقائق.'
-          )}
-        </p>
-      )}
+      <ProofFields mfa={mfa} />
       <label className="formrow">
         <span className="label">{t('Type CLOSE to confirm', 'اكتب CLOSE للتأكيد')}</span>
         <input className="input" name="confirmation" required autoComplete="off" dir="ltr" maxLength="10" />
@@ -74,8 +65,8 @@ function CloseForm({ mfa, hasPassword }) {
   );
 }
 
-/* mfa: the account's two-factor status; hasPassword: false for an account made by Google or Microsoft sign-up. */
-export function AccountData({ mfa, hasPassword }) {
+/* mfa: the account's two-factor status. An account without a password confirms with a recent sign-in (ProofFields). */
+export function AccountData({ mfa }) {
   const [busy, setBusy] = useState(false);
   const copy = async () => {
     setBusy(true);
@@ -110,12 +101,7 @@ export function AccountData({ mfa, hasPassword }) {
           type="button"
           className="btn btn-secondary"
           data-close-account=""
-          onClick={() =>
-            openDrawer({
-              title: t('Close my account', 'إغلاق حسابي'),
-              body: <CloseForm mfa={mfa} hasPassword={hasPassword} />
-            })
-          }
+          onClick={() => openDrawer({ title: t('Close my account', 'إغلاق حسابي'), body: <CloseForm mfa={mfa} /> })}
         >
           {t('Close my account', 'إغلاق حسابي')}
         </button>

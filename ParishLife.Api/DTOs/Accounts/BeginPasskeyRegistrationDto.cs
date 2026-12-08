@@ -7,7 +7,7 @@ namespace ParishLife.Api.DTOs.Accounts;
 
 public class BeginPasskeyRegistrationDto
 {
-    [Required, StringLength(200)]
+    [StringLength(200)]
     public string CurrentPassword { get; set; } = string.Empty;
 
     [StringLength(12, MinimumLength = 6)]

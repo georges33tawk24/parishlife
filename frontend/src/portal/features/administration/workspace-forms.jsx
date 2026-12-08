@@ -12,7 +12,7 @@ import { Select } from '../../ui/components.jsx';
 import { DrawerForm } from '../../ui/forms.jsx';
 import { PhoneInput } from '../../ui/phone-input.jsx';
 import { CheckList } from '../../ui/check-list.jsx';
-import { ProofBox, isProofField } from '../../ui/proof-box.jsx';
+import { ProofBox, isProofField, accountHasPassword, FreshSignInNote } from '../../ui/proof-box.jsx';
 
 export const L = (en, ar) => t(en, ar);
 export const csv = text =>
@@ -42,6 +42,8 @@ export function Fields({ fields }) {
   return out;
 }
 function field(f) {
+  // an account without a ParishLife password is never asked for one: its recent sign-in stands in
+  if (f.name === 'currentPassword' && !accountHasPassword()) return <FreshSignInNote key={f.name} />;
   const code = f.type === 'code' || f.name === 'currentCode';
   return f.type === 'node' ? (
     <div key={f.name}>{f.node}</div>
