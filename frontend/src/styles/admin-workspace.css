@@ -37,8 +37,6 @@
 .perm-group > summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style-position:inside}
 .perm-group > summary .help{margin:0}
 .perm-item{padding-inline-start:28px}
-.perm-advanced{margin-block:8px 16px}
-.perm-advanced > summary{cursor:pointer;color:var(--text-2);margin-block-end:10px}
 
 /* Church setup checklist */
 .setup-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
@@ -46,15 +44,7 @@
 .setup-step p{margin-block:4px 10px}
 
 /* Administration tabs with room between them (owner, 28 November 2026: "not cramped"), and the Registration cards. */
-.tabs-roomy .tabs{flex-wrap:wrap;gap:6px 4px;margin-block:4px 20px;padding-block-end:2px;overflow:visible}
-.tabs-roomy .tabs button{padding-inline:14px;border-radius:8px 8px 0 0}
-.tabs-roomy .tabs button[aria-selected=true]{background:var(--primary-subtle)}
-.reg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
-.reg-card{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid var(--border);border-radius:var(--r-card,12px);background:var(--surface)}
-.reg-card h3{margin:0;font-size:17px;font-weight:600}
-.reg-card p{flex:1;margin:0;color:var(--text-2)}
 .reg-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
-.reg-wide{max-width:720px}
 .perm-roles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
 .perm-roles button[aria-pressed=true]{border-color:var(--primary);background:var(--primary-subtle)}
 
@@ -133,7 +123,6 @@
 .hp-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--surface)}
 .hp-block{padding:12px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
 .hp-block h4,.hp-hero-title{margin:0 0 6px}
-.hp-hero{padding:22px 18px;background:var(--primary-subtle)}
 .hp-hero-title{font-size:20px}
 .hp-block p{margin:0 0 8px;white-space:pre-wrap;color:var(--text-2)}
 .hp-tag{display:inline-block;margin-block-end:6px;font:600 11px/16px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--text-2)}

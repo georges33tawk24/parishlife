@@ -141,12 +141,6 @@ a{text-underline-offset:.18em}
 .dim{color:var(--text-2)}
 .dimmer{color:var(--text-3)}
 
-.eyebrow{
-  font:500 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
-  color:var(--accent);display:flex;align-items:center;gap:var(--s2)
-}
-.eyebrow::after{content:"";height:1px;flex:1;background:var(--border)}
-
 /* ---------- layout ---------- */
 .wrap{width:min(100% - 48px,var(--wrap));margin-inline:auto}
 .section{padding-block:var(--s7)}
@@ -210,14 +204,12 @@ button.chip{cursor:pointer;gap:6px;transition:background var(--t-micro) var(--ea
 button.chip:hover{border-color:var(--border-strong);color:var(--text)}
 button.chip.chip-on:hover{background:var(--selection-hover);border-color:var(--selection-hover);color:var(--text)}
 button.chip svg{flex:none}
-.chipset{display:flex;gap:8px;flex-wrap:wrap}
 
 /* ---------- card ---------- */
 .card{
   background:var(--surface);border:1px solid var(--border);
   border-radius:var(--r-card);padding:var(--s4);box-shadow:var(--e1)
 }
-.card-accent{border-inline-start:3px solid var(--chart-3)}
 .card-flat{box-shadow:none}
 .card h3{font:600 18px/26px var(--sans);letter-spacing:-.01em}
 
@@ -257,7 +249,6 @@ button.chip svg{flex:none}
 .amount .usd{font:600 24px/30px var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .amount .lbp{font:400 13px/18px var(--mono);color:var(--text-2)}
 .amount .rate{font:400 12px/18px var(--mono);color:var(--text-3)}
-
 
 /* ============================================================
    Component primitives — shared by the app and the landing page.
@@ -943,17 +934,7 @@ button.savedview[aria-pressed=false]{background:transparent;border-color:var(--b
 button.savedview[aria-pressed=false]:hover{border-color:var(--border-strong);color:var(--text)}
 
 /* ---------- A4 print frame chrome ---------- */
-.a4frame{background:var(--muted);border:1px solid var(--border);border-radius:var(--r-card);padding:20px;overflow:hidden}
 .a4bar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-.a4bar .zoom{margin-inline-start:auto;font:400 12px/16px var(--mono);color:var(--text-2)}
-.a4 .regbox{display:flex;gap:18px;margin-top:18px;justify-content:center}
-.a4 .regbox div{border:1px solid var(--border-strong);border-radius:4px;padding:6px 14px;min-width:78px}
-.a4 .regbox .lbl{font:500 8px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--text-2)}
-.a4 .regbox .val{font:600 15px/20px var(--mono);margin-top:2px}
-.a4 .sealbox{
-  width:88px;height:88px;border:1.5px dashed var(--border-strong);border-radius:999px;display:grid;place-items:center;
-  text-align:center;font:500 8px/12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)
-}
 
 /* ---------- entity header (avatar + pills + tabs) ---------- */
 .entityhead{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}

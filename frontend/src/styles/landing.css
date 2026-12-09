@@ -133,8 +133,6 @@
 .panel-dark{background:var(--ink);color:#FFFFFF}
 .panel-dark .lede,.panel-dark .dim{color:rgba(255,255,255,.78)}
 .panel-dark .dimmer{color:var(--light-blue)}
-.panel-dark .eyebrow{color:var(--yellow)}
-.panel-dark .eyebrow::after{background:rgba(255,255,255,.22)}
 .panel-dark .rule{background:rgba(255,255,255,.16)}
 .panel-dark .card{background:var(--light-blue);border-color:var(--light-blue);box-shadow:none;color:var(--ink)}
 .panel-dark .card .dim,.panel-dark .card .dimmer{color:var(--ink)}
@@ -225,7 +223,6 @@
   .facts{grid-template-columns:1fr}
   .faq summary{font-size:16px;line-height:24px}
 }
-
 
 /* ---------- motion ----------
    The hero settles in once; sections rise into place as they reach the screen.

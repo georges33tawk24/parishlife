@@ -140,7 +140,6 @@
 .map-cluster .halo{fill:url(#map-lamp);opacity:.5}
 .map-cluster .disc{fill:var(--wine);stroke:#FFFFFF;stroke-width:1.5}
 .map-cluster text{font:700 12.5px var(--sans);fill:#FFFFFF;text-anchor:middle}
-.lebanon-map.lights-off [data-lights]{opacity:0}
 .map-reset{position:absolute;top:12px;inset-inline-start:12px;min-height:44px;padding:8px 16px;border:2px solid var(--wine);border-radius:6px;background:#FFFFFF;color:var(--wine);font-weight:700;cursor:pointer}
 .map-card{position:absolute;inset-inline:12px;bottom:52px;display:flex;gap:16px;align-items:flex-start;padding:18px;border:1px solid var(--card-line);border-top:3px solid var(--gold);border-radius:8px;background:#FFFFFF;box-shadow:0 14px 32px rgb(34 26 20 / .22)}
 .map-card .card-close{position:absolute;top:4px;inset-inline-end:4px}

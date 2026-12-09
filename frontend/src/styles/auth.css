@@ -50,7 +50,7 @@
 .auth-form{display:grid;gap:14px}
 .af-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .af{display:grid;gap:6px;min-width:0}
-.account-auth.is-first .af,.account-auth.is-first .af-set,.account-auth.is-first .af-rules,.account-auth.is-first .af-forgot-row,.account-auth.is-first .af-check,.account-auth.is-first .auth-submit,.account-auth.is-first .auth-or,.account-auth.is-first .auth-provider{animation:rise .4s calc(.04s + var(--i,0) * .03s) var(--a-ease) both}
+.account-auth.is-first .af,.account-auth.is-first .af-rules,.account-auth.is-first .af-forgot-row,.account-auth.is-first .af-check,.account-auth.is-first .auth-submit,.account-auth.is-first .auth-or,.account-auth.is-first .auth-provider{animation:rise .4s calc(.04s + var(--i,0) * .03s) var(--a-ease) both}
 .af-label{font-size:17px;font-weight:600;color:var(--ink)}
 .af-label small{font-weight:400;color:var(--ink-2)}
 .af-box{position:relative;display:flex}
@@ -62,17 +62,9 @@
 .af-eye{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--ink-2);cursor:var(--hand,pointer)}
 .af-eye svg{width:19px;height:19px}
 .af-eye:hover,.af-eye[aria-pressed=true]{color:var(--lapis);background:var(--mist)}
-.af-set{margin:4px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--hair);min-width:0}
-.af-set legend{padding:0;font:600 17px var(--a-sans);color:var(--ink)}
 .af-help{margin:4px 0 12px;font-size:17px;line-height:1.5;color:var(--ink-2)}
-.af-set legend small{font-weight:400;font-size:17px;color:var(--ink-2)}
-.af-born legend{margin-bottom:8px}
-.af-date{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr) minmax(0,1fr);gap:10px}
 /* +961 in front of the phone field; the number reads left to right in both languages */
-.af-box.has-prefix .af-prefix{position:absolute;left:1px;top:1px;bottom:1px;display:grid;place-items:center;padding:0 10px 0 14px;border-radius:13px 0 0 13px;border-right:1px solid var(--hair);background:var(--mist);color:var(--ink-2);font:600 17px var(--a-sans);pointer-events:none}
 .af-box.has-prefix input{padding-left:calc(32px + 3.2em)}
-.af-box.has-prefix.has-code .af-prefix{display:none}
-.af-box.has-prefix.has-code input{padding-left:15px}
 .af-rules{display:grid;gap:5px;margin:-2px 0 0;padding:0;list-style:none;font-size:17px;color:var(--ink-2)}
 .af-rules li{display:flex;align-items:center;gap:8px}
 .af-rules svg{width:16px;height:16px;flex:none;padding:2px;border-radius:50%;border:1px solid var(--hair);color:transparent;transition:color .2s,background-color .2s,border-color .2s}
@@ -150,7 +142,6 @@
   .auth-tabs{margin:16px 0 14px}
   .auth-form{gap:11px}
   .af input{min-height:44px;padding-block:9px}
-  .af-set{padding-top:10px}
   .af-help{margin-bottom:8px}
   .auth-submit{min-height:48px}
   .auth-or{margin:12px 0 8px}
@@ -204,7 +195,6 @@
 .af-label{color:var(--ink);font-weight:700}
 .af input,.af select{min-height:52px;border:2px solid var(--field-line);border-radius:6px;background-color:#FFFFFF;caret-color:var(--wine)}
 .af input:focus,.af select:focus{border-color:var(--wine);background-color:#FFFFFF;box-shadow:0 0 0 3px rgb(122 31 46 / .16)}
-.af-box.has-prefix .af-prefix{top:2px;bottom:2px;left:2px;border-radius:4px 0 0 4px;border-right-color:var(--hair);background:var(--mist)}
 .af-link,.af-forgot a{color:var(--wine);text-decoration-color:rgb(122 31 46 / .35)}
 .af-link:hover{text-decoration-color:var(--wine)}
 .af-forgot,.auth-error{border-radius:6px}

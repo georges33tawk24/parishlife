@@ -119,7 +119,6 @@ fieldset{margin:0;padding:0;border:0;min-width:0}
 .check{display:flex;gap:12px;align-items:flex-start;margin-top:18px}
 .check input{flex:none;width:24px;height:24px;margin:2px 0 0;accent-color:var(--wine)}
 .notice{margin:0 0 18px;padding:14px 18px;border-radius:8px;border:1px solid #EFCFD3;background:var(--rose);color:var(--wine-d);font-weight:600}
-.notice.is-ok{border-color:#C4DAB8;background:#EAF3E6;color:#2F4A22}
 
 /* the dropdown, drawn by the site rather than the phone or computer (components/a3.jsx Select) */
 .dd{position:relative}
@@ -150,7 +149,6 @@ fieldset{margin:0;padding:0;border:0;min-width:0}
 .desktop-nav a[aria-current=page]{border-bottom-color:var(--wine);color:var(--wine)}
 .header-actions{display:flex;align-items:center;gap:8px}
 .tool{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink);font-weight:600;text-decoration:none;cursor:pointer}
-.tool-sep{width:1px;height:24px;background:var(--line-2)}
 .sign-in{min-height:48px}
 .menu-toggle{display:none;flex-direction:column;justify-content:center;gap:6px;width:48px;height:48px;padding:0 12px;border:0;border-radius:6px;background:transparent;cursor:pointer}
 .menu-toggle span{display:block;height:2px;border-radius:2px;background:var(--ink);transition:transform .15s}
@@ -232,7 +230,6 @@ body.is-ready .page-loader{opacity:0;visibility:hidden}
   .brand svg{width:24px;height:30px}
   .sign-in{display:none}
   .tool{padding:0 8px}
-  .tool-sep{display:none}
   .fs{padding:20px}
   .panel{padding:26px 20px}
   .duo{grid-template-columns:1fr}
