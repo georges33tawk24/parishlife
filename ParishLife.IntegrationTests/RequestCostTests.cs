@@ -20,7 +20,6 @@ using ParishLife.Api.Models;
 using ParishLife.Api.Services.Organizations;
 using ParishLife.IntegrationTests.Support;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace ParishLife.IntegrationTests;
 

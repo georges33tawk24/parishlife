@@ -3,13 +3,15 @@
 // is fixed, replace this attribute with [Fact].
 // Main member: the constructor, which sets Skip unless QA_KNOWN_FAILURES is "1".
 
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace ParishLife.IntegrationTests.Support;
 
 public sealed class KnownFailureFactAttribute : FactAttribute
 {
-    public KnownFailureFactAttribute(string reason)
+    public KnownFailureFactAttribute(string reason, [CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("QA_KNOWN_FAILURES") != "1")
             Skip = "Known failure (run with QA_KNOWN_FAILURES=1): " + reason;
