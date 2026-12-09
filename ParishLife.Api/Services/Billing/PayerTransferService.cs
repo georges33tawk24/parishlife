@@ -23,7 +23,6 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
     IBillingRepository billing, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private const string PendingId = "payerTransferPending";
-    private static DomainException Missing() => new("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_transfer_state", message, FailureKind.Conflict);
     private static bool Awaiting(PayerTransfer t) => t.Status is "AwaitingParish" or "AwaitingArchdiocese";
 
@@ -51,7 +50,7 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
         await proof.RequireMfaAsync(ct);
         var org = await parishes.GetArchdioceseAsync(archdioceseId, ct);
         if (org?.Value.Verified != true || org.Value.BillingRepresentative() != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound();
         return org;
     }
 
@@ -67,20 +66,20 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
     }
 
     private async Task<Versioned<PayerTransfer>> ReadAsync(string parishId, string id, CancellationToken ct)
-        => await records.ReadAsync<PayerTransfer>(RecordScopes.Parish(parishId), "payerTransfer:" + id, ct) is { } row && row.Value.ParishId == parishId ? row : throw Missing();
+        => await records.ReadAsync<PayerTransfer>(RecordScopes.Parish(parishId), "payerTransfer:" + id, ct) is { } row && row.Value.ParishId == parishId ? row : throw DomainException.NotFound();
 
     public async Task<PayerTransferDto> ProposeForParishAsync(string parishId, string archdioceseId, ProposePayerTransferDto request, CancellationToken ct)
     {
         var parish = await ParishSideAsync(parishId, ct);
         if ((await parishes.GetArchdioceseAsync(archdioceseId, ct))?.Value.Verified != true)
-            throw Missing();
+            throw DomainException.NotFound();
         return await ProposeAsync(parish, archdioceseId, request, "Parish", ct);
     }
 
     public async Task<PayerTransferDto> ProposeForArchdioceseAsync(string archdioceseId, string parishId, ProposePayerTransferDto request, CancellationToken ct)
     {
         await ArchdioceseSideAsync(archdioceseId, ct);
-        var parish = await parishes.GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await parishes.GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         return await ProposeAsync(parish, archdioceseId, request, "Archdiocese", ct);
     }
 
@@ -186,13 +185,13 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
             throw State("This transfer is no longer the pending proposal.");
         t.DecidedBy = actor.AccountId;
         t.DecidedAt = now;
-        t.DecisionReason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Reason", 1000);
+        t.DecisionReason = Guard.Optional(request.Reason, "Reason", 1000);
         var changes = new List<RecordChange>();
         if (request.Accept != true)
             t.Status = "Declined";
         else
         {
-            var parish = await parishes.GetAsync(parishId, ct) ?? throw Missing();
+            var parish = await parishes.GetAsync(parishId, ct) ?? throw DomainException.NotFound();
             var org = await parishes.GetArchdioceseAsync(t.ArchdioceseId, ct);
             if (parish.Value.Status != ParishStatus.Verified || org?.Value.Verified != true)
                 throw State("Both organizations must be verified and the parish open.");
@@ -249,10 +248,10 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
     public async Task<InvoiceDto> CreateSponsoredInvoiceAsync(string archdioceseId, string parishId, CreateInvoiceDto request, CancellationToken ct)
     {
         await ArchdioceseSideAsync(archdioceseId, ct);
-        var parish = await parishes.GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await parishes.GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         var schedule = (await parishes.GetPayerScheduleAsync(parishId, ct))?.Value;
         if (schedule?.Periods.Any(p => p.BillingAccountId == archdioceseId) != true)
-            throw Missing();
+            throw DomainException.NotFound();
         if (parish.Value.Status != ParishStatus.Verified)
             throw new DomainException("verification_required", "A verified open parish is required.", FailureKind.Conflict);
         var plan = await plans.GetAsync(Guard.Id(request.PlanId), ct) ?? throw new DomainException("plan_not_found", "The selected plan does not exist.", FailureKind.NotFound);

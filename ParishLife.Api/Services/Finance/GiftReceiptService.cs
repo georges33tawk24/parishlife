@@ -19,10 +19,8 @@ public class GiftReceiptService(IRecordTransactions records, GivingService givin
     // All ParishLife parishes are in Lebanon; the API has no per-parish time zone yet.
     private static readonly TimeZoneInfo Beirut = TimeZoneInfo.FindSystemTimeZoneById("Asia/Beirut");
     private const int Attempts = 8;
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static string Key(string id) => "giftReceipt:" + id;
     private static string Claim(string contribution) => "giftReceiptFor:" + contribution;
-    private static DomainException Missing() => new("resource_not_found", "The requested receipt is unavailable.", FailureKind.NotFound);
 
     public async Task<GiftReceiptDto> IssueAsync(string parish, IssueReceiptDto request, CancellationToken ct)
     {
@@ -35,7 +33,7 @@ public class GiftReceiptService(IRecordTransactions records, GivingService givin
                 return await GetAsync(parish, prior.Id, ct);
             var gift = (await records.ReadAsync<Contribution>(RecordScopes.Parish(parish), "contribution:" + request.ContributionId, ct))?.Value;
             if (gift is null || gift.ParishId != parish)
-                throw new DomainException("resource_not_found", "The requested gift is unavailable.", FailureKind.NotFound);
+                throw DomainException.NotFound("gift");
             if (gift.Status != "Posted" || gift.Amount <= 0)
                 throw GivingService.State("Only a posted, unreversed gift receives a receipt.");
             if (gift.Anonymous || gift.PersonId is null && gift.HouseholdId is null)
@@ -54,7 +52,7 @@ public class GiftReceiptService(IRecordTransactions records, GivingService givin
             try
             {
                 await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.receipt_issue", item.Id,
-                    [Fence(root),
+                    [RecordChange.ParishFence(root),
                      counter is null ? RecordChange.Create(CounterKey(year), "giftReceiptCounter", next) : RecordChange.Replace(CounterKey(year), "giftReceiptCounter", next, counter.Version),
                      RecordChange.Create(Claim(gift.Id), "giftReceiptClaim", new CommandResult { Id = item.Id, Status = "Issued" }),
                      RecordChange.Create(Key(item.Id), "giftReceipt", item)],
@@ -83,7 +81,7 @@ public class GiftReceiptService(IRecordTransactions records, GivingService givin
         item.VoidedBy = actor.AccountId;
         item.VoidedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.receipt_void", id,
-            [Fence(root), RecordChange.Replace(Key(id), "giftReceipt", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "giftReceipt", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return await GetAsync(parish, id, ct);
     }
 
@@ -103,7 +101,7 @@ public class GiftReceiptService(IRecordTransactions records, GivingService givin
     }
 
     private async Task<Versioned<GiftReceipt>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<GiftReceipt>(RecordScopes.Parish(parish), Key(id), ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<GiftReceipt>(RecordScopes.Parish(parish), Key(id), ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("receipt");
 
     internal static int IssueYear(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, Beirut).Year;
 

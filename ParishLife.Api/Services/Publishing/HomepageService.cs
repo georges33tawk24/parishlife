@@ -19,7 +19,6 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
     // A technical bound that protects payload size; it is not an agreed product maximum.
     internal const int MaximumStories = 50;
     private static readonly RecordScope Scope = new() { Area = RecordArea.Platform, OwnerId = "site-content" };
-    private static DomainException Missing() => new("resource_not_found", "The requested homepage content is unavailable.", FailureKind.NotFound);
     private static DomainException Invalid(string message) => new("invalid_input", message);
 
     private async Task RequireAsync(CancellationToken ct)
@@ -31,7 +30,7 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
     public async Task<Versioned<HomepageDraftDto>> GetDraftAsync(CancellationToken ct)
     {
         await RequireAsync(ct);
-        var row = await records.ReadAsync<HomepageDraft>(Scope, "draft", ct) ?? throw Missing();
+        var row = await records.ReadAsync<HomepageDraft>(Scope, "draft", ct) ?? throw DomainException.NotFound("homepage content");
         return new Versioned<HomepageDraftDto> { Version = row.Version, Value = Project(row.Value) };
     }
 
@@ -57,8 +56,8 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
         await RequireAsync(ct);
         var op = actor.CreateOperation(request.OperationId, request, clock, "homepage-publish:v1");
         if (await records.ReplayAsync<CommandResult>(Scope, op, ct) is { } prior)
-            return Project((await records.ReadAsync<HomepageRevision>(Scope, "homepageRevision:" + prior.Id, ct) ?? throw Missing()).Value);
-        var draft = await records.ReadAsync<HomepageDraft>(Scope, "draft", ct) ?? throw Missing();
+            return Project((await records.ReadAsync<HomepageRevision>(Scope, "homepageRevision:" + prior.Id, ct) ?? throw DomainException.NotFound("homepage content")).Value);
+        var draft = await records.ReadAsync<HomepageDraft>(Scope, "draft", ct) ?? throw DomainException.NotFound("homepage content");
         if (draft.Version != Versions.Require(request.Version))
             throw new DomainException("write_conflict", "The homepage draft changed after it was reviewed; reload it before publishing.", FailureKind.Conflict);
         // Only English is required; Arabic is optional and visitors asking for it fall back to English block by block.
@@ -71,7 +70,7 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
         var revision = new HomepageRevision
         {
             Id = op.Id, Status = "Published", Content = draft.Value.Content, DraftVersion = draft.Version, PublishedBy = actor.AccountId, PublishedAt = op.At,
-            Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Reason", 500)
+            Reason = Guard.Optional(request.Reason, "Reason", 500)
         };
         var changes = new List<RecordChange> { RecordChange.Create("homepageRevision:" + revision.Id, "homepageRevision", revision) };
         var live = await records.ReadAsync<HomepageRevision>(Scope, "published", ct);
@@ -80,7 +79,7 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
         else
         {
             changes.Add(RecordChange.Replace("published", "homepagePublished", revision, live.Version));
-            var old = await records.ReadAsync<HomepageRevision>(Scope, "homepageRevision:" + live.Value.Id, ct) ?? throw Missing();
+            var old = await records.ReadAsync<HomepageRevision>(Scope, "homepageRevision:" + live.Value.Id, ct) ?? throw DomainException.NotFound("homepage content");
             old.Value.Status = "Superseded";
             changes.Add(RecordChange.Replace("homepageRevision:" + old.Value.Id, "homepageRevision", old.Value, old.Version));
         }
@@ -99,7 +98,7 @@ public class HomepageService(IRecordTransactions records, IPlatformAccess platfo
     // Visitors read only the live revision, in their language (English when the requested one is unsupported), with no editor information.
     public async Task<PublicHomepageDto> PublicAsync(string? language, CancellationToken ct)
     {
-        var live = await records.ReadAsync<HomepageRevision>(Scope, "published", ct) ?? throw Missing();
+        var live = await records.ReadAsync<HomepageRevision>(Scope, "published", ct) ?? throw DomainException.NotFound("homepage content");
         var lang = Languages.Contains(language) ? language! : "en";
         var content = live.Value.Content;
         var blocks = new List<PublicHomepageBlockDto>();

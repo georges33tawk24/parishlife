@@ -19,7 +19,6 @@ public class MusicFolderService(IRecordTransactions records, IParishAccess acces
     internal const int MaxFolders = 200;
     private static string Key(string id) => "musicFolder:" + id;
     private static string PlacementKey(string workId) => "musicPlacement:" + workId;
-    private static DomainException Missing() => new("resource_not_found", "The requested folder is unavailable.", FailureKind.NotFound);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -103,7 +102,7 @@ public class MusicFolderService(IRecordTransactions records, IParishAccess acces
         var root = await AuthorizeAsync(parish, Permissions.MusicManage, ct);
         var music = await records.ReadAsync<MusicVersion>(RecordScopes.Parish(parish), "music:" + musicId, ct);
         if (music is null || music.Value.ParishId != parish || music.Value.Id != musicId)
-            throw new DomainException("resource_not_found", "The requested music is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound("music");
         var workId = music.Value.WorkId;
         var op = actor.CreateOperation(request.OperationId, request, clock, "music-placement:v1:" + workId);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is null)
@@ -142,12 +141,12 @@ public class MusicFolderService(IRecordTransactions records, IParishAccess acces
 
     private async Task<Versioned<MusicFolder>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<MusicFolder>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<MusicFolder>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("folder");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("folder");
         return row;
     }
 
     private async Task<MusicFolderDto> ProjectAsync(string parish, string id, CancellationToken ct)
-        => (await ListAsync(parish, ct)).FirstOrDefault(f => f.Id == id) ?? throw Missing();
+        => (await ListAsync(parish, ct)).FirstOrDefault(f => f.Id == id) ?? throw DomainException.NotFound("folder");
 }

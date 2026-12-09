@@ -14,7 +14,6 @@ namespace ParishLife.Api.Services.Scheduling;
 public class EventTemplateService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, TimeProvider clock)
 {
     private static string Key(string id) => "eventTemplate:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested event template is unavailable.", FailureKind.NotFound);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -40,17 +39,17 @@ public class EventTemplateService(IRecordTransactions records, IParishAccess acc
         Validate(request);
         value.Name = Guard.Text(request.Name, "Name", 500);
         // The Arabic twin is stored as typed; neither language is filled from the other.
-        value.NameAr = Optional(request.NameAr, "Arabic name", 500);
+        value.NameAr = Guard.Optional(request.NameAr, "Arabic name", 500);
         value.Kind = request.Kind;
         value.Visibility = request.Visibility;
         value.StartTime = string.IsNullOrWhiteSpace(request.StartTime) ? null : request.StartTime;
         value.DurationMinutes = request.DurationMinutes;
-        value.Description = Optional(request.Description, "Description", 10000);
-        value.DescriptionAr = Optional(request.DescriptionAr, "Arabic description", 10000);
+        value.Description = Guard.Optional(request.Description, "Description", 10000);
+        value.DescriptionAr = Guard.Optional(request.DescriptionAr, "Arabic description", 10000);
         value.UpdatedBy = actor.AccountId;
         value.UpdatedAt = op.At;
         await records.CommitAsync(SchedulingScope.For(parish), op, "calendar.template_save", value.Id,
-            [SchedulingScope.Fence(root), old is null ? RecordChange.Create(Key(value.Id), "eventTemplate", value)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create(Key(value.Id), "eventTemplate", value)
                 : RecordChange.Replace(Key(value.Id), "eventTemplate", value, Versions.Require(request.Version))],
             new CommandResult { Id = value.Id, Status = value.Status }, ct);
         return await GetAsync(parish, value.Id, ct);
@@ -73,7 +72,7 @@ public class EventTemplateService(IRecordTransactions records, IParishAccess acc
         value.UpdatedBy = actor.AccountId;
         value.UpdatedAt = op.At;
         await records.CommitAsync(SchedulingScope.For(parish), op, "calendar.template_" + request.Action, id,
-            [SchedulingScope.Fence(root), RecordChange.Replace(Key(id), "eventTemplate", value, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "eventTemplate", value, Versions.Require(request.Version))],
             new CommandResult { Id = id, Status = value.Status }, ct);
         return await GetAsync(parish, id, ct);
     }
@@ -113,13 +112,12 @@ public class EventTemplateService(IRecordTransactions records, IParishAccess acc
             throw new DomainException("invalid_input", "Use a 24-hour start time such as 10:30.");
     }
 
-    private static string? Optional(string? value, string field, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, field, max);
 
     private async Task<Versioned<EventTemplate>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<EventTemplate>(SchedulingScope.For(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<EventTemplate>(SchedulingScope.For(parish), Key(id), ct) ?? throw DomainException.NotFound("event template");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("event template");
         return row;
     }
 

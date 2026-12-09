@@ -18,7 +18,7 @@ public class BishopAppointmentService(IRecordTransactions records, IParishReposi
     IAccountDirectory accounts, ICurrentActor actor, IPlatformAccess platform, TimeProvider clock, AppointmentEvidenceService evidence,
     UserManager<ParishUser> users)
 {
-    private static RecordScope Scope(string id) => new() { Area = RecordArea.Archdiocese, OwnerId = id };
+    private static RecordScope Scope(string id) => RecordScopes.Archdiocese(id);
     private static string Key(string id) => "bishopAppointment:" + id;
     private static DomainException Missing() => new("appointment_unavailable", "The requested appointment is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_appointment_state", message, FailureKind.Conflict);
@@ -118,7 +118,7 @@ public class BishopAppointmentService(IRecordTransactions records, IParishReposi
         }
         appointment.Status = request.Accept.Value ? "Accepted" : "Declined";
         appointment.RespondedAt = clock.GetUtcNow();
-        appointment.ResponseReason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Response reason", 2000);
+        appointment.ResponseReason = Guard.Optional(request.Reason, "Response reason", 2000);
         changes.Add(RecordChange.Replace(Key(id), "bishopAppointment", appointment, Versions.Require(request.Version)));
         return await records.CommitAsync(scope, operation, "bishop_appointment.responded", id, changes, appointment, ct, appointment.ResponseReason);
     }

@@ -17,9 +17,7 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
     ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock)
 {
     private static string Key(string id) => "servicePlan:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested plan is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_plan_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -39,7 +37,7 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
         CalendarEvent? occurrence = null;
         if (request.EventId is { } eventId)
         {
-            occurrence = (await records.ReadAsync<CalendarEvent>(RecordScopes.Parish(parish), "event:" + Guard.Id(eventId), ct) ?? throw Missing()).Value;
+            occurrence = (await records.ReadAsync<CalendarEvent>(RecordScopes.Parish(parish), "event:" + Guard.Id(eventId), ct) ?? throw DomainException.NotFound("plan")).Value;
             if (occurrence.ParishId != parish || occurrence.Status == "Cancelled")
                 throw State("Plans are linked to an existing, uncancelled event of this parish.");
         }
@@ -60,8 +58,8 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
         item.EventId = occurrence?.Id;
         item.Title = Guard.Text(request.Title, "Title", 300);
         // Arabic twins are stored as typed; one language is never filled from the other.
-        item.TitleAr = Optional(request.TitleAr, "Arabic title", 300);
-        item.Language = Optional(request.Language, "Language", 10);
+        item.TitleAr = Guard.Optional(request.TitleAr, "Arabic title", 300);
+        item.Language = Guard.Optional(request.Language, "Language", 10);
         item.PlanType = request.PlanType is "Liturgy" or "Activity" ? request.PlanType : throw new DomainException("invalid_input", "Use Liturgy or Activity.");
         item.CoordinatorAccountId = coordinator;
         // People are event-specific: templates never carry a celebrant or assignees.
@@ -72,7 +70,7 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "service_plan.save", item.Id,
-            [Fence(root), old is null ? RecordChange.Create(Key(item.Id), "servicePlan", item)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create(Key(item.Id), "servicePlan", item)
                 : RecordChange.Replace(Key(item.Id), "servicePlan", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return await ProjectAsync(parish, item, occurrence, ct);
@@ -127,7 +125,7 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "service_plan." + request.Action, item.Id,
-            [Fence(root), RecordChange.Replace(Key(item.Id), "servicePlan", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(item.Id), "servicePlan", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return await ProjectAsync(parish, item, occurrence, ct);
     }
@@ -165,7 +163,7 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
         var item = (await ReadAsync(parish, id, ct)).Value;
         if (item.Kind != "Plan" || item.Status is not ("Approved" or "Completed"))
             throw State("Outputs are produced from an approved plan.");
-        var occurrence = (await records.ReadAsync<CalendarEvent>(RecordScopes.Parish(parish), "event:" + item.EventId, ct) ?? throw Missing()).Value;
+        var occurrence = (await records.ReadAsync<CalendarEvent>(RecordScopes.Parish(parish), "event:" + item.EventId, ct) ?? throw DomainException.NotFound("plan")).Value;
         var output = new List<PlanOutputItemDto>();
         foreach (var (entry, start, end) in Timeline(item.Items, occurrence.StartsAt))
         {
@@ -215,12 +213,12 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
             result.Add(new ServicePlanItem
             {
                 Key = Guard.Text(entry.Key, "Item key", 40), Title = Guard.Text(entry.Title, "Item title", 300),
-                TitleAr = Optional(entry.TitleAr, "Arabic item title", 300), Minutes = entry.Minutes,
+                TitleAr = Guard.Optional(entry.TitleAr, "Arabic item title", 300), Minutes = entry.Minutes,
                 FixedStart = entry.FixedStart is { } fixedStart ? Guard.Utc(fixedStart) : null,
-                ResponsibleRole = string.IsNullOrWhiteSpace(entry.ResponsibleRole) ? null : Guard.Text(entry.ResponsibleRole, "Role", 100),
+                ResponsibleRole = Guard.Optional(entry.ResponsibleRole, "Role", 100),
                 Required = entry.Required, AssignedAccountId = assigned,
-                Instructions = string.IsNullOrWhiteSpace(entry.Instructions) ? null : Guard.Text(entry.Instructions, "Instructions", 2000),
-                InstructionsAr = Optional(entry.InstructionsAr, "Arabic instructions", 2000),
+                Instructions = Guard.Optional(entry.Instructions, "Instructions", 2000),
+                InstructionsAr = Guard.Optional(entry.InstructionsAr, "Arabic instructions", 2000),
                 InstructionAudience = entry.InstructionAudience, MusicVersionId = entry.MusicVersionId is { } music ? Guard.Id(music) : null
             });
         }
@@ -311,13 +309,12 @@ public class ServicePlanService(IRecordTransactions records, IParishAccess acces
         return result;
     }
 
-    private static string? Optional(string? value, string field, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, field, max);
 
     private async Task<Versioned<ServicePlan>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<ServicePlan>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<ServicePlan>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("plan");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("plan");
         return row;
     }
 

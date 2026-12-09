@@ -98,7 +98,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
         if (await records.ReplayAsync<StaffAppointment>(context.Scope, operation, ct) is { } prior)
             return View((await ReadAsync(context.Scope, archdioceseId, parishId, prior.Id, ct)).Value, context.Name, true);
         // The private link of an email invitation: only its hash is stored, and the token is shown once, in this answer.
-        var token = account.Length == 0 ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
+        var token = account.Length == 0 ? SecretTokens.New() : null;
         var evidenceText = await evidenceFiles.DescribeAsync(archdioceseId, request.EvidenceKind, request.EvidenceFileId, request.EvidenceReference, ct);
         var value = new StaffAppointment
         {
@@ -121,12 +121,12 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             EvidenceReference = evidenceText,
             EvidenceKind = request.EvidenceKind,
             EvidenceFileId = request.EvidenceFileId is { } file ? Guard.Id(file) : null,
-            Restrictions = string.IsNullOrWhiteSpace(request.Restrictions) ? null : Guard.Text(request.Restrictions, "Restrictions", 1000),
+            Restrictions = Guard.Optional(request.Restrictions, "Restrictions", 1000),
             HeadStartsAt = request.IsHead ? request.StartsAt : null,
             HeadEndsAt = request.IsHead ? request.EndsAt : null,
             InviteeName = inviteeName,
             InviteeEmail = inviteeEmail,
-            ClaimTokenHash = token is null ? null : Hash(token)
+            ClaimTokenHash = token is null ? null : SecretTokens.Hash(token)
         };
         var view = View(await records.CommitAsync(context.Scope, operation, "staff_appointment.invited", value.Id,
             [context.Fence(Versions.Require(request.ScopeVersion)), RecordChange.Create(StaffAppointmentAccess.Key(value.Id), "staffAppointment", value)],
@@ -194,7 +194,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             return View(row.Value, context.Name); // already claimed by this account
         var value = row.Value;
         if (value.AccountId.Length != 0 || value.ClaimTokenHash is null || string.IsNullOrEmpty(request.Token)
-            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(value.ClaimTokenHash), Encoding.ASCII.GetBytes(Hash(request.Token))))
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(value.ClaimTokenHash), Encoding.ASCII.GetBytes(SecretTokens.Hash(request.Token))))
             throw Missing();
         if (value.Status != "Invited" || value.AcceptBy <= clock.GetUtcNow())
             throw State("This invitation is no longer open. Ask the bishop or a ParishLife administrator for a new one.");
@@ -215,7 +215,6 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             [RecordChange.Replace(StaffAppointmentAccess.Key(id), "staffAppointment", value, row.Version)], value, ct), context.Name);
     }
 
-    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     public async Task<StaffAppointmentDto> DecideAsync(string archdioceseId, string? parishId, string id, DecideStaffAppointmentDto request, CancellationToken ct)
     {
@@ -248,7 +247,7 @@ public class StaffAppointmentService(IRecordTransactions records, IParishReposit
             value.Status = "Declined";
             value.RespondedAt = clock.GetUtcNow();
         }
-        value.ResponseReason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Response reason", 2000);
+        value.ResponseReason = Guard.Optional(request.Reason, "Response reason", 2000);
         return View(await records.CommitAsync(context.Scope, operation, "staff_appointment.responded", id,
             [context.Fence(), RecordChange.Replace(StaffAppointmentAccess.Key(id), "staffAppointment", value, Versions.Require(request.Version))],
             value, ct, value.ResponseReason), context.Name);

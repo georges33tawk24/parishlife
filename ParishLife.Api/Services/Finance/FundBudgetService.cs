@@ -13,7 +13,6 @@ namespace ParishLife.Api.Services.Finance;
 
 public class FundBudgetService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock)
 {
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static string Id(string fund, int year, string currency) => fund + "-" + year.ToString(CultureInfo.InvariantCulture) + "-" + currency;
 
     public async Task<FundBudgetDto> SaveAsync(string parish, SaveFundBudgetDto request, CancellationToken ct)
@@ -35,14 +34,14 @@ public class FundBudgetService(IRecordTransactions records, GivingService giving
             var item = new FundBudget
             {
                 Id = id, ParishId = parish, FundId = fund.Id, Year = request.Year, Currency = request.Currency, Amount = request.Amount,
-                Note = GivingService.Optional(request.Note, "Note", 500), SetBy = actor.AccountId, SetAt = op.At
+                Note = Guard.Optional(request.Note, "Note", 500), SetBy = actor.AccountId, SetAt = op.At
             };
             await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.budget_set", id,
-                [Fence(root), old is null ? RecordChange.Create("fundBudget:" + id, "fundBudget", item) : RecordChange.Replace("fundBudget:" + id, "fundBudget", item, Versions.Require(request.Version))],
+                [RecordChange.ParishFence(root), old is null ? RecordChange.Create("fundBudget:" + id, "fundBudget", item) : RecordChange.Replace("fundBudget:" + id, "fundBudget", item, Versions.Require(request.Version))],
                 new CommandResult { Id = id, Status = "Set" }, ct);
         }
         var row = await records.ReadAsync<FundBudget>(RecordScopes.Parish(parish), "fundBudget:" + id, ct)
-            ?? throw new DomainException("resource_not_found", "The requested budget is unavailable.", FailureKind.NotFound);
+            ?? throw DomainException.NotFound("budget");
         return (await ProjectAsync(parish, [row], ct)).Single();
     }
 

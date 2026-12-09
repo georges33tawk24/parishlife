@@ -17,8 +17,7 @@ public class ReportScheduleService(IRecordTransactions records, WorkOverviewServ
     internal const string WorkOverview = "work-overview";
     internal const string EmailNotConfigured = "NotConfigured";
     private static readonly string[] Days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    private RecordScope Own => new() { Area = RecordArea.Account, OwnerId = actor.AccountId };
-    private static DomainException Missing() => new("resource_not_found", "The requested report is unavailable.", FailureKind.NotFound);
+    private RecordScope Own => RecordScopes.Account(actor.AccountId);
 
     private async Task RequireAsync(CancellationToken ct)
     {
@@ -56,7 +55,7 @@ public class ReportScheduleService(IRecordTransactions records, WorkOverviewServ
         await RequireAsync(ct);
         var row = await records.ReadAsync<ReportSchedule>(Own, Key(id), ct);
         if (row is null || row.Value.AccountId != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound("report");
         return new Versioned<ReportScheduleDto> { Version = row.Version, Value = Project(row.Value) };
     }
 
@@ -78,7 +77,7 @@ public class ReportScheduleService(IRecordTransactions records, WorkOverviewServ
             return await GetAsync(id, ct);
         var row = await records.ReadAsync<ReportSchedule>(Own, Key(id), ct);
         if (row is null || row.Value.AccountId != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound("report");
         if (row.Version != request.Version)
             throw new DomainException("write_conflict", "The schedule changed; reload it first.", FailureKind.Conflict);
         var value = row.Value;
@@ -122,7 +121,7 @@ public class ReportScheduleService(IRecordTransactions records, WorkOverviewServ
         await RequireAsync(ct);
         var row = await records.ReadAsync<ReportDelivery>(Own, "reportDelivery:" + id, ct);
         if (row is null || row.Value.AccountId != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound("report");
         if (row.Value.Status != "StoredInApp")
             return Project(row.Value, []);
         var visible = new List<WorkCountDto>();
@@ -131,7 +130,7 @@ public class ReportScheduleService(IRecordTransactions records, WorkOverviewServ
                 visible.Add(WorkOverviewService.Project(count));
         // Access lost since delivery: the snapshot is no longer shown, though its delivery record remains.
         if (visible.Count == 0)
-            throw Missing();
+            throw DomainException.NotFound("report");
         return Project(row.Value, [.. visible]);
     }
 

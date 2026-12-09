@@ -36,11 +36,11 @@ public sealed class EvacuationService(IRecordTransactions records, ICurrentActor
         var item = new EvacuationRollCall
         {
             Id = op.Id, ParishId = parish, EventId = eventId, Kind = request.Kind, Status = "Open", StartedAt = op.At, StartedBy = actor.AccountId,
-            Note = RegistrationTermRules.OptionalText(request.Note, "Note", 2000),
+            Note = Guard.Optional(request.Note, "Note", 2000),
             Entries = present.Select(x => new EvacuationEntry { RegistrationId = x.Id, PersonId = x.PersonId }).ToList()
         };
         await records.CommitAsync(Scope(parish), op, "registration.evacuation_start", item.Id,
-            [RegistrationService.Fence(root), RecordChange.Create(Key(item.Id), "evacuation", item), RecordChange.Create(OpenKey(eventId), "evacuationOpen", new CommandResult { Id = item.Id, Status = "Open" }),
+            [RecordChange.ParishFence(root), RecordChange.Create(Key(item.Id), "evacuation", item), RecordChange.Create(OpenKey(eventId), "evacuationOpen", new CommandResult { Id = item.Id, Status = "Open" }),
              RecordChange.Replace(RegistrationService.PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version)],
             new CommandResult { Id = item.Id, Status = "Open" }, ct);
         return await ReadAsync(parish, eventId, item.Id, policy.Value, ct);
@@ -77,7 +77,7 @@ public sealed class EvacuationService(IRecordTransactions records, ICurrentActor
             StartedAt = row.Value.StartedAt, StartedBy = row.Value.StartedBy, Note = row.Value.Note,
             Entries = row.Value.Entries.Select(x => new EvacuationEntry { RegistrationId = x.RegistrationId, PersonId = x.PersonId, AccountedAt = x.AccountedAt, AccountedBy = x.AccountedBy }).ToList()
         };
-        var changes = new List<RecordChange> { RegistrationService.Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         if (request.Action is "account" or "unaccount")
         {
             var registrationId = request.RegistrationId is { } r ? Guard.Id(r) : throw new DomainException("registration_required", "Name the participant to mark.");
@@ -94,7 +94,7 @@ public sealed class EvacuationService(IRecordTransactions records, ICurrentActor
             item.Status = "Closed";
             item.ClosedAt = op.At;
             item.ClosedBy = actor.AccountId;
-            item.Note = RegistrationTermRules.OptionalText(request.Note, "Note", 2000) ?? item.Note;
+            item.Note = Guard.Optional(request.Note, "Note", 2000) ?? item.Note;
             changes.Add(RecordChange.Remove(OpenKey(eventId), open.Version));
         }
         else

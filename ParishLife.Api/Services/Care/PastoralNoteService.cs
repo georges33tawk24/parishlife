@@ -18,7 +18,6 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
     IDataProtectionProvider protection, TimeProvider clock)
 {
     private static string Key(string id) => "pastoralNote:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested note is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_note_state", message, FailureKind.Conflict);
     private IDataProtector Protector(string parish, string id) => protection.CreateProtector("ParishLife.PastoralNotes.v1", parish, id);
 
@@ -32,7 +31,7 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
     {
         await proof.RequireMfaAsync(ct);
         if (!await IsPriestAsync(parish, actor.AccountId, ct))
-            throw Missing();
+            throw DomainException.NotFound("note");
         var op = actor.CreateOperation(request.OperationId, request, clock, "pastoral-note:v1:" + (id ?? "new"));
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
             return Project(parish, (await ReadAsync(parish, prior.Id, ct)).Value);
@@ -41,7 +40,7 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
         {
             old = await ReadAsync(parish, id, ct);
             if (old.Value.AccountId != actor.AccountId)
-                throw Missing();
+                throw DomainException.NotFound("note");
         }
         var item = old?.Value ?? new PastoralNote { Id = op.Id, ParishId = parish, AccountId = actor.AccountId, Kind = request.Kind, CreatedAt = op.At,
             Status = request.Kind == "Task" ? "Open" : "Active" };
@@ -71,12 +70,12 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
         {
             var row = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + Guard.Id(person), ct))?.Value;
             if (row is null || row.ParishId != parish)
-                throw Missing();
+                throw DomainException.NotFound("note");
             item.PersonId = row.Id;
         }
         else
             item.PersonId = null;
-        item.Category = string.IsNullOrWhiteSpace(request.Category) ? null : Guard.Text(request.Category, "Category", 100);
+        item.Category = Guard.Optional(request.Category, "Category", 100);
         item.Priority = request.Kind == "Task" ? request.Priority : null;
         item.DueAt = request.Kind == "Task" && request.DueAt is { } due ? Guard.Utc(due) : null;
         var content = new PastoralNoteContent { Title = Guard.Text(request.Title, "Title", 300), Body = request.Body?.Length > 20000 ? throw new DomainException("invalid_input", "The body is too long.") : request.Body ?? "" };
@@ -119,7 +118,7 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
                 break;
             default:
                 if (!author && !assignee)
-                    throw Missing();
+                    throw DomainException.NotFound("note");
                 throw State("This action is not available for this note now.");
         }
         item.UpdatedAt = op.At;
@@ -133,7 +132,7 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
         await proof.RequireMfaAsync(ct);
         var row = await ReadAsync(parish, id, ct);
         if (!await CanReadAsync(parish, row.Value, ct))
-            throw Missing();
+            throw DomainException.NotFound("note");
         return new Versioned<PastoralNoteDto> { Version = row.Version, Value = Project(parish, row.Value) };
     }
 
@@ -157,9 +156,9 @@ public class PastoralNoteService(IRecordTransactions records, IClergyAuthority c
 
     private async Task<Versioned<PastoralNote>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<PastoralNote>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<PastoralNote>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("note");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("note");
         return row;
     }
 

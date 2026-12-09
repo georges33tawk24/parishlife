@@ -13,7 +13,6 @@ namespace ParishLife.Api.Services.Finance;
 public class ExpenseService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock)
 {
     private static string Key(string id) => "expense:" + id;
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     public async Task<ExpenseDto> SaveAsync(string parish, string? id, SaveExpenseDto request, CancellationToken ct)
     {
@@ -25,13 +24,13 @@ public class ExpenseService(IRecordTransactions records, GivingService giving, I
         Versioned<Expense>? old = id is null ? null : await ReadAsync(parish, id, ct);
         if (old is not null && old.Value.Status is not ("Draft" or "Returned"))
             throw GivingService.State("Only a draft or returned expense is edited.");
-        var evidence = string.IsNullOrWhiteSpace(request.EvidenceReference) ? null : Guard.Text(request.EvidenceReference, "Evidence", 500);
-        var missing = string.IsNullOrWhiteSpace(request.MissingEvidenceReason) ? null : Guard.Text(request.MissingEvidenceReason, "Missing-evidence reason", 1000);
+        var evidence = Guard.Optional(request.EvidenceReference, "Evidence", 500);
+        var missing = Guard.Optional(request.MissingEvidenceReason, "Missing-evidence reason", 1000);
         if (evidence is null == (missing is null))
             throw new DomainException("invalid_input", "Give the invoice/receipt reference, or the reason it is missing (not both).");
         var item = old?.Value ?? new Expense { Id = op.Id, ParishId = parish, CreatedBy = actor.AccountId };
         item.Description = Guard.Text(request.Description, "Description", 1000);
-        item.DescriptionAr = GivingService.Optional(request.DescriptionAr, "Arabic description", 1000);
+        item.DescriptionAr = Guard.Optional(request.DescriptionAr, "Arabic description", 1000);
         item.FundId = (await giving.ActiveFundAsync(parish, Guard.Id(request.FundId), ct)).Id;
         item.Payee = Guard.Text(request.Payee, "Payee", 300);
         item.IncurredOn = request.IncurredOn;
@@ -42,7 +41,7 @@ public class ExpenseService(IRecordTransactions records, GivingService giving, I
         item.Status = "Draft";
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.expense_save", item.Id,
-            [Fence(root), old is null ? RecordChange.Create(Key(item.Id), "expense", item) : RecordChange.Replace(Key(item.Id), "expense", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create(Key(item.Id), "expense", item) : RecordChange.Replace(Key(item.Id), "expense", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -96,7 +95,7 @@ public class ExpenseService(IRecordTransactions records, GivingService giving, I
         }
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.expense_" + request.Action.Replace('-', '_'), id,
-            [Fence(root), RecordChange.Replace(Key(id), "expense", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "expense", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item);
     }
 
@@ -129,9 +128,9 @@ public class ExpenseService(IRecordTransactions records, GivingService giving, I
     private async Task<Versioned<Expense>> ReadAsync(string parish, string id, CancellationToken ct)
     {
         var row = await records.ReadAsync<Expense>(RecordScopes.Parish(parish), Key(id), ct)
-            ?? throw new DomainException("resource_not_found", "The requested expense is unavailable.", FailureKind.NotFound);
+            ?? throw DomainException.NotFound("expense");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw new DomainException("resource_not_found", "The requested expense is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound("expense");
         return row;
     }
 

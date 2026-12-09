@@ -19,12 +19,12 @@ namespace ParishLife.Api.Services.Workflows;
 public class WorkflowAccess(IRecordTransactions records, IParishAccess access, MfaAccountAccess proof, IStaffAppointmentAccess staff,
     IParishRepository parishes, ICurrentActor actor)
 {
-    internal static RecordScope Scope(string parish) => new() { Area = RecordArea.Parish, OwnerId = parish };
+    internal static RecordScope Scope(string parish) => RecordScopes.Parish(parish);
     internal static string DefinitionKey(string id) => "workflowDefinition:" + id;
     internal static string VersionKey(string id) => "workflowVersion:" + id;
-    internal static DomainException Missing() => new("resource_not_found", "The requested workflow resource is unavailable.", FailureKind.NotFound);
+    internal static DomainException Missing() => DomainException.NotFound("workflow resource");
     internal static DomainException Conflict(string code, string message) => new(code, message, FailureKind.Conflict);
-    internal static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
+    internal static RecordChange Fence(Versioned<Parish> root) => RecordChange.ParishFence(root);
     internal static RecordChange Fence(Versioned<WorkflowDefinition> row) => RecordChange.Replace(DefinitionKey(row.Value.Id), "workflowDefinition", row.Value, row.Version);
 
     internal async Task<Versioned<Parish>> RequireAsync(string parish, string permission, CancellationToken ct)

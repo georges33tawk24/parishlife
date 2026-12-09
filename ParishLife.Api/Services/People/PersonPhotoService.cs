@@ -18,7 +18,6 @@ public class PersonPhotoService(IRecordTransactions records, IParishAccess acces
     private const string Prefix = "data:image/jpeg;base64,";
     internal const int MaximumBytes = 90 * 1024;
     private static string Key(string person) => "personPhoto:" + person;
-    private static DomainException Missing() => new("resource_not_found", "The requested person is unavailable.", FailureKind.NotFound);
 
     public async Task SaveAsync(string parish, string person, SavePersonPhotoDto request, CancellationToken ct)
     {
@@ -73,6 +72,6 @@ public class PersonPhotoService(IRecordTransactions records, IParishAccess acces
     private async Task PersonAsync(string parish, string person, CancellationToken ct)
     {
         if ((await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value is not { } value || value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("person");
     }
 }

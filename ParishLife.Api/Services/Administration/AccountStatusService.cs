@@ -165,7 +165,7 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
     {
         var row = await records.ReadAsync<AccountStatusChange>(RecordScopes.Account(accountId), Key(id), ct);
         return row is not null && row.Value.AccountId == accountId ? Project(row.Value)
-            : throw new DomainException("resource_not_found", "The requested status change is unavailable.", FailureKind.NotFound);
+            : throw DomainException.NotFound("status change");
     }
 
     private static AccountStatusChangeDto Project(AccountStatusChange value) => new()

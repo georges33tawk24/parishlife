@@ -50,7 +50,7 @@ public class ParishCrmService(IRecordTransactions records, IParishRepository par
         var assigned = request.AssignedOperatorAccountId is { } owner ? Guard.Id(owner) : null;
         if (assigned is not null && !await proof.IsEligibleOperatorAsync(assigned, ct))
             throw new DomainException("crm_operator_required", "Assign a currently eligible platform operator or leave the follow-up unassigned.");
-        var next = string.IsNullOrWhiteSpace(request.NextAction) ? null : Guard.Text(request.NextAction, "Next action", 500);
+        var next = Guard.Optional(request.NextAction, "Next action", 500);
         var at = request.FollowUpAt is { } due ? Guard.Utc(due) : (DateTimeOffset?)null;
         if (at is not null && next is null)
             throw new DomainException("invalid_input", "A dated follow-up needs an explicit next action.");

@@ -17,7 +17,7 @@ public class ArchdioceseRequirementService(IRecordTransactions records, IArchdio
 {
     internal static readonly string[] Kinds = ["Baptism", "FirstCommunion", "Confirmation", "Marriage", "Funeral", "Anointing", "Other"];
     internal static string Key(string sacrament) => "sacramentRequirements:" + sacrament;
-    private static RecordScope Scope(string archdiocese) => new() { Area = RecordArea.Archdiocese, OwnerId = archdiocese };
+    private static RecordScope Scope(string archdiocese) => RecordScopes.Archdiocese(archdiocese);
 
     public async Task<IReadOnlyList<RequirementSetDto>> ListAsync(string archdiocese, CancellationToken ct)
     {

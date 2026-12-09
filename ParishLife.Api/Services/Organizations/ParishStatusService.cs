@@ -28,7 +28,7 @@ public class ParishStatusService(IRecordTransactions records, IParishRepository 
     private async Task<Versioned<Parish>> BishopAsync(string parish, CancellationToken ct)
     {
         await proof.RequireMfaAsync(ct);
-        var root = await parishes.GetAsync(parish, ct) ?? throw new DomainException("resource_not_found", "The requested parish is unavailable.", FailureKind.NotFound);
+        var root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("parish");
         if (root.Value.JurisdictionArchdioceseId is { } archdiocese)
             await bishops.RequireBishopAsync(archdiocese, ct);
         else if (!await platform.IsOperatorAsync(ct))
@@ -80,7 +80,7 @@ public class ParishStatusService(IRecordTransactions records, IParishRepository 
 
     private async Task<Versioned<ParishStatusChange>> ReadAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<ParishStatusChange>(RecordScopes.Parish(parish), "parishStatusChange:" + id, ct) is { } row && row.Value.Id == id && row.Value.ParishId == parish
-            ? row : throw new DomainException("resource_not_found", "The requested status change is unavailable.", FailureKind.NotFound);
+            ? row : throw DomainException.NotFound("status change");
 
     private async Task<ParishStatusChangeDto> WithOutcomeAsync(string parish, ParishStatusChange change, CancellationToken ct)
     {

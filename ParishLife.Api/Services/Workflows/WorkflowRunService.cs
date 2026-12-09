@@ -80,7 +80,7 @@ public class WorkflowRunService(IRecordTransactions records, WorkflowAccess acce
             throw Conflict("workflow_safety_stop", "This workflow is safety-stopped; no run may advance until its process owner reopens it.");
         var result = request.Result?.Trim() is "Completed" or "Declined" ? request.Result.Trim()
             : throw new DomainException("invalid_input", "Use Completed or Declined as the step result.");
-        var note = string.IsNullOrWhiteSpace(request.Note) ? null : Guard.Text(request.Note, "Note", 2000);
+        var note = Guard.Optional(request.Note, "Note", 2000);
         if (result == "Declined" && note is null)
             throw new DomainException("invalid_input", "A reason is required to decline a step.");
         var from = run.Status;

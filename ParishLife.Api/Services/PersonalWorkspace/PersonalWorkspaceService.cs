@@ -164,7 +164,7 @@ public class PersonalWorkspaceService(IRecordTransactions records, MfaAccountAcc
         {
             var value = row.Value;
             if (value.AccountId != account.Id || value.ItemId != id || value.ActorId != account.Id || value.Id != value.Snapshot.RevisionId)
-                throw Missing();
+                throw DomainException.NotFound("personal item");
             ValidateItem(account.Id, id, value.Snapshot);
             items.Add(new()
             {
@@ -192,7 +192,7 @@ public class PersonalWorkspaceService(IRecordTransactions records, MfaAccountAcc
 
     private async Task<Versioned<PersonalWorkspaceItem>> ReadAsync(string account, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<PersonalWorkspaceItem>(RecordScopes.Account(account), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<PersonalWorkspaceItem>(RecordScopes.Account(account), Key(id), ct) ?? throw DomainException.NotFound("personal item");
         ValidateItem(account, id, row.Value);
         return row;
     }
@@ -262,8 +262,8 @@ public class PersonalWorkspaceService(IRecordTransactions records, MfaAccountAcc
         var tags = request.Tags.Select(tag => Guard.Text(tag, "Private tag", 60)).ToArray();
         if (tags.Distinct(StringComparer.Ordinal).Count() != tags.Length)
             throw Invalid("Private tags must be distinct.");
-        var priority = Optional(request.Priority, "Priority", 20);
-        var reason = Optional(request.PriorityReason, "Priority reason", 2000);
+        var priority = Guard.Optional(request.Priority, "Priority", 20);
+        var reason = Guard.Optional(request.PriorityReason, "Priority reason", 2000);
         if (request.Kind == "Note" && (priority is not null || reason is not null || request.DueAt is not null))
             throw Invalid("Due dates and priorities belong to tasks; a note has no completion state.");
         if (priority is not null && priority is not ("Routine" or "TimeSensitive" or "High") || priority == "High" && reason is null
@@ -278,9 +278,9 @@ public class PersonalWorkspaceService(IRecordTransactions records, MfaAccountAcc
             throw Invalid("Link a meeting with its parish, ministry and meeting identifiers together, or leave all three empty.");
         return new()
         {
-            Title = Optional(request.Title, "Title", 500),
+            Title = Guard.Optional(request.Title, "Title", 500),
             Body = request.Body,
-            Category = Optional(request.Category, "Category", 100),
+            Category = Guard.Optional(request.Category, "Category", 100),
             Tags = tags,
             Priority = priority,
             PriorityReason = reason,
@@ -347,16 +347,14 @@ public class PersonalWorkspaceService(IRecordTransactions records, MfaAccountAcc
         var validState = value.Kind == "Note" ? value.Status is "Draft" or "Saved" or "Archived" : value.Kind == "Task" && TaskStatuses.Contains(value.Status);
         if (value.AccountId != account || value.Id != id || !validState || string.IsNullOrWhiteSpace(value.RevisionId)
             || string.IsNullOrWhiteSpace(value.ProtectedContent))
-            throw Missing();
+            throw DomainException.NotFound("personal item");
     }
     private IDataProtector ContentProtector(string account, string id, string revision)
         => protection.CreateProtector("ParishLife.PersonalWorkspace.Content.v1", account, id, revision);
     private IDataProtector CommandProtector(string account, string operation)
         => protection.CreateProtector("ParishLife.PersonalWorkspace.Command.v1", account, operation);
     private static string Key(string id) => "personalWorkspaceItem:" + id;
-    private static string Id(string id) => Guid.TryParse(id, out var value) && value != Guid.Empty && value.ToString("N") == id ? id : throw Missing();
-    private static string? Optional(string? text, string name, int maximum) => string.IsNullOrWhiteSpace(text) ? null : Guard.Text(text, name, maximum);
-    private static DomainException Missing() => new("resource_not_found", "The requested personal item is unavailable.", FailureKind.NotFound);
+    private static string Id(string id) => Guid.TryParse(id, out var value) && value != Guid.Empty && value.ToString("N") == id ? id : throw DomainException.NotFound("personal item");
     private static DomainException Invalid(string message) => new("invalid_personal_item", message);
     private static DomainException State(string message) => new("invalid_personal_item_state", message, FailureKind.Conflict);
     private static DomainException ProtectedUnavailable() => new("personal_content_unavailable", "The protected personal content could not be read.", FailureKind.Unavailable);

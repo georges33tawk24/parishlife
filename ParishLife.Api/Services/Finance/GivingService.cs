@@ -18,9 +18,7 @@ namespace ParishLife.Api.Services.Finance;
 
 public class GivingService(IRecordTransactions records, IParishAccess access, MinistryAccess own, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock)
 {
-    private static DomainException Missing() => new("resource_not_found", "The requested finance record is unavailable.", FailureKind.NotFound);
     internal static DomainException State(string message) => new("invalid_finance_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     internal async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -38,7 +36,6 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
     }
 
     // An optional Arabic (or other) twin: trimmed and length-checked, never derived from the Latin field.
-    internal static string? Optional(string? value, string name, int maximum) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, maximum);
 
     public async Task<FundDto> CreateFundAsync(string parish, SaveFundDto request, CancellationToken ct)
     {
@@ -47,9 +44,9 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
             return Project(await ReadAsync<Fund>(parish, "fund:" + prior.Id, ct));
         var item = new Fund { Id = op.Id, ParishId = parish, Name = Guard.Text(request.Name, "Name", 200), Purpose = Guard.Text(request.Purpose, "Purpose", 1000),
-            NameAr = Optional(request.NameAr, "Arabic name", 200), PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 1000),
+            NameAr = Guard.Optional(request.NameAr, "Arabic name", 200), PurposeAr = Guard.Optional(request.PurposeAr, "Arabic purpose", 1000),
             Restricted = request.Restricted, CreatedBy = actor.AccountId, CreatedAt = op.At };
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.fund_create", item.Id, [Fence(root), RecordChange.Create("fund:" + item.Id, "fund", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.fund_create", item.Id, [RecordChange.ParishFence(root), RecordChange.Create("fund:" + item.Id, "fund", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(await ReadAsync<Fund>(parish, "fund:" + item.Id, ct));
     }
@@ -63,15 +60,15 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             return Project(await ReadAsync<Fund>(parish, "fund:" + id, ct));
         var item = (await ReadAsync<Fund>(parish, "fund:" + id, ct)).Value;
         if (item.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("finance record");
         if (item.Restricted != request.Restricted)
             throw State("A fund's restriction is fixed when it is created; create a separate fund instead.");
         item.Name = Guard.Text(request.Name, "Name", 200);
-        item.NameAr = Optional(request.NameAr, "Arabic name", 200);
+        item.NameAr = Guard.Optional(request.NameAr, "Arabic name", 200);
         item.Purpose = Guard.Text(request.Purpose, "Purpose", 1000);
-        item.PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 1000);
+        item.PurposeAr = Guard.Optional(request.PurposeAr, "Arabic purpose", 1000);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.fund_edit", id,
-            [Fence(root), RecordChange.Replace("fund:" + id, "fund", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace("fund:" + id, "fund", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(await ReadAsync<Fund>(parish, "fund:" + id, ct));
     }
 
@@ -92,10 +89,10 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
         var item = new Campaign
         {
             Id = op.Id, ParishId = parish, Name = Guard.Text(request.Name, "Name", 200), Purpose = Guard.Text(request.Purpose, "Purpose", 1000), FundId = fund.Id,
-            NameAr = Optional(request.NameAr, "Arabic name", 200), PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 1000),
+            NameAr = Guard.Optional(request.NameAr, "Arabic name", 200), PurposeAr = Guard.Optional(request.PurposeAr, "Arabic purpose", 1000),
             StartsOn = request.StartsOn, EndsOn = request.EndsOn, Targets = new(request.Targets), CreatedBy = actor.AccountId, CreatedAt = op.At
         };
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.campaign_create", item.Id, [Fence(root), RecordChange.Create("campaign:" + item.Id, "campaign", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.campaign_create", item.Id, [RecordChange.ParishFence(root), RecordChange.Create("campaign:" + item.Id, "campaign", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return await ProjectAsync(parish, await ReadAsync<Campaign>(parish, "campaign:" + item.Id, ct), ct);
     }
@@ -109,19 +106,19 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             return await ProjectAsync(parish, await ReadAsync<Campaign>(parish, "campaign:" + id, ct), ct);
         var item = (await ReadAsync<Campaign>(parish, "campaign:" + id, ct)).Value;
         if (item.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("finance record");
         if (Guard.Id(request.FundId) != item.FundId)
             throw State("A campaign's fund is fixed once created; start a separate campaign instead.");
         CampaignRules(request);
         item.Name = Guard.Text(request.Name, "Name", 200);
-        item.NameAr = Optional(request.NameAr, "Arabic name", 200);
+        item.NameAr = Guard.Optional(request.NameAr, "Arabic name", 200);
         item.Purpose = Guard.Text(request.Purpose, "Purpose", 1000);
-        item.PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 1000);
+        item.PurposeAr = Guard.Optional(request.PurposeAr, "Arabic purpose", 1000);
         item.StartsOn = request.StartsOn;
         item.EndsOn = request.EndsOn;
         item.Targets = new(request.Targets);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.campaign_edit", id,
-            [Fence(root), RecordChange.Replace("campaign:" + id, "campaign", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace("campaign:" + id, "campaign", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return await ProjectAsync(parish, await ReadAsync<Campaign>(parish, "campaign:" + id, ct), ct);
     }
 
@@ -163,7 +160,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             Id = op.Id, ParishId = parish, Reference = "CS-" + request.CollectedOn.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) + "-" + op.Id[..6].ToUpperInvariant(),
             Source = Guard.Text(request.Source, "Source", 200), CollectedOn = request.CollectedOn, EditorAccountIds = [actor.AccountId], CreatedBy = actor.AccountId, CreatedAt = op.At
         };
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.session_open", item.Id, [Fence(root), RecordChange.Create("countSession:" + item.Id, "countSession", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.session_open", item.Id, [RecordChange.ParishFence(root), RecordChange.Create("countSession:" + item.Id, "countSession", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -191,7 +188,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
         if (!item.EditorAccountIds.Contains(actor.AccountId))
             item.EditorAccountIds = [.. item.EditorAccountIds, actor.AccountId];
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.session_lines", id,
-            [Fence(root), RecordChange.Replace("countSession:" + id, "countSession", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace("countSession:" + id, "countSession", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item);
     }
 
@@ -223,10 +220,10 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             // Disagreement keeps both observations and leaves the session for a recount; no total is adjusted to agree.
             item.Status = "Variance";
             item.VarianceObserved = observed;
-            item.VarianceNote = string.IsNullOrWhiteSpace(request.Note) ? null : Guard.Text(request.Note, "Note", 2000);
+            item.VarianceNote = Guard.Optional(request.Note, "Note", 2000);
         }
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.session_verify", id,
-            [Fence(root), RecordChange.Replace("countSession:" + id, "countSession", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace("countSession:" + id, "countSession", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item);
     }
 
@@ -242,7 +239,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
         item.Status = "Posted";
         item.PostedBy = actor.AccountId;
         item.PostedAt = op.At;
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace("countSession:" + id, "countSession", item, Versions.Require(request.Version)) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace("countSession:" + id, "countSession", item, Versions.Require(request.Version)) };
         // Deterministic contribution ids make a second posting of the same line impossible, even across retries.
         changes.AddRange(item.Lines.Select(line => RecordChange.Create("contribution:" + ContributionId(id, line.Key), "contribution", new Contribution
         {
@@ -287,7 +284,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             FundId = original.FundId, CampaignId = original.CampaignId, PersonId = original.PersonId, HouseholdId = original.HouseholdId, Anonymous = original.Anonymous,
             ReceivedOn = original.ReceivedOn, Status = "Reversal", ReversalOf = original.Id, Reason = reason, PostedBy = actor.AccountId, PostedAt = op.At
         };
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace("contribution:" + id, "contribution", original, Versions.Require(request.Version)),
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace("contribution:" + id, "contribution", original, Versions.Require(request.Version)),
             RecordChange.Create("contribution:" + reversal.Id, "contribution", reversal) };
         var result = reversal;
         if (request.Action == "reclassify")
@@ -323,10 +320,10 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             Id = op.Id, ParishId = parish, PersonId = request.PersonId is { } p ? await PersonAsync(parish, Guard.Id(p), ct) : null,
             HouseholdId = request.HouseholdId is { } h ? Guard.Id(h) : null, FundId = (await ActiveFundAsync(parish, Guard.Id(request.FundId), ct)).Id,
             CampaignId = request.CampaignId is { } c ? (await ReadAsync<Campaign>(parish, "campaign:" + Guard.Id(c), ct)).Value.Id : null,
-            Amount = request.Amount, Currency = request.Currency, Schedule = string.IsNullOrWhiteSpace(request.Schedule) ? null : Guard.Text(request.Schedule, "Schedule", 300),
+            Amount = request.Amount, Currency = request.Currency, Schedule = Guard.Optional(request.Schedule, "Schedule", 300),
             StartsOn = request.StartsOn, EndsOn = request.EndsOn, CreatedBy = actor.AccountId, CreatedAt = op.At
         };
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.pledge_create", item.Id, [Fence(root), RecordChange.Create("pledge:" + item.Id, "pledge", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.pledge_create", item.Id, [RecordChange.ParishFence(root), RecordChange.Create("pledge:" + item.Id, "pledge", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return await ProjectAsync(parish, item, ct);
     }
@@ -350,7 +347,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             pledgeRow.Value.Status = "Fulfilled";
         // The gift is fenced so two concurrent allocations cannot both spend the same unallocated amount.
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.pledge_allocate", pledge,
-            [Fence(root), RecordChange.Replace("contribution:" + gift.Value.Id, "contribution", gift.Value, gift.Version),
+            [RecordChange.ParishFence(root), RecordChange.Replace("contribution:" + gift.Value.Id, "contribution", gift.Value, gift.Version),
              RecordChange.Replace("pledge:" + pledge, "pledge", pledgeRow.Value, pledgeRow.Version),
              RecordChange.Create("pledgeAllocation:" + op.Id, "pledgeAllocation", new PledgeAllocation
              {
@@ -406,7 +403,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
             FundId = (await ActiveFundAsync(parish, Guard.Id(line.FundId), ct)).Id,
             CampaignId = line.CampaignId is { } c ? (await ReadAsync<Campaign>(parish, "campaign:" + Guard.Id(c), ct)).Value.Id : null,
             PersonId = line.PersonId is { } p ? await PersonAsync(parish, Guard.Id(p), ct) : null, Anonymous = line.Anonymous,
-            Reference = string.IsNullOrWhiteSpace(line.Reference) ? null : Guard.Text(line.Reference, "Reference", 200)
+            Reference = Guard.Optional(line.Reference, "Reference", 200)
         };
         if (!string.IsNullOrWhiteSpace(line.EnvelopeId))
         {
@@ -435,7 +432,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
     }
 
     internal async Task<string> PersonAsync(string parish, string person, CancellationToken ct)
-        => (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value is { } row && row.ParishId == parish ? row.Id : throw Missing();
+        => (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value is { } row && row.ParishId == parish ? row.Id : throw DomainException.NotFound("finance record");
 
     // ponytail: giving reads scan up to 5000 contribution rows per parish; add per-fund/period summaries if a parish outgrows that.
     internal async Task<IReadOnlyList<Versioned<Contribution>>> AllContributionsAsync(string parish, CancellationToken ct)
@@ -445,7 +442,7 @@ public class GivingService(IRecordTransactions records, IParishAccess access, Mi
         => (await records.CollectAsync<PledgeAllocation>(RecordScopes.Parish(parish), "pledgeAllocation", ct, 5000)).Select(r => r.Value).ToList();
 
     private async Task<Versioned<T>> ReadAsync<T>(string parish, string key, CancellationToken ct)
-        => await records.ReadAsync<T>(RecordScopes.Parish(parish), key, ct) ?? throw Missing();
+        => await records.ReadAsync<T>(RecordScopes.Parish(parish), key, ct) ?? throw DomainException.NotFound("finance record");
 
     private static string ContributionId(string session, string line)
         => new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(session + ":" + line)).AsSpan(0, 16)).ToString("N");

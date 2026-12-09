@@ -18,7 +18,6 @@ public class DuplicateService(IRecordTransactions records, IParishAccess access,
     private static readonly string[] Fields = ["GivenName", "FamilyName", "GivenNameAr", "FamilyNameAr", "BirthDate", "Contact", "Phones", "Rite", "RegisterStatus"];
     // Records that keep pointing at the merged-away person; they stay individually traceable and are listed, never rewritten.
     private static readonly string[] DependentTypes = ["sacramentRecord", "registration", "volunteerAssignment", "householdMember", "personConsent"];
-    private static DomainException Missing() => new("resource_not_found", "The requested person is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_merge_state", message, FailureKind.Conflict);
     private static string PairKey(string a, string b) => string.CompareOrdinal(a, b) < 0 ? a + ":" + b : b + ":" + a;
 
@@ -180,10 +179,10 @@ public class DuplicateService(IRecordTransactions records, IParishAccess access,
     }
 
     private async Task<Versioned<Person>> PersonAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("person");
 
     private async Task<Versioned<PersonMerge>> ReadMergeAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<PersonMerge>(RecordScopes.Parish(parish), "personMerge:" + id, ct) ?? throw Missing();
+        => await records.ReadAsync<PersonMerge>(RecordScopes.Parish(parish), "personMerge:" + id, ct) ?? throw DomainException.NotFound("person");
 
     private static string? Value(Person p, string field) => field switch
     {

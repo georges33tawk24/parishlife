@@ -35,12 +35,12 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
             PublicInformationAr = Optional(request.PublicInformationAr, "Arabic public information", 4000),
             MeetingTimes = old?.Value.MeetingTimes, MeetingTimesAr = old?.Value.MeetingTimesAr, MeetingSchedule = old?.Value.MeetingSchedule,
             CreatedBy = old?.Value.CreatedBy ?? actor.AccountId,
-            EligibilityPolicyReference = string.IsNullOrWhiteSpace(request.EligibilityPolicyReference) ? null : Guard.Text(request.EligibilityPolicyReference, "Eligibility policy reference", 1000),
-            PublicInformation = string.IsNullOrWhiteSpace(request.PublicInformation) ? null : Guard.Text(request.PublicInformation, "Public information", 4000),
+            EligibilityPolicyReference = Guard.Optional(request.EligibilityPolicyReference, "Eligibility policy reference", 1000),
+            PublicInformation = Guard.Optional(request.PublicInformation, "Public information", 4000),
             PolicyRevision = (old?.Value.PolicyRevision ?? 0) + 1
         };
         await records.CommitAsync(scope, op, "ministry.save_draft", value.Id,
-            [MinistryAccess.Fence(root), old is null ? RecordChange.Create("ministry:" + value.Id, "ministry", value)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create("ministry:" + value.Id, "ministry", value)
                 : RecordChange.Replace("ministry:" + value.Id, "ministry", value, Versions.Require(request.Version))],
             new CommandResult { Id = value.Id, Status = value.Status }, ct);
         return View((await authorization.ReadAsync(parish, value.Id, ct)).Value);
@@ -84,7 +84,7 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
             ActorId = actor.AccountId, ActingAppointmentId = actor.ActingAppointmentId, At = op.At, Reason = string.Empty
         };
         await records.CommitAsync(scope, op, "ministry.meeting_times", ministry,
-            [MinistryAccess.Fence(root), RecordChange.Replace("ministry:" + ministry, "ministry", value, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace("ministry:" + ministry, "ministry", value, Versions.Require(request.Version)),
                 RecordChange.Create("ministryLifecycleHistory:" + op.Id, "ministryLifecycleHistory", history)],
             new CommandResult { Id = ministry, Status = value.Status }, ct);
         return View((await authorization.ReadAsync(parish, ministry, ct)).Value);
@@ -136,7 +136,7 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
             ActorId = actor.AccountId, ActingAppointmentId = actor.ActingAppointmentId, At = op.At, Reason = request.Reason.Trim()
         };
         await records.CommitAsync(scope, op, "ministry." + request.Action, ministry,
-            [MinistryAccess.Fence(root), RecordChange.Replace("ministry:" + ministry, "ministry", value, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace("ministry:" + ministry, "ministry", value, Versions.Require(request.Version)),
                 RecordChange.Create("ministryLifecycleHistory:" + op.Id, "ministryLifecycleHistory", history)],
             new CommandResult { Id = ministry, Status = value.Status }, ct);
         return View((await authorization.ReadAsync(parish, ministry, ct)).Value);
@@ -214,5 +214,5 @@ public class MinistryService(IRecordTransactions records, MinistryAccess authori
 
     // An optional bilingual field: trimmed, bounded, and stored as null when empty. No script check, since names mix scripts.
     private static string? Optional(string? value, string field, int max)
-        => MinistryAccess.Optional(value, field, max);
+        => Guard.Optional(value, field, max);
 }

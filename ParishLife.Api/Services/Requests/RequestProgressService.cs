@@ -26,7 +26,7 @@ public class RequestProgressService(RequestService requests, IRecordTransactions
         await requests.GetAsync(parish, id, ct); // the applicant's own case, or the office: anyone else gets "not found"
         var scope = RecordScopes.Parish(parish);
         var item = (await records.ReadAsync<ParishRequest>(scope, "request:" + id, ct))?.Value
-            ?? throw new DomainException("resource_not_found", "The requested case is unavailable.", FailureKind.NotFound);
+            ?? throw DomainException.NotFound("case");
         var history = (await records.CollectAsync<RequestHistory>(scope, "requestChange", ct, 1000, RecordConditions.Equal("requestId", id)))
             .Select(r => r.Value).Where(h => Visible.Contains(h.Action)).OrderBy(h => h.At).ThenBy(h => h.Id, StringComparer.Ordinal).ToArray();
         var now = clock.GetUtcNow();

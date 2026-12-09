@@ -26,7 +26,6 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
     internal const string VoiceBody = "Voice message";
     private static string Key(string id) => "conversation:" + id;
     private static string MemberKey(string conversation, string account) => "conversationMember:" + conversation + ":" + account;
-    private static DomainException Missing() => new("resource_not_found", "The requested conversation is unavailable.", FailureKind.NotFound);
 
     private async Task<bool> IsOfficeAsync(string parish, CancellationToken ct)
     {
@@ -56,7 +55,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         else
         {
             if (!await IsOfficeAsync(parish, ct))
-                throw Missing();
+                throw DomainException.NotFound("conversation");
             var recipient = request.RecipientAccountId is { } account ? Guard.Id(account) : await PersonAccountAsync(parish, Guard.Id(request.RecipientPersonId!.Value), ct);
             var link = await records.ReadAsync<PersonAccountLink>(RecordScopes.Parish(parish), "personAccountLink:" + recipient, ct);
             if (link?.Value.Active != true || link.Value.ParishId != parish || recipient == actor.AccountId)
@@ -110,7 +109,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
             await access.RequireAsync(parish, Permissions.PeopleRead, ct);
             await access.RequireModuleAsync(parish, "office", ct);
         }
-        catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { throw Missing(); }
+        catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { throw DomainException.NotFound("conversation"); }
         var links = (await records.CollectAsync<PersonAccountLink>(RecordScopes.Parish(parish), "personAccountLink", ct, 20, RecordConditions.Equal("personId", person)))
             .Select(r => r.Value).Where(l => l.Active && l.ParishId == parish && l.PersonId == person).Select(l => l.AccountId).Distinct(StringComparer.Ordinal).ToArray();
         return links.Length switch
@@ -201,7 +200,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
 
     public async Task<InboxMessageDto> PostAsync(string parish, string id, PostInboxMessageDto request, CancellationToken ct)
     {
-        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation");
         await AccessibleAsync(parish, id, ct);
         var op = actor.CreateOperation(request.OperationId, request, clock, "inbox-message:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
@@ -214,7 +213,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
     // message commits, like evidence files. Seconds is the sender's own measure, shown on the player.
     public async Task<InboxMessageDto> PostVoiceAsync(string parish, string id, Guid operationId, byte[] content, int seconds, CancellationToken ct)
     {
-        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation");
         await AccessibleAsync(parish, id, ct);
         if (content.Length == 0 || content.Length > MaximumVoiceBytes)
             throw new DomainException("invalid_file", "A voice message must be between 1 byte and 5 MB.");
@@ -245,7 +244,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
     public async Task<InboxMessageDto> PostAttachmentAsync(string parish, string id, Guid operationId, byte[] content, string fileName, string? caption,
         CancellationToken ct)
     {
-        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation");
         await AccessibleAsync(parish, id, ct);
         if (content.Length == 0 || content.Length > MaximumAttachmentBytes)
             throw new DomainException("invalid_file", "A file must be between 1 byte and 25 MB.");
@@ -272,8 +271,8 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
     {
         await AccessibleAsync(parish, conversation, ct);
         var row = await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + id, ct);
-        if (row?.Value is not { Attachment: { } file } message || message.Id != id || message.ConversationId != conversation) throw Missing();
-        var stored = await store.OpenAsync(file.StoragePath, ct) ?? throw Missing();
+        if (row?.Value is not { Attachment: { } file } message || message.Id != id || message.ConversationId != conversation) throw DomainException.NotFound("conversation");
+        var stored = await store.OpenAsync(file.StoragePath, ct) ?? throw DomainException.NotFound("conversation");
         byte[] content;
         try { content = AttachmentKey(parish).Unprotect(stored); }
         catch (System.Security.Cryptography.CryptographicException) { content = []; }
@@ -313,8 +312,8 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
     {
         await AccessibleAsync(parish, conversation, ct);
         var row = await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + id, ct);
-        if (row?.Value is not { Voice: { } voice } message || message.Id != id || message.ConversationId != conversation) throw Missing();
-        var stored = await store.OpenAsync(voice.StoragePath, ct) ?? throw Missing();
+        if (row?.Value is not { Voice: { } voice } message || message.Id != id || message.ConversationId != conversation) throw DomainException.NotFound("conversation");
+        var stored = await store.OpenAsync(voice.StoragePath, ct) ?? throw DomainException.NotFound("conversation");
         byte[] content;
         try { content = VoiceKey(parish).Unprotect(stored); }
         catch (System.Security.Cryptography.CryptographicException) { content = []; } // tampered, or another key ring: fails the check below
@@ -378,21 +377,21 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
 
     internal async Task<Conversation> AccessibleAsync(string parish, string id, CancellationToken ct)
     {
-        var item = (await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing()).Value;
+        var item = (await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation")).Value;
         if (item.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("conversation");
         if (item.ParticipantAccountIds.Contains(actor.AccountId))
         {
             if (item.Kind == "Direct" && item.CreatedBy == actor.AccountId)
             {
-                if (!await IsOfficeAsync(parish, ct)) throw Missing();
+                if (!await IsOfficeAsync(parish, ct)) throw DomainException.NotFound("conversation");
             }
             else await own.PersonalAsync(ct);
             return item;
         }
         if (item.Kind == "Office" && await IsOfficeAsync(parish, ct))
             return item;
-        throw Missing();
+        throw DomainException.NotFound("conversation");
     }
 
     private async Task SetMemberAsync(string parish, string conversation, Action<ConversationMember> change, CancellationToken ct)
@@ -434,7 +433,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
     {
         await AccessibleAsync(parish, conversation, ct);
         var row = await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + id, ct);
-        if (row is null || row.Value.Id != id || row.Value.ConversationId != conversation) throw Missing();
+        if (row is null || row.Value.Id != id || row.Value.ConversationId != conversation) throw DomainException.NotFound("conversation");
         return await outcomes.ReadAsync(parish, row.Value.NotificationWorkIds, ct);
     }
 
@@ -483,7 +482,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         => (await records.ReadAsync<ConversationMember>(RecordScopes.Parish(parish), MemberKey(conversation, actor.AccountId), ct))?.Value;
 
     private async Task<Versioned<Conversation>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        => await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation");
 
     private async Task<ConversationDto> ProjectAsync(string parish, Conversation x, CancellationToken ct)
         => Project(x, await MemberAsync(parish, x.Id, ct));

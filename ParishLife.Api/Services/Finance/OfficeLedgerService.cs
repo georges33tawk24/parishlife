@@ -15,7 +15,6 @@ namespace ParishLife.Api.Services.Finance;
 
 public class OfficeLedgerService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
 {
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static string Period(DateOnly date) => date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
     private static decimal Signed(OfficeLedgerEntry e, IReadOnlyDictionary<string, OfficeLedgerEntry> all)
         => e.Kind switch { "Allowance" => e.Amount, "Purchase" => -e.Amount, _ => all.TryGetValue(e.ReversalOf ?? "", out var o) ? -Signed(o, all) : 0 };
@@ -32,7 +31,7 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
         if (request.Amount < 0 || decimal.Round(request.Amount, 2) != request.Amount)
             throw new DomainException("invalid_money", "Use an exact opening amount with at most two decimals.");
         await records.CommitAsync(RecordScopes.Parish(parish), op, "office.opening", request.Currency,
-            [Fence(root), RecordChange.Create(key, "officeOpening", new OfficeOpening
+            [RecordChange.ParishFence(root), RecordChange.Create(key, "officeOpening", new OfficeOpening
             {
                 Currency = request.Currency, ParishId = parish, Amount = request.Amount, EffectiveOn = request.EffectiveOn,
                 Provenance = Guard.Text(request.Provenance, "Provenance", 500), By = actor.AccountId, At = op.At
@@ -63,19 +62,19 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
         var item = new OfficeLedgerEntry
         {
             Id = id ?? op.Id, ParishId = parish, Kind = request.Kind, OccurredOn = request.OccurredOn, Amount = request.Amount, Currency = request.Currency,
-            Description = Guard.Text(request.Description, "Description", 300), DescriptionAr = GivingService.Optional(request.DescriptionAr, "Arabic description", 300),
-            Category = GivingService.Optional(request.Category, "Category", 100), CreatedBy = old?.Value.CreatedBy ?? actor.AccountId, UpdatedAt = op.At
+            Description = Guard.Text(request.Description, "Description", 300), DescriptionAr = Guard.Optional(request.DescriptionAr, "Arabic description", 300),
+            Category = Guard.Optional(request.Category, "Category", 100), CreatedBy = old?.Value.CreatedBy ?? actor.AccountId, UpdatedAt = op.At
         };
         if (item.Kind == "Purchase")
         {
             item.Supplier = Guard.Text(request.Supplier, "Supplier", 200);
-            item.EvidenceReference = string.IsNullOrWhiteSpace(request.EvidenceReference) ? null : Guard.Text(request.EvidenceReference, "Receipt reference", 300);
+            item.EvidenceReference = Guard.Optional(request.EvidenceReference, "Receipt reference", 300);
             item.MissingEvidenceReason = item.EvidenceReference is null ? Guard.Text(request.MissingEvidenceReason, "Reason the receipt is missing", 500) : null;
         }
         else
             item.FinanceReference = Guard.Text(request.FinanceReference, "Finance record of the transfer", 100);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "office.entry", item.Id,
-            [Fence(root), old is null ? RecordChange.Create("officeEntry:" + item.Id, "officeEntry", item)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create("officeEntry:" + item.Id, "officeEntry", item)
                 : RecordChange.Replace("officeEntry:" + item.Id, "officeEntry", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return await GetAsync(parish, item.Id, ct);
@@ -101,7 +100,7 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
             item.Status = "Removed";
             item.DeleteReason = reason;
             item.UpdatedAt = op.At;
-            await records.CommitAsync(RecordScopes.Parish(parish), op, "office.remove", id, [Fence(root), RecordChange.Replace("officeEntry:" + id, "officeEntry", item, Versions.Require(request.Version))],
+            await records.CommitAsync(RecordScopes.Parish(parish), op, "office.remove", id, [RecordChange.ParishFence(root), RecordChange.Replace("officeEntry:" + id, "officeEntry", item, Versions.Require(request.Version))],
                 new CommandResult { Id = id, Status = item.Status }, ct);
             return await GetAsync(parish, id, ct);
         }
@@ -117,7 +116,7 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
             ReversalOf = id, CreatedBy = actor.AccountId, UpdatedAt = op.At
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "office.reverse", id,
-            [Fence(root), RecordChange.Replace("officeEntry:" + id, "officeEntry", item, Versions.Require(request.Version)), RecordChange.Create("officeEntry:" + reversal.Id, "officeEntry", reversal)],
+            [RecordChange.ParishFence(root), RecordChange.Replace("officeEntry:" + id, "officeEntry", item, Versions.Require(request.Version)), RecordChange.Create("officeEntry:" + reversal.Id, "officeEntry", reversal)],
             new CommandResult { Id = reversal.Id, Status = reversal.Status }, ct);
         return await GetAsync(parish, reversal.Id, ct);
     }
@@ -153,7 +152,7 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
             Period = request.Period, ParishId = parish, Totals = await TotalsAsync(parish, request.Period, ct), ClosedBy = actor.AccountId, ClosedAt = op.At
         };
         item.NegativeCurrencies = item.Totals.Where(t => t.Value.Closing < 0).Select(t => t.Key).ToArray();
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "office.close", request.Period, [Fence(root), RecordChange.Create(key, "officeMonth", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "office.close", request.Period, [RecordChange.ParishFence(root), RecordChange.Create(key, "officeMonth", item)],
             new CommandResult { Id = request.Period, Status = "Closed" }, ct);
         return Project(item);
     }
@@ -212,7 +211,7 @@ public class OfficeLedgerService(IRecordTransactions records, GivingService givi
 
     private async Task<Versioned<OfficeLedgerEntry>> ReadAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<OfficeLedgerEntry>(RecordScopes.Parish(parish), "officeEntry:" + id, ct) is { } row && row.Value.ParishId == parish ? row
-            : throw new DomainException("resource_not_found", "The requested office entry is unavailable.", FailureKind.NotFound);
+            : throw DomainException.NotFound("office entry");
 
     private async Task<OfficeEntryDto> GetAsync(string parish, string id, CancellationToken ct)
     {

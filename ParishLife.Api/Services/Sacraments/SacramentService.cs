@@ -31,11 +31,8 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
     private static readonly string[] Kinds = ["Baptism", "FirstCommunion", "Confirmation", "Marriage", "Funeral", "Anointing", "Other"];
     private static readonly string[] CoreFields = ["place", "placeAr", "celebrantName", "celebrantNameAr", "witnesses", "witnessesAr", "bookReference", "registerPage", "celebratedAt"];
     private static string RequirementsKey(string sacrament) => "sacramentRequirements:" + sacrament;
-    private static string? Optional(string? value, string name, int maximum) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, maximum);
     private static string Key(string id) => "sacrament:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested sacramental record is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_sacrament_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> OfficeAsync(string parish, CancellationToken ct)
     {
@@ -50,7 +47,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         await proof.RequireMfaAsync(ct);
         await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
         await access.RequireModuleAsync(parish, "sacraments", ct);
-        return await parishes.GetAsync(parish, ct) ?? throw Missing();
+        return await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("sacramental record");
     }
 
     private async Task<bool> DelegatedAsync(string parish, CancellationToken ct)
@@ -73,7 +70,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             return Project((await ReadAsync(parish, prior.Id, ct)).Value);
         var person = Guard.Id(request.SubjectPersonId);
         if ((await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value is not { Archived: false } subject || subject.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("sacramental record");
         if (OnceOnly.Contains(request.Sacrament) && (await CasesAsync(parish, person, ct)).Any(r => r.Kind == request.Sacrament && r.Status is not ("Declined" or "Cancelled")))
             throw State("This person already has an active or registered " + request.Sacrament + " case; review it instead of creating a duplicate.");
         var facts = Facts(request.Facts);
@@ -82,11 +79,11 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         var item = new SacramentRecord
         {
             Id = op.Id, ParishId = parish, Kind = request.Sacrament, PersonId = person, RequestId = request.RequestId is { } r ? Guard.Id(r) : null,
-            Facts = facts, TentativeDate = string.IsNullOrWhiteSpace(request.TentativeDate) ? null : Guard.Text(request.TentativeDate, "Tentative date", 200),
+            Facts = facts, TentativeDate = Guard.Optional(request.TentativeDate, "Tentative date", 200),
             CreatedBy = actor.AccountId, CreatedAt = op.At
         };
         Step(item, "open", "", item.Status, op.At, null);
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "sacrament.open", item.Id, [Fence(root), RecordChange.Create(Key(item.Id), "sacramentRecord", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "sacrament.open", item.Id, [RecordChange.ParishFence(root), RecordChange.Create(Key(item.Id), "sacramentRecord", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -111,9 +108,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         if (people.Distinct(StringComparer.Ordinal).Count() != people.Length)
             throw new DomainException("invalid_input", "Each person can be chosen once.");
         var facts = Facts(request.Facts);
-        var tentative = string.IsNullOrWhiteSpace(request.TentativeDate) ? null : Guard.Text(request.TentativeDate, "Tentative date", 200);
+        var tentative = Guard.Optional(request.TentativeDate, "Tentative date", 200);
         var entries = new List<SacramentBatchEntry>();
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         var opened = new Dictionary<string, SacramentRecord>(StringComparer.Ordinal);
         foreach (var person in people)
         {
@@ -162,7 +159,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
 
     private async Task<SacramentBatchResultDto> BatchResultAsync(string parish, string id, CancellationToken ct)
     {
-        var batch = (await records.ReadAsync<SacramentBatch>(RecordScopes.Parish(parish), BatchKey(id), ct))?.Value ?? throw Missing();
+        var batch = (await records.ReadAsync<SacramentBatch>(RecordScopes.Parish(parish), BatchKey(id), ct))?.Value ?? throw DomainException.NotFound("sacramental record");
         var opened = new Dictionary<string, SacramentRecord>(StringComparer.Ordinal);
         foreach (var entry in batch.Entries.Where(e => e.RecordId is not null))
             opened[entry.PersonId] = (await ReadAsync(parish, entry.RecordId!, ct)).Value;
@@ -211,7 +208,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             return Project((await ReadAsync(parish, id, ct)).Value);
         var item = (await ReadAsync(parish, id, ct)).Value;
         var from = item.Status;
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         string? note = null;
         switch (request.Action)
         {
@@ -224,7 +221,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                 // Informative only: the priest may accept or decline with or without it.
                 item.OfficeReviewedBy = actor.AccountId;
                 item.OfficeReviewedAt = op.At;
-                item.OfficeReviewNote = note = Optional(request.Reason, "Review note", 2000);
+                item.OfficeReviewNote = note = Guard.Optional(request.Reason, "Review note", 2000);
                 break;
             case "requirement" when item.Status is "Preparation" or "Scheduled":
                 var requirement = item.Requirements.FirstOrDefault(r => r.Key == request.RequirementKey)
@@ -232,7 +229,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                 requirement.Met = request.RequirementMet ?? throw new DomainException("invalid_input", "Say whether the requirement is met.");
                 requirement.RecordedBy = actor.AccountId;
                 requirement.RecordedAt = op.At;
-                requirement.Note = Optional(request.Reason, "Note", 2000);
+                requirement.Note = Guard.Optional(request.Reason, "Note", 2000);
                 note = requirement.Key + (requirement.Met ? ": met" : ": not met");
                 break;
             case "sync-requirements" when item.Status is "Preparation" or "Scheduled":
@@ -243,7 +240,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                     throw State("A change to this request is already waiting for a priest.");
                 if (item.RequestAmendments.Length >= 50)
                     throw State("This case has reached its limit of request changes; contact support.");
-                var date = Optional(request.TentativeDate, "Requested date", 200);
+                var date = Guard.Optional(request.TentativeDate, "Requested date", 200);
                 var factChanges = request.Facts is null ? new Dictionary<string, string>(StringComparer.Ordinal) : Facts(request.Facts);
                 if (date is null && factChanges.Count == 0)
                     throw new DomainException("invalid_input", "Propose a new requested date or changed details.");
@@ -259,7 +256,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                 // The accepted request changes only now, with the priest's decision kept beside the proposal.
                 var pending = item.RequestAmendments.Last(a => a.Status == "Pending");
                 var approve = request.Action == "approve-amendment";
-                pending.DecisionNote = note = approve ? Optional(request.Reason, "Decision note", 2000) : Guard.Text(request.Reason, "Reason for rejecting", 2000);
+                pending.DecisionNote = note = approve ? Guard.Optional(request.Reason, "Decision note", 2000) : Guard.Text(request.Reason, "Reason for rejecting", 2000);
                 pending.Status = approve ? "Approved" : "Rejected";
                 pending.DecidedBy = actor.AccountId;
                 pending.DecidedAt = op.At;
@@ -298,12 +295,12 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                 await CelebrantAsync(item, request, ct);
                 item.CelebratedAt = celebrated;
                 // Either spelling of the place satisfies the rule; neither is filled from the other.
-                item.Place = Optional(request.Place, "Place", 300);
-                item.PlaceAr = Optional(request.PlaceAr, "Arabic place", 300);
+                item.Place = Guard.Optional(request.Place, "Place", 300);
+                item.PlaceAr = Guard.Optional(request.PlaceAr, "Arabic place", 300);
                 if (item.Place is null && item.PlaceAr is null)
                     throw new DomainException("invalid_input", "Place is required and must not exceed 300 characters.");
-                item.Witnesses = Optional(request.Witnesses, "Witnesses", 1000);
-                item.WitnessesAr = Optional(request.WitnessesAr, "Arabic witnesses", 1000);
+                item.Witnesses = Guard.Optional(request.Witnesses, "Witnesses", 1000);
+                item.WitnessesAr = Guard.Optional(request.WitnessesAr, "Arabic witnesses", 1000);
                 if (request.Facts is not null) item.Facts = Facts(request.Facts);
                 item.Status = "Celebrated";
                 break;
@@ -336,8 +333,8 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
                     : RecordChange.Replace(scope, "sacramentCounter", new SacramentCounter { Scope = scope, Next = number + 1 }, counter.Version));
                 item.OfficialNumber = policy.Format.Replace("{year}", year, StringComparison.Ordinal)
                     .Replace("{n}", number.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
-                item.BookReference = Optional(request.BookReference, "Book reference", 200);
-                item.RegisterPage = Optional(request.RegisterPage, "Register page", 50);
+                item.BookReference = Guard.Optional(request.BookReference, "Book reference", 200);
+                item.RegisterPage = Guard.Optional(request.RegisterPage, "Register page", 50);
                 item.RegisteredBy = actor.AccountId;
                 item.RegisteredAt = op.At;
                 item.Status = "Registered";
@@ -371,7 +368,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             ApprovalReference = Guard.Text(request.ApprovalReference, "Approval reference", 1000), ApprovedBy = actor.AccountId, ApprovedAt = op.At
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "sacrament.numbering_policy", request.Sacrament,
-            [Fence(root), existing is null ? RecordChange.Create(key, "sacramentPolicy", policy) : RecordChange.Replace(key, "sacramentPolicy", policy, existing.Version)],
+            [RecordChange.ParishFence(root), existing is null ? RecordChange.Create(key, "sacramentPolicy", policy) : RecordChange.Replace(key, "sacramentPolicy", policy, existing.Version)],
             new CommandResult { Id = request.Sacrament, Status = "Approved" }, ct);
         return Project(policy);
     }
@@ -415,7 +412,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         };
         // Saving changes later cases only; a case keeps its checklist until the office synchronizes it.
         await records.CommitAsync(RecordScopes.Parish(parish), op, "sacrament.requirements", request.Sacrament,
-            [Fence(root), existing is null ? RecordChange.Create(key, "sacramentRequirements", set) : RecordChange.Replace(key, "sacramentRequirements", set, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), existing is null ? RecordChange.Create(key, "sacramentRequirements", set) : RecordChange.Replace(key, "sacramentRequirements", set, Versions.Require(request.Version))],
             new CommandResult { Id = request.Sacrament, Status = "Saved" }, ct);
         return Project((await records.ReadAsync<SacramentRequirementSet>(RecordScopes.Parish(parish), key, ct))!);
     }
@@ -440,7 +437,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             Reason = Guard.Text(request.Reason, "Reason", 2000), Evidence = Guard.Text(request.Evidence, "Evidence", 1000), ProposedBy = actor.AccountId, ProposedAt = op.At
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "sacrament.correction_propose", id,
-            [Fence(root), RecordChange.Create("sacramentCorrection:" + correction.Id, "sacramentCorrection", correction)], new CommandResult { Id = correction.Id, Status = correction.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Create("sacramentCorrection:" + correction.Id, "sacramentCorrection", correction)], new CommandResult { Id = correction.Id, Status = correction.Status }, ct);
         return Project(correction);
     }
 
@@ -451,7 +448,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         var correctionKey = "sacramentCorrection:" + correctionId;
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return Project((await records.ReadAsync<SacramentCorrection>(RecordScopes.Parish(parish), correctionKey, ct))!.Value);
-        var row = await records.ReadAsync<SacramentCorrection>(RecordScopes.Parish(parish), correctionKey, ct) ?? throw Missing();
+        var row = await records.ReadAsync<SacramentCorrection>(RecordScopes.Parish(parish), correctionKey, ct) ?? throw DomainException.NotFound("sacramental record");
         var correction = row.Value;
         if (correction.ParishId != parish || correction.Status != "Pending")
             throw State("Only a pending correction can be decided.");
@@ -460,7 +457,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
         correction.DecidedBy = actor.AccountId;
         correction.DecidedAt = op.At;
         correction.DecisionNote = Guard.Text(request.Note, "Decision note", 2000);
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace(correctionKey, "sacramentCorrection", correction, Versions.Require(request.Version)) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace(correctionKey, "sacramentCorrection", correction, Versions.Require(request.Version)) };
         if (request.Approve)
         {
             // The approved original stays untouched; the amendment is appended with its previous value, reason and approver.
@@ -633,7 +630,7 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
             if (spouse == subject)
                 throw new DomainException("invalid_input", "A marriage joins two different people.");
             if ((await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + spouse, ct))?.Value is not { Archived: false } row || row.ParishId != parish)
-                throw Missing();
+                throw DomainException.NotFound("sacramental record");
             facts["partnerPersonId"] = spouse;
         }
         if (direct && (!facts.TryGetValue("partner", out var name) || string.IsNullOrWhiteSpace(name)))
@@ -668,9 +665,9 @@ public class SacramentService(IRecordTransactions records, IParishAccess access,
 
     private async Task<Versioned<SacramentRecord>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<SacramentRecord>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<SacramentRecord>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("sacramental record");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("sacramental record");
         return row;
     }
 

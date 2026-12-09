@@ -360,7 +360,7 @@ public static class ServiceCollectionExtensions
             throw new InvalidOperationException(turnstileProblem);
         if ((configuration.GetSection("Email").Get<EmailOptions>() ?? new()).ConfigurationProblem() is { } emailProblem)
             throw new InvalidOperationException(emailProblem);
-        if (CallService.ConfigurationProblem(configuration) is { } callsProblem)
+        if (CallsOptions.From(configuration).ConfigurationProblem() is { } callsProblem)
             throw new InvalidOperationException(callsProblem);
         services.AddOptions<TurnstileOptions>().Bind(configuration.GetSection("Turnstile"));
         services.AddHttpClient(TurnstileVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));

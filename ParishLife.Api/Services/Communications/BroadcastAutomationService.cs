@@ -17,7 +17,6 @@ public class BroadcastAutomationService(IRecordTransactions records, BroadcastSe
     // Technical bound on live automations per parish, not an agreed parish policy.
     internal const int MaximumLive = 20;
     private static string Key(string id) => "broadcastAutomation:" + id;
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static DomainException State(string message) => new("invalid_automation_state", message, FailureKind.Conflict);
 
     public async Task<BroadcastAutomationDto> SaveAsync(string parish, string? id, SaveBroadcastAutomationDto request, CancellationToken ct)
@@ -37,7 +36,7 @@ public class BroadcastAutomationService(IRecordTransactions records, BroadcastSe
         }
         var item = old?.Value ?? new BroadcastAutomation { Id = op.Id, ParishId = parish, CreatedBy = actor.AccountId, CreatedAt = op.At };
         item.Name = Guard.Text(request.Name, "Name", 200);
-        item.NameAr = string.IsNullOrWhiteSpace(request.NameAr) ? null : Guard.Text(request.NameAr, "Arabic name", 200);
+        item.NameAr = Guard.Optional(request.NameAr, "Arabic name", 200);
         var template = (await broadcasts.ReadAsync<BroadcastTemplate>(parish, "broadcastTemplate", Guard.Id(request.TemplateId), t => t.ParishId, t => t.Id, ct)).Value;
         if (template.Status != "Approved")
             throw new DomainException("invalid_broadcast_state", "Only an approved template can be used.", FailureKind.Conflict);
@@ -61,7 +60,7 @@ public class BroadcastAutomationService(IRecordTransactions records, BroadcastSe
         item.UpdatedAt = op.At;
         var changes = new List<RecordChange>
         {
-            Fence(root),
+            RecordChange.ParishFence(root),
             old is null ? RecordChange.Create(Key(item.Id), "broadcastAutomation", item) : RecordChange.Replace(Key(item.Id), "broadcastAutomation", item, Versions.Require(request.Version))
         };
         await WorkChangesAsync(parish, item, changes, ct);
@@ -99,7 +98,7 @@ public class BroadcastAutomationService(IRecordTransactions records, BroadcastSe
                 throw State("This automation action is not available now.");
         }
         item.UpdatedAt = op.At;
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace(Key(id), "broadcastAutomation", item, Versions.Require(request.Version)) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "broadcastAutomation", item, Versions.Require(request.Version)) };
         await WorkChangesAsync(parish, item, changes, ct);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.automation_" + request.Action, id, changes, new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item);

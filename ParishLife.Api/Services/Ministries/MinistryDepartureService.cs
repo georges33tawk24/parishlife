@@ -33,7 +33,7 @@ public class MinistryDepartureService(IRecordTransactions records, MinistryAcces
             ProtectedReason = Protector(parish, ministry, id, actor.AccountId).Protect(Guard.Text(request.Reason, "Private reason", 2000)), RecordedAt = op.At
         };
         await records.CommitAsync(scope, op, "ministry.restricted_record_update", id,
-            [MinistryAccess.Fence(root), RecordChange.Replace("ministryApplication:" + id, "ministryApplication", application.Value, application.Version),
+            [RecordChange.ParishFence(root), RecordChange.Replace("ministryApplication:" + id, "ministryApplication", application.Value, application.Version),
                 old is null ? RecordChange.Create(key, "ministryPrivateReason", value)
                     : RecordChange.Replace(key, "ministryPrivateReason", value, Versions.Require(request.Version))],
             new CommandResult { Id = id, Status = "Recorded" }, ct);

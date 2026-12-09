@@ -16,9 +16,7 @@ public class EquipmentService(IRecordTransactions records, IParishAccess access,
 {
     internal static string Key(string id) => "equipment:" + id;
     private static string BookingKey(string id) => "equipmentBooking:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested equipment is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_equipment_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, CancellationToken ct)
     {
@@ -56,15 +54,15 @@ public class EquipmentService(IRecordTransactions records, IParishAccess access,
             change = RecordChange.Replace(Key(item.Id), "equipment", item, Versions.Require(request.Version));
         }
         item.Name = Guard.Text(request.Name, "Name", 300);
-        item.NameAr = string.IsNullOrWhiteSpace(request.NameAr) ? null : Guard.Text(request.NameAr, "Arabic name", 300);
+        item.NameAr = Guard.Optional(request.NameAr, "Arabic name", 300);
         item.Quantity = request.Quantity;
-        item.Storage = string.IsNullOrWhiteSpace(request.Storage) ? null : Guard.Text(request.Storage, "Storage", 300);
-        item.Condition = string.IsNullOrWhiteSpace(request.Condition) ? null : Guard.Text(request.Condition, "Condition", 500);
+        item.Storage = Guard.Optional(request.Storage, "Storage", 300);
+        item.Condition = Guard.Optional(request.Condition, "Condition", 500);
         item.ConditionGrade = request.ConditionGrade;
         item.Status = request.Status;
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "facilities.equipment_save", item.Id, [Fence(root), change], new CommandResult { Id = item.Id, Status = item.Status }, ct);
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "facilities.equipment_save", item.Id, [RecordChange.ParishFence(root), change], new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
 
@@ -103,7 +101,7 @@ public class EquipmentService(IRecordTransactions records, IParishAccess access,
             StartsAt = occurrence.StartsAt, EndsAt = occurrence.EndsAt, CreatedBy = actor.AccountId, CreatedAt = op.At
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "facilities.equipment_book", equipment,
-            [Fence(root), RecordChange.Replace(Key(equipment), "equipment", row.Value, row.Version), RecordChange.Create(BookingKey(booking.Id), "equipmentBooking", booking)],
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(equipment), "equipment", row.Value, row.Version), RecordChange.Create(BookingKey(booking.Id), "equipmentBooking", booking)],
             new CommandResult { Id = booking.Id, Status = booking.Status }, ct);
         return Project(booking);
     }
@@ -116,7 +114,7 @@ public class EquipmentService(IRecordTransactions records, IParishAccess access,
             return Project((await ReadBookingAsync(parish, bookingId, ct)).Value);
         var booking = (await ReadBookingAsync(parish, bookingId, ct)).Value;
         var equipment = await ReadAsync(parish, booking.EquipmentId, ct);
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         switch (request.Action)
         {
             case "issue" when booking.Status == "Booked":
@@ -182,17 +180,17 @@ public class EquipmentService(IRecordTransactions records, IParishAccess access,
 
     internal async Task<Versioned<FacilityEquipment>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<FacilityEquipment>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<FacilityEquipment>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("equipment");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("equipment");
         return row;
     }
 
     private async Task<Versioned<EquipmentBooking>> ReadBookingAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<EquipmentBooking>(RecordScopes.Parish(parish), BookingKey(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<EquipmentBooking>(RecordScopes.Parish(parish), BookingKey(id), ct) ?? throw DomainException.NotFound("equipment");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("equipment");
         return row;
     }
 

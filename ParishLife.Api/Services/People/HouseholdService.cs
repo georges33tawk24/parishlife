@@ -27,9 +27,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
     private static string MemberKey(string person) => "householdMember:" + person;
     private static string EnvelopeKey(string envelope) => "householdEnvelope:" + envelope.ToUpperInvariant();
     private static string RelationshipKey(string id) => "personRelationship:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested household or person is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_household_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -45,14 +43,14 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
         var op = actor.CreateOperation(request.OperationId, request, clock, "household:v1:" + (id ?? "new"));
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
             return await ProjectAsync(parish, (await ReadAsync(parish, prior.Id, ct)).Value, ct);
-        var envelope = string.IsNullOrWhiteSpace(request.EnvelopeId) ? null : Guard.Text(request.EnvelopeId, "Envelope identifier", 40);
-        var address = string.IsNullOrWhiteSpace(request.Address) ? null : Guard.Text(request.Address, "Address", 1000);
-        var town = Optional(request.Town, "Town", 100);
-        var townAr = Optional(request.TownAr, "Arabic town", 100);
+        var envelope = Guard.Optional(request.EnvelopeId, "Envelope identifier", 40);
+        var address = Guard.Optional(request.Address, "Address", 1000);
+        var town = Guard.Optional(request.Town, "Town", 100);
+        var townAr = Guard.Optional(request.TownAr, "Arabic town", 100);
         var name = Guard.Text(request.Name, "Household name", 200);
-        var nameAr = Optional(request.NameAr, "Arabic household name", 200);
+        var nameAr = Guard.Optional(request.NameAr, "Arabic household name", 200);
         var initial = request.Members ?? [];
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         Household item;
         if (id is null)
         {
@@ -102,7 +100,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
         item.Address = address;
         item.Town = town;
         item.TownAr = townAr;
-        item.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : Guard.Text(request.Phone, "Phone", 50);
+        item.Phone = Guard.Optional(request.Phone, "Phone", 50);
         item.EnvelopeId = envelope;
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
@@ -122,10 +120,10 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
         var person = Guard.Id(request.PersonId);
         var subject = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value;
         if (subject is null || subject.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("household or person");
         var member = await records.ReadAsync<HouseholdMember>(RecordScopes.Parish(parish), MemberKey(person), ct);
         var inHousehold = member?.Value.HouseholdId == household;
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace(HouseholdKey(item.Id), "household", item, Versions.Require(request.Version)) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace(HouseholdKey(item.Id), "household", item, Versions.Require(request.Version)) };
         switch (request.Action)
         {
             case "add":
@@ -139,7 +137,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
                 var joined = new HouseholdMember
                 {
                     PersonId = person, HouseholdId = household, InheritsAddress = request.InheritsAddress, JoinedAt = op.At, UpdatedBy = actor.AccountId,
-                    OwnAddress = string.IsNullOrWhiteSpace(request.OwnAddress) ? null : Guard.Text(request.OwnAddress, "Own address", 1000),
+                    OwnAddress = Guard.Optional(request.OwnAddress, "Own address", 1000),
                     Role = joinedRole
                 };
                 changes.Add(member is null ? RecordChange.Create(MemberKey(person), "householdMember", joined)
@@ -150,7 +148,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
                 // Only this person's own address choice changes; login contacts and other members are untouched.
                 var previous = member!.Value.InheritsAddress ? "inherits" : member.Value.OwnAddress;
                 member.Value.InheritsAddress = request.InheritsAddress;
-                member.Value.OwnAddress = string.IsNullOrWhiteSpace(request.OwnAddress) ? null : Guard.Text(request.OwnAddress, "Own address", 1000);
+                member.Value.OwnAddress = Guard.Optional(request.OwnAddress, "Own address", 1000);
                 member.Value.UpdatedBy = actor.AccountId;
                 changes.Add(RecordChange.Replace(MemberKey(person), "householdMember", member.Value, member.Version));
                 changes.Add(History(household, person, "update", previous, op));
@@ -277,8 +275,8 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
             throw new DomainException("invalid_input", "Relate two different people with a supported relationship kind.");
         foreach (var id in new[] { person, related })
             if ((await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + id, ct))?.Value is not { } row || row.ParishId != parish)
-                throw Missing();
-        var evidence = string.IsNullOrWhiteSpace(request.EvidenceReference) ? null : Guard.Text(request.EvidenceReference, "Evidence", 1000);
+                throw DomainException.NotFound("household or person");
+        var evidence = Guard.Optional(request.EvidenceReference, "Evidence", 1000);
         // Guardianship is a consequential authority fact, so it needs actual evidence; household membership never implies it.
         if (request.Kind is "Guardian" or "Ward" && evidence is null)
             throw new DomainException("invalid_input", "Guardian relationships need an actual evidence reference.");
@@ -298,7 +296,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
             if (await AncestorsAsync(parish, parent, ct) is var ancestors && ancestors.Contains(child))
                 throw State("This would make a person their own ancestor.");
         }
-        var source = string.IsNullOrWhiteSpace(request.Source) ? null : Guard.Text(request.Source, "Source", 500);
+        var source = Guard.Optional(request.Source, "Source", 500);
         PersonRelationship Make(string id, string subject, string other, string kind) => new()
         {
             Id = id, ParishId = parish, PersonId = subject, RelatedPersonId = other, Kind = kind, PairId = op.Id, Source = source,
@@ -307,7 +305,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
         var forward = Make(op.Id + "a", person, related, request.Kind);
         var backward = Make(op.Id + "b", related, person, mirror);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "people.relationship_add", person,
-            [Fence(root), RecordChange.Create(RelationshipKey(forward.Id), "personRelationship", forward),
+            [RecordChange.ParishFence(root), RecordChange.Create(RelationshipKey(forward.Id), "personRelationship", forward),
              RecordChange.Create(RelationshipKey(backward.Id), "personRelationship", backward)],
             new CommandResult { Id = forward.Id, Status = forward.Status }, ct);
         return await ProjectAsync(parish, forward, ct);
@@ -323,7 +321,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
         if (row.Value.Status != "Active")
             throw State("This relationship has already ended.");
         var mirrorId = row.Value.PairId + (row.Value.Id.EndsWith('a') ? "b" : "a");
-        var mirror = await records.ReadAsync<PersonRelationship>(RecordScopes.Parish(parish), RelationshipKey(mirrorId), ct) ?? throw Missing();
+        var mirror = await records.ReadAsync<PersonRelationship>(RecordScopes.Parish(parish), RelationshipKey(mirrorId), ct) ?? throw DomainException.NotFound("household or person");
         var reason = Guard.Text(request.Reason, "Reason", 2000);
         foreach (var item in new[] { row.Value, mirror.Value })
         {
@@ -332,7 +330,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
             item.EndReason = reason;
         }
         await records.CommitAsync(RecordScopes.Parish(parish), op, "people.relationship_end", person,
-            [Fence(root), RecordChange.Replace(RelationshipKey(row.Value.Id), "personRelationship", row.Value, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace(RelationshipKey(row.Value.Id), "personRelationship", row.Value, Versions.Require(request.Version)),
              RecordChange.Replace(RelationshipKey(mirrorId), "personRelationship", mirror.Value, mirror.Version)],
             new CommandResult { Id = row.Value.Id, Status = row.Value.Status }, ct);
         return await ProjectAsync(parish, row.Value, ct);
@@ -408,7 +406,7 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
             var person = people[i];
             var subject = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value;
             if (subject is null || subject.ParishId != parish)
-                throw Missing();
+                throw DomainException.NotFound("household or person");
             if (subject.Archived)
                 throw State("Restore or review an archived person before adding them to a household.");
             var member = await records.ReadAsync<HouseholdMember>(RecordScopes.Parish(parish), MemberKey(person), ct);
@@ -456,17 +454,17 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
 
     private async Task<Versioned<Household>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<Household>(RecordScopes.Parish(parish), HouseholdKey(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Household>(RecordScopes.Parish(parish), HouseholdKey(id), ct) ?? throw DomainException.NotFound("household or person");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("household or person");
         return row;
     }
 
     private async Task<Versioned<PersonRelationship>> ReadRelationshipAsync(string parish, string person, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<PersonRelationship>(RecordScopes.Parish(parish), RelationshipKey(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<PersonRelationship>(RecordScopes.Parish(parish), RelationshipKey(id), ct) ?? throw DomainException.NotFound("household or person");
         if (row.Value.Id != id || row.Value.PersonId != person || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("household or person");
         return row;
     }
 
@@ -479,7 +477,6 @@ public class HouseholdService(IRecordTransactions records, IParishAccess access,
         return (row.GivenName + " " + row.FamilyName, arabic.Length == 0 ? null : arabic);
     }
 
-    private static string? Optional(string? value, string name, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
 
     private static HouseholdDto Summary(Household x) => new()
     {

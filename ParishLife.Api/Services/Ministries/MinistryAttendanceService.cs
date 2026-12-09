@@ -249,7 +249,7 @@ public class MinistryAttendanceService(IRecordTransactions records, MinistryAcce
             ValidateRow(parish, ministry, meetingId, row.Value);
             if (row.Value.Status == entry.Status)
                 throw State("Submit only actual attendance changes; unchanged values are not new observations.");
-            var reason = row.Value.RecordedAt is null ? Optional(entry.CorrectionReason, "Observation reason", 2000)
+            var reason = row.Value.RecordedAt is null ? Guard.Optional(entry.CorrectionReason, "Observation reason", 2000)
                 : Guard.Text(entry.CorrectionReason, "Actual correction reason", 2000);
             var previous = row.Value.Status;
             AdjustForRow(sheet.Value, row.Value, previous, -1);
@@ -436,7 +436,7 @@ public class MinistryAttendanceService(IRecordTransactions records, MinistryAcce
 
     private static List<RecordChange> Fences(Versioned<Parish> root, Versioned<Ministry> group,
         (Versioned<MinistryMeeting> Meeting, Versioned<CalendarEvent> Calendar) source) =>
-        [MinistryAccess.Fence(root), RecordChange.Replace("ministry:" + group.Value.Id, "ministry", group.Value, group.Version),
+        [RecordChange.ParishFence(root), RecordChange.Replace("ministry:" + group.Value.Id, "ministry", group.Value, group.Version),
          RecordChange.Replace("ministryMeeting:" + source.Meeting.Value.Id, "ministryMeeting", source.Meeting.Value, source.Meeting.Version),
          RecordChange.Replace("event:" + source.Calendar.Value.Id, "event", source.Calendar.Value, source.Calendar.Version)];
 
@@ -661,7 +661,6 @@ public class MinistryAttendanceService(IRecordTransactions records, MinistryAcce
         catch (CryptographicException) { throw new DomainException("attendance_evidence_unavailable", "The protected review record cannot currently be read.", FailureKind.Unavailable); }
     }
     private static bool CanonicalId(string value) => Guid.TryParse(value, out var id) && id != Guid.Empty && id.ToString("N") == value;
-    private static string? Optional(string? value, string name, int maximum) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, maximum);
     private static string SheetKey(string meeting) => "attendanceSheet:" + meeting;
     private static string RowKey(string meeting, string person) => "attendanceRow:" + meeting + ":" + person;
     private static CommandResult Result(AttendanceSheet value) => new() { Id = value.MeetingId, Status = value.Status };

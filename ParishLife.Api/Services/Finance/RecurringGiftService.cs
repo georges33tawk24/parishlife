@@ -13,9 +13,7 @@ namespace ParishLife.Api.Services.Finance;
 
 public class RecurringGiftService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock)
 {
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static string Key(string id) => "recurringGift:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested recurring gift is unavailable.", FailureKind.NotFound);
 
     public async Task<RecurringGiftDto> SaveAsync(string parish, string? id, SaveRecurringGiftDto request, CancellationToken ct)
     {
@@ -43,11 +41,11 @@ public class RecurringGiftService(IRecordTransactions records, GivingService giv
         item.Method = request.Method;
         item.StartsOn = request.StartsOn;
         item.EndsOn = request.EndsOn;
-        item.Note = GivingService.Optional(request.Note, "Note", 500);
+        item.Note = Guard.Optional(request.Note, "Note", 500);
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, old is null ? "finance.recurring_create" : "finance.recurring_edit", item.Id,
-            [Fence(root), old is null ? RecordChange.Create(Key(item.Id), "recurringGift", item) : RecordChange.Replace(Key(item.Id), "recurringGift", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create(Key(item.Id), "recurringGift", item) : RecordChange.Replace(Key(item.Id), "recurringGift", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(await ReadAsync(parish, item.Id, ct), Today());
     }
@@ -63,7 +61,7 @@ public class RecurringGiftService(IRecordTransactions records, GivingService giv
         {
             case "pause" when item.Status == "Active":
                 item.Status = "Paused";
-                item.Reason = GivingService.Optional(request.Reason, "Reason", 1000);
+                item.Reason = Guard.Optional(request.Reason, "Reason", 1000);
                 break;
             case "resume" when item.Status == "Paused":
                 item.Status = "Active";
@@ -79,7 +77,7 @@ public class RecurringGiftService(IRecordTransactions records, GivingService giv
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.recurring_" + request.Action, id,
-            [Fence(root), RecordChange.Replace(Key(id), "recurringGift", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "recurringGift", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(await ReadAsync(parish, id, ct), Today());
     }
 
@@ -116,10 +114,10 @@ public class RecurringGiftService(IRecordTransactions records, GivingService giv
     private DateOnly Today() => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
     private async Task<string> HouseholdAsync(string parish, string household, CancellationToken ct)
-        => (await records.ReadAsync<Household>(RecordScopes.Parish(parish), "household:" + household, ct))?.Value is { } row && row.ParishId == parish ? row.Id : throw Missing();
+        => (await records.ReadAsync<Household>(RecordScopes.Parish(parish), "household:" + household, ct))?.Value is { } row && row.ParishId == parish ? row.Id : throw DomainException.NotFound("recurring gift");
 
     private async Task<Versioned<RecurringGift>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<RecurringGift>(RecordScopes.Parish(parish), Key(id), ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<RecurringGift>(RecordScopes.Parish(parish), Key(id), ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("recurring gift");
 
     private static RecurringGiftDto Project(Versioned<RecurringGift> row, DateOnly today)
     {

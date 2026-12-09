@@ -20,7 +20,6 @@ namespace ParishLife.Api.Services.Care;
 public class IncidentService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof,
     IDataProtectionProvider protection, NotificationService notifications, TimeProvider clock, NotificationOutcomeReader outcomes)
 {
-    private static DomainException Missing() => new("resource_not_found", "The requested incident is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_incident_state", message, FailureKind.Conflict);
     private IDataProtector Protector(string parish, string id) => protection.CreateProtector("ParishLife.Incidents.v1", parish, id);
 
@@ -43,20 +42,20 @@ public class IncidentService(IRecordTransactions records, IParishAccess access, 
         // Links are recorded only when the record exists; nothing is inferred from attendance.
         string? eventId = null;
         if (request.EventId is { } e)
-            eventId = (await records.ReadAsync<CalendarEvent>(RecordScopes.Parish(parish), "event:" + Guard.Id(e), ct))?.Value.Id ?? throw Missing();
+            eventId = (await records.ReadAsync<CalendarEvent>(RecordScopes.Parish(parish), "event:" + Guard.Id(e), ct))?.Value.Id ?? throw DomainException.NotFound("incident");
         var persons = request.PersonIds.Select(Guard.Id).Distinct(StringComparer.Ordinal).ToArray();
         foreach (var person in persons)
             if ((await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value is not { Archived: false } p || p.ParishId != parish)
-                throw Missing();
+                throw DomainException.NotFound("incident");
         var item = new Incident
         {
             Id = op.Id, ParishId = parish, EventId = eventId, PersonIds = persons, OccurredAt = request.OccurredAt, RecordedAt = op.At, RecordedBy = actor.AccountId,
-            Urgent = request.Urgent, Location = string.IsNullOrWhiteSpace(request.Location) ? null : Guard.Text(request.Location, "Location", 300)
+            Urgent = request.Urgent, Location = Guard.Optional(request.Location, "Location", 300)
         };
         item.ProtectedReport = Protector(parish, item.Id).Protect(JsonSerializer.Serialize(new IncidentReport
         {
-            Description = Guard.Text(request.Description, "Description", 8000), ImmediateActions = Optional(request.ImmediateActions, "Immediate actions", 4000),
-            Witnesses = Optional(request.Witnesses, "Witnesses", 2000)
+            Description = Guard.Text(request.Description, "Description", 8000), ImmediateActions = Guard.Optional(request.ImmediateActions, "Immediate actions", 4000),
+            Witnesses = Guard.Optional(request.Witnesses, "Witnesses", 2000)
         }));
         await records.CommitAsync(RecordScopes.Parish(parish), op, "incident.record", item.Id,
             [RecordChange.Replace("parish", "parish", root.Value, root.Version), RecordChange.Create("incident:" + item.Id, "incident", item)],
@@ -169,9 +168,8 @@ public class IncidentService(IRecordTransactions records, IParishAccess access, 
     }
 
     private async Task<Versioned<Incident>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<Incident>(RecordScopes.Parish(parish), "incident:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<Incident>(RecordScopes.Parish(parish), "incident:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("incident");
 
-    private static string? Optional(string? value, string name, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
 
     private static IncidentReceiptDto Receipt(Incident x) => new() { Id = x.Id, Status = "Recorded", RecordedAt = x.RecordedAt, Urgent = x.Urgent };
 

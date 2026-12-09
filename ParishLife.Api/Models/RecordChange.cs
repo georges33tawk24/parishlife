@@ -1,5 +1,5 @@
 // Purpose: represents record change business state and rules.
-// Main functions: Remove.
+// Main functions: Create, Replace, Remove, and ParishFence (the version check on the parish root that guards every parish-scoped change).
 
 namespace ParishLife.Api.Models;
 
@@ -38,4 +38,6 @@ public class RecordChange
         ExpectedVersion = version,
         Action = "delete"
     };
+
+    public static RecordChange ParishFence(Versioned<Parish> root) => Replace("parish", "parish", root.Value, root.Version);
 }

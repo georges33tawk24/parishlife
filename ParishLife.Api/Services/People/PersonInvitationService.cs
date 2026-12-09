@@ -31,7 +31,6 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
 {
     private const string Purpose = "Link your account to your parish member record. It grants no ministry membership or staff authority.";
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
-    private static DomainException Missing() => new("resource_not_found", "The requested invitation is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_invitation_state", message, FailureKind.Conflict);
 
     private async Task<Versioned<Parish>> OfficeAsync(string parish, CancellationToken ct)
@@ -50,7 +49,7 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
             throw State("This invitation was already issued; issue a new one to get another link.");
         var target = await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct);
         if (target?.Value is not { Archived: false } p || p.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("invitation");
         var role = (request.Allows ?? []).Distinct(StringComparer.Ordinal).ToArray();
         if (role.Length > 0)
         {
@@ -72,10 +71,10 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
                 old.Value.Status = "Revoked";
                 changes.Add(RecordChange.Replace("personInvitation:" + old.Value.Id, "personInvitation", old.Value, old.Version));
             }
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = SecretTokens.New();
         var item = new PersonInvitation
         {
-            Id = op.Id, ParishId = parish, PersonId = person, TokenHash = Hash(token), CreatedBy = actor.AccountId, CreatedAt = op.At, ExpiresAt = op.At + Lifetime,
+            Id = op.Id, ParishId = parish, PersonId = person, TokenHash = SecretTokens.Hash(token), CreatedBy = actor.AccountId, CreatedAt = op.At, ExpiresAt = op.At + Lifetime,
             NotificationWorkIds = [], RoleAllows = role
         };
         changes.Add(RecordChange.Create("personInvitation:" + item.Id, "personInvitation", item));
@@ -96,7 +95,7 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
         };
         if (status != "Open")
             return preview;
-        var person = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct))?.Value ?? throw Missing();
+        var person = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct))?.Value ?? throw DomainException.NotFound("invitation");
         preview.ParishName = root.Value.Name;
         preview.PersonName = person.GivenName + " " + person.FamilyName;
         return preview;
@@ -122,7 +121,7 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
             throw State("Verify your account's contact details before accepting.");
         var person = await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct);
         if (person?.Value is not { Archived: false } p || p.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("invitation");
         var claimKey = "personAccountClaim:" + item.PersonId;
         var claim = await records.ReadAsync<CommandResult>(RecordScopes.Parish(parish), claimKey, ct);
         var op = Operation.Create(Guid.NewGuid(), actor.AccountId, new { id }, clock, "person-invitation-accept:v1:" + id);
@@ -264,7 +263,7 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
     }
 
     private async Task<Versioned<PersonInvitation>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<PersonInvitation>(RecordScopes.Parish(parish), "personInvitation:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw Missing();
+        => await records.ReadAsync<PersonInvitation>(RecordScopes.Parish(parish), "personInvitation:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw DomainException.NotFound("invitation");
 
     private async Task<PersonInvitationDto> ProjectOutcomeAsync(string parish, PersonInvitation item, CancellationToken ct)
     {
@@ -276,8 +275,8 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
     private async Task<Versioned<PersonInvitation>> TokenAsync(string parish, string id, string? token, CancellationToken ct)
     {
         var row = await ReadAsync(parish, id, ct);
-        if (string.IsNullOrWhiteSpace(token) || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(row.Value.TokenHash), Encoding.ASCII.GetBytes(Hash(token))))
-            throw Missing();
+        if (string.IsNullOrWhiteSpace(token) || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(row.Value.TokenHash), Encoding.ASCII.GetBytes(SecretTokens.Hash(token))))
+            throw DomainException.NotFound("invitation");
         return row;
     }
 
@@ -289,5 +288,4 @@ public class PersonInvitationService(IRecordTransactions records, IParishAccess 
         UsedByAccountId = x.UsedByAccountId, UsedAt = x.UsedAt, ReviewReason = x.ReviewReason, RoleAllows = [.. x.RoleAllows], RoleApplied = x.RoleApplied
     };
 
-    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

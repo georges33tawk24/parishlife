@@ -51,17 +51,17 @@ public class FacilityService(IRecordTransactions records, IParishAccess access, 
             Id = target,
             ParishId = parish,
             Name = Guard.Text(request.Name, "Name", 500),
-            NameAr = string.IsNullOrWhiteSpace(request.NameAr) ? null : Guard.Text(request.NameAr, "Arabic name", 500),
-            PublicDescriptionAr = string.IsNullOrWhiteSpace(request.PublicDescriptionAr) ? null : Guard.Text(request.PublicDescriptionAr, "Arabic description", 500),
+            NameAr = Guard.Optional(request.NameAr, "Arabic name", 500),
+            PublicDescriptionAr = Guard.Optional(request.PublicDescriptionAr, "Arabic description", 500),
             Kind = request.Kind,
             Capacity = request.Capacity,
             SetupMinutes = request.SetupMinutes,
             CleanupMinutes = request.CleanupMinutes,
             ExclusionResourceIds = exclusions,
             Status = old?.Value.Status ?? "Serviceable",
-            PublicDescription = string.IsNullOrWhiteSpace(request.PublicDescription) ? null : Guard.Text(request.PublicDescription, "Description", 500)
+            PublicDescription = Guard.Optional(request.PublicDescription, "Description", 500)
         };
-        await records.CommitAsync(SchedulingScope.For(parish), op, "facility.save", target, [SchedulingScope.Fence(root), old is null
+        await records.CommitAsync(SchedulingScope.For(parish), op, "facility.save", target, [RecordChange.ParishFence(root), old is null
             ? RecordChange.Create("facility:" + target, "facility", value) : RecordChange.Replace("facility:" + target, "facility", value, Versions.Require(request.Version))], value, ct);
         return View(value);
     }
@@ -79,7 +79,7 @@ public class FacilityService(IRecordTransactions records, IParishAccess access, 
         var reason = Guard.Text(request.Reason, "Serviceability reason", 2000);
         row.Value.Status = request.Status;
         await records.CommitAsync(SchedulingScope.For(parish), op, "facility.status", id,
-            [SchedulingScope.Fence(root), RecordChange.Replace("facility:" + id, "facility", row.Value, Versions.Require(request.Version))], row.Value, ct, reason);
+            [RecordChange.ParishFence(root), RecordChange.Replace("facility:" + id, "facility", row.Value, Versions.Require(request.Version))], row.Value, ct, reason);
         return View(row.Value);
     }
     public async Task<Versioned<FacilityDto>> GetAsync(string parish, string id, CancellationToken ct)

@@ -27,7 +27,7 @@ public class NotificationChannelService(IRecordTransactions records, ICurrentAct
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ResendInterval = TimeSpan.FromMinutes(1);
     private const string PreferencesKey = "notificationPreferences";
-    private RecordScope Scope => new() { Area = RecordArea.Account, OwnerId = actor.AccountId };
+    private RecordScope Scope => RecordScopes.Account(actor.AccountId);
 
     public async Task<NotificationChannelsDto> StatusAsync(CancellationToken ct)
     {

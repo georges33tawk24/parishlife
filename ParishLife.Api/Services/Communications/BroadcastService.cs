@@ -26,8 +26,6 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
     internal const int MaximumRecipients = 2000;
     // A technical bound on how far ahead a broadcast may be scheduled, not an agreed parish policy.
     internal static readonly TimeSpan ScheduleHorizon = TimeSpan.FromDays(366);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
-    private static DomainException Missing() => new("resource_not_found", "The requested item is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_broadcast_state", message, FailureKind.Conflict);
     private static DomainException SameReviewer() => new("independent_approval_required", "A different staff member must approve this.", FailureKind.Forbidden);
     internal static string WorkKey(string id) => "broadcastWork:" + id;
@@ -58,7 +56,7 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.template_save", item.Id,
-            [Fence(root), old is null ? RecordChange.Create("broadcastTemplate:" + item.Id, "broadcastTemplate", item)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create("broadcastTemplate:" + item.Id, "broadcastTemplate", item)
                 : RecordChange.Replace("broadcastTemplate:" + item.Id, "broadcastTemplate", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
@@ -88,7 +86,7 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
                 throw State("This template action is not available now.");
         }
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.template_" + request.Action, id,
-            [Fence(root), RecordChange.Replace("broadcastTemplate:" + id, "broadcastTemplate", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace("broadcastTemplate:" + id, "broadcastTemplate", item, Versions.Require(request.Version))],
             new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -131,7 +129,7 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.broadcast_save", item.Id,
-            [Fence(root), old is null ? RecordChange.Create("broadcast:" + item.Id, "broadcast", item)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create("broadcast:" + item.Id, "broadcast", item)
                 : RecordChange.Replace("broadcast:" + item.Id, "broadcast", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
@@ -155,7 +153,7 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return Project(row.Value);
         var item = row.Value;
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         var wasScheduled = item.Status == "Scheduled";
         switch (request.Action)
         {
@@ -246,7 +244,7 @@ public class BroadcastService(IRecordTransactions records, IParishAccess access,
     internal static string Language(string? value) => value is "en" or "ar" ? value : throw new DomainException("invalid_input", "Use en or ar.");
 
     internal async Task<Versioned<T>> ReadAsync<T>(string parish, string type, string id, Func<T, string> parishOf, Func<T, string> idOf, CancellationToken ct)
-        => await records.ReadAsync<T>(RecordScopes.Parish(parish), type + ":" + id, ct) is { } row && parishOf(row.Value) == parish && idOf(row.Value) == id ? row : throw Missing();
+        => await records.ReadAsync<T>(RecordScopes.Parish(parish), type + ":" + id, ct) is { } row && parishOf(row.Value) == parish && idOf(row.Value) == id ? row : throw DomainException.NotFound("item");
 
     private Task<Versioned<Broadcast>> ReadBroadcastAsync(string parish, string id, CancellationToken ct)
         => ReadAsync<Broadcast>(parish, "broadcast", id, b => b.ParishId, b => b.Id, ct);

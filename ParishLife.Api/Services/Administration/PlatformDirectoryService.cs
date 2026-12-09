@@ -100,7 +100,7 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
     {
         var row = await records.ReadAsync<ParishUser>(new RecordScope { Area = RecordArea.Account, OwnerId = accountId }, "account", ct);
         return row is not null && row.Value.Id == accountId ? row
-            : throw new DomainException("resource_not_found", "The requested account is unavailable.", FailureKind.NotFound);
+            : throw DomainException.NotFound("account");
     }
 
     internal static string StatusOf(ParishUser user) => user.Suspended ? "Suspended" : user.Active ? "Active" : "Pending";

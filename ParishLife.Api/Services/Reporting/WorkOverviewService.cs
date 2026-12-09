@@ -36,7 +36,7 @@ public class WorkOverviewService(IRecordTransactions records, IParishAccess acce
         await proof.RequireMfaAsync(ct);
         var counts = await CountAsync(parish, permission => AllowedAsync(parish, permission, ct), ct);
         if (counts.Count == 0)
-            throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound();
         return new WorkOverviewDto { ParishId = parish, GeneratedAt = clock.GetUtcNow(), Counts = [.. counts.Select(Project)] };
     }
 

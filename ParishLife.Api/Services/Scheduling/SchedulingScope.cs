@@ -9,8 +9,7 @@ namespace ParishLife.Api.Services.Scheduling;
 
 internal static class SchedulingScope
 {
-    internal static RecordScope For(string parish) => new() { Area = RecordArea.Parish, OwnerId = parish };
-    internal static RecordChange Fence(Versioned<Parish> parish) => RecordChange.Replace("parish", "parish", parish.Value, parish.Version);
+    internal static RecordScope For(string parish) => RecordScopes.Parish(parish);
     internal static async Task<Versioned<CalendarEvent>> ReadEventAsync(IRecordTransactions records, string parish, string id, CancellationToken ct)
         => await records.ReadAsync<CalendarEvent>(For(parish), "event:" + id, ct) ?? throw Missing();
     internal static void RequireEditableEvent(CalendarEvent value, string actor)
@@ -23,5 +22,5 @@ internal static class SchedulingScope
     internal static Task<IReadOnlyList<Versioned<Reservation>>> ReservationsAsync(IRecordTransactions records, string parish, string id, CancellationToken ct)
         => records.CollectAsync<Reservation>(For(parish), "reservation", ct, 5000, new RecordCondition { Path = "eventId", Comparison = "eq", Value = id });
     internal static bool IsEnded(Reservation value) => value.Status is "Cancelled" or "Declined";
-    internal static DomainException Missing() => new("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+    internal static DomainException Missing() => DomainException.NotFound();
 }

@@ -16,15 +16,11 @@ namespace ParishLife.Api.Services.Ministries;
 public class MinistryAccess(IRecordTransactions records, IParishRepository parishes, IParishAccess access,
     ICurrentActor actor, IClergyAuthority clergy, MfaAccountAccess proof, UserManager<ParishUser> users, TimeProvider clock, IPlatformAccess platform)
 {
-    internal static RecordScope Scope(string parish) => new() { Area = RecordArea.Parish, OwnerId = parish };
+    internal static RecordScope Scope(string parish) => RecordScopes.Parish(parish);
     internal static string MemberKey(string ministry, string person) => "ministryMembership:" + ministry + ":" + person;
-    internal static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
-    internal static DomainException Missing() => new("resource_not_found", "The requested ministry resource is unavailable.", FailureKind.NotFound);
+    internal static DomainException Missing() => DomainException.NotFound("ministry resource");
     internal static DomainException State(string message) => new("invalid_ministry_state", message, FailureKind.Conflict);
     internal Task ModuleAsync(string parish, CancellationToken ct) => access.RequireModuleAsync(parish, "ministries", ct);
-    // An optional bilingual or descriptive field: trimmed, bounded, null when empty; no script check, since names mix scripts.
-    internal static string? Optional(string? value, string field, int max)
-        => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, field, max);
 
     internal async Task<Versioned<Parish>> RootAsync(string parish, CancellationToken ct)
     {

@@ -17,7 +17,6 @@ namespace ParishLife.Api.Services.Finance;
 
 public class BankReconciliationService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock)
 {
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
     private static string Period(DateOnly date) => date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
     private static string ReconciliationKey(string account, string period) => "bankReconciliation:" + account + ":" + period;
 
@@ -68,7 +67,7 @@ public class BankReconciliationService(IRecordTransactions records, GivingServic
         {
             var root = await giving.AuthorizeAsync(parish, Permissions.FinanceEnter, ct);
             var op = Operation.Create(Guid.NewGuid(), actor.AccountId, new { batch, first = chunk[0].Id }, clock, "bank-import:v1:" + parish, actor.ActingAppointmentId);
-            await records.CommitAsync(RecordScopes.Parish(parish), op, "bank.import", batch, [Fence(root), .. chunk.Select(l => RecordChange.Create("bankLine:" + l.Id, "bankLine", l))],
+            await records.CommitAsync(RecordScopes.Parish(parish), op, "bank.import", batch, [RecordChange.ParishFence(root), .. chunk.Select(l => RecordChange.Create("bankLine:" + l.Id, "bankLine", l))],
                 new CommandResult { Id = batch, Status = chunk.Length.ToString(CultureInfo.InvariantCulture) }, ct);
         }
         return new BankImportResultDto { BatchId = batch, Imported = fresh.Count, Duplicates = duplicates };
@@ -92,7 +91,7 @@ public class BankReconciliationService(IRecordTransactions records, GivingServic
         var item = (await ReadAsync(parish, id, ct)).Value;
         if ((await records.ReadAsync<BankReconciliation>(RecordScopes.Parish(parish), ReconciliationKey(item.BankAccount, Period(item.PostedOn)), ct))?.Value.Status == "Closed")
             throw GivingService.State("This month is reconciled; reopen it with a reason before changing its lines.");
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         switch (request.Action)
         {
             case "match" when item.Status is "Unmatched" or "Outstanding":
@@ -149,7 +148,7 @@ public class BankReconciliationService(IRecordTransactions records, GivingServic
             OutstandingLineIds = lines.Where(l => l.Status == "Outstanding").Select(l => l.Id).ToArray(), ReviewedBy = actor.AccountId, ReviewedAt = op.At
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "bank.reconcile", item.Id,
-            [Fence(root), existing is null ? RecordChange.Create(key, "bankReconciliation", item) : RecordChange.Replace(key, "bankReconciliation", item, existing.Version)],
+            [RecordChange.ParishFence(root), existing is null ? RecordChange.Create(key, "bankReconciliation", item) : RecordChange.Replace(key, "bankReconciliation", item, existing.Version)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -169,7 +168,7 @@ public class BankReconciliationService(IRecordTransactions records, GivingServic
         row.Value.Status = "Reopened";
         row.Value.ReopenedBy = actor.AccountId;
         row.Value.ReopenReason = Guard.Text(request.Reason, "Reason", 1000);
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "bank.reopen", row.Value.Id, [Fence(root), RecordChange.Replace(key, "bankReconciliation", row.Value, row.Version)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "bank.reopen", row.Value.Id, [RecordChange.ParishFence(root), RecordChange.Replace(key, "bankReconciliation", row.Value, row.Version)],
             new CommandResult { Id = row.Value.Id, Status = row.Value.Status }, ct);
         return Project(row.Value);
     }
@@ -193,7 +192,7 @@ public class BankReconciliationService(IRecordTransactions records, GivingServic
         {
             if (a.Amount == 0 || decimal.Round(a.Amount, 2) != a.Amount)
                 throw new DomainException("invalid_input", "Each allocation needs a non-zero amount with up to two decimals.");
-            var item = new BankAllocation { Kind = a.Kind, Amount = a.Amount, Note = string.IsNullOrWhiteSpace(a.Note) ? null : Guard.Text(a.Note, "Note", 300) };
+            var item = new BankAllocation { Kind = a.Kind, Amount = a.Amount, Note = Guard.Optional(a.Note, "Note", 300) };
             switch (a.Kind)
             {
                 case "Contribution" or "Expense":
@@ -233,7 +232,7 @@ public class BankReconciliationService(IRecordTransactions records, GivingServic
 
     private async Task<Versioned<BankLine>> ReadAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<BankLine>(RecordScopes.Parish(parish), "bankLine:" + id, ct) is { } row && row.Value.ParishId == parish ? row
-            : throw new DomainException("resource_not_found", "The requested bank line is unavailable.", FailureKind.NotFound);
+            : throw DomainException.NotFound("bank line");
 
     private static BankLineDto Project(Versioned<BankLine> row) => new()
     {

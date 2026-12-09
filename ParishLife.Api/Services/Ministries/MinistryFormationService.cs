@@ -32,7 +32,7 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
         var item = new FormationProgram
         {
             Id = op.Id, ParishId = parish, MinistryId = ministry, Title = Guard.Text(request.Title, "Program title", 500),
-            TitleAr = MinistryAccess.Optional(request.TitleAr, "Arabic program title", 500),
+            TitleAr = Guard.Optional(request.TitleAr, "Arabic program title", 500),
             Milestones = Milestones(request.Milestones), CreatedBy = actor.AccountId, CreatedAt = op.At
         };
         if (request.SupersedesProgramId is { } supersedes)
@@ -44,7 +44,7 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
             item.Revision = old.Value.Revision + 1;
         }
         await records.CommitAsync(scope, op, "ministry.formation_program_create", ministry,
-            [MinistryAccess.Fence(root), RecordChange.Create(ProgramKey(item.Id), "formationProgram", item)],
+            [RecordChange.ParishFence(root), RecordChange.Create(ProgramKey(item.Id), "formationProgram", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -65,10 +65,10 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
         if (item.Status != "Draft")
             throw State("Only a draft program can be edited; revise an approved program with a new draft revision.");
         item.Title = Guard.Text(request.Title, "Program title", 500);
-        item.TitleAr = MinistryAccess.Optional(request.TitleAr, "Arabic program title", 500);
+        item.TitleAr = Guard.Optional(request.TitleAr, "Arabic program title", 500);
         item.Milestones = Milestones(request.Milestones);
         await records.CommitAsync(scope, op, "ministry.formation_program_update", ministry,
-            [MinistryAccess.Fence(root), RecordChange.Replace(ProgramKey(item.Id), "formationProgram", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(ProgramKey(item.Id), "formationProgram", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -84,7 +84,7 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
             return Project((await ReadProgramAsync(parish, ministry, program, ct)).Value);
         var row = await ReadProgramAsync(parish, ministry, program, ct);
         var item = row.Value;
-        var changes = new List<RecordChange> { MinistryAccess.Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         switch (request.Action)
         {
             case "approve" when item.Status == "Draft":
@@ -163,7 +163,7 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
             Milestones = definition.Value.Milestones.Select(m => new FormationMilestoneProgress { Key = m.Key }).ToArray()
         };
         await records.CommitAsync(scope, op, "ministry.formation_enroll", ministry,
-            [MinistryAccess.Fence(root),
+            [RecordChange.ParishFence(root),
              RecordChange.Create(EnrollmentKey(item.Id), "formationEnrollment", item),
              // The claim document makes a second concurrent enrollment of the same person/revision fail atomically.
              RecordChange.Create(ClaimKey(program, person), "formationEnrollmentClaim", new CommandResult { Id = item.Id, Status = "Enrolled" }),
@@ -256,7 +256,7 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
                 throw State("This milestone action is not available in its current state.");
         }
         await records.CommitAsync(scope, op, "ministry.formation_" + request.Action.Replace('-', '_'), ministry,
-            [MinistryAccess.Fence(root),
+            [RecordChange.ParishFence(root),
              RecordChange.Replace(EnrollmentKey(item.Id), "formationEnrollment", item, Versions.Require(request.Version)),
              History(item, definition.Key, request.Action, previous.Status, progress.Status, op, reason, previous, Copy(progress))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
@@ -300,7 +300,7 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
                 throw State("This enrollment action is not available in its current state.");
         }
         await records.CommitAsync(scope, op, "ministry.formation_enrollment_" + request.Action, ministry,
-            [MinistryAccess.Fence(root),
+            [RecordChange.ParishFence(root),
              RecordChange.Replace(EnrollmentKey(item.Id), "formationEnrollment", item, Versions.Require(request.Version)),
              History(item, null, request.Action, from, item.Status, op, reason, null, null)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
@@ -456,9 +456,9 @@ public class MinistryFormationService(IRecordTransactions records, MinistryAcces
             result.Add(new FormationMilestone
             {
                 Key = key, Title = Guard.Text(milestone.Title, "Milestone title", 300),
-                TitleAr = MinistryAccess.Optional(milestone.TitleAr, "Arabic milestone title", 300),
-                Description = MinistryAccess.Optional(milestone.Description, "Milestone description", 1000),
-                DescriptionAr = MinistryAccess.Optional(milestone.DescriptionAr, "Arabic milestone description", 1000),
+                TitleAr = Guard.Optional(milestone.TitleAr, "Arabic milestone title", 300),
+                Description = Guard.Optional(milestone.Description, "Milestone description", 1000),
+                DescriptionAr = Guard.Optional(milestone.DescriptionAr, "Arabic milestone description", 1000),
                 PrerequisiteKeys = [.. prerequisites], ClergyApproval = milestone.ClergyApproval
             });
         }

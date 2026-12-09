@@ -30,7 +30,7 @@ public class PublicAppService(IConfiguration configuration)
             {
                 Name = Guard.Text(options.Name, "PublicApp:Name", 100),
                 ShortName = Guard.Text(string.IsNullOrWhiteSpace(options.ShortName) ? options.Name : options.ShortName, "PublicApp:ShortName", 30),
-                Description = string.IsNullOrWhiteSpace(options.Description) ? null : Guard.Text(options.Description, "PublicApp:Description", 300),
+                Description = Guard.Optional(options.Description, "PublicApp:Description", 300),
                 StartUrl = options.StartUrl.StartsWith('/') && !options.StartUrl.StartsWith("//", StringComparison.Ordinal) ? HomepageService.Link(options.StartUrl)
                     : throw new DomainException("invalid_input", "PublicApp:StartUrl must be a path on this site."),
                 Display = Displays.Contains(options.Display) ? options.Display : throw new DomainException("invalid_input", "PublicApp:Display is not a manifest display mode."),

@@ -25,9 +25,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
 {
     private const string Collection = "Collect the signed letter at the parish office with identification, or ask the office to link a verified account. A tracking link does not download letters.";
     private static string Key(string id) => "requestLetter:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested letter is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_letter_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     public async Task<LetterDto> CreateAsync(string parish, string requestId, CreateLetterDto request, CancellationToken ct)
     {
@@ -53,7 +51,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
             item.Version = old.Version + 1;
             item.ReplaceReason = Guard.Text(request.ReplaceReason, "Replacement reason", 2000);
         }
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "request_letter.create", item.Id, [Fence(root), RecordChange.Create(Key(item.Id), "requestLetter", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "request_letter.create", item.Id, [RecordChange.ParishFence(root), RecordChange.Create(Key(item.Id), "requestLetter", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -69,7 +67,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
                 throw State("A signed letter is never edited; draft a replacement instead.");
             SetText(item, request.Title, request.Body, request.AddresseeName);
             item.UpdatedAt = op.At;
-            await records.CommitAsync(RecordScopes.Parish(parish), op, "request_letter.revise", id, [Fence(root), RecordChange.Replace(Key(id), "requestLetter", item, Versions.Require(request.Version))],
+            await records.CommitAsync(RecordScopes.Parish(parish), op, "request_letter.revise", id, [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "requestLetter", item, Versions.Require(request.Version))],
                 new CommandResult { Id = id, Status = item.Status }, ct);
         }
         return Project((await ReadAsync(parish, id, ct)).Value);
@@ -94,7 +92,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
         await proof.RequireMfaAsync(ct);
         await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
         await access.RequireModuleAsync(parish, "requests", ct);
-        var root = await parishes.GetAsync(parish, ct) ?? throw Missing();
+        var root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("letter");
         // The authenticator code is a credential and never enters the operation fingerprint.
         var op = actor.CreateOperation(request.OperationId, new { request.Version, request.ExpectedContentHash }, clock, "request-letter-sign:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
@@ -103,7 +101,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
         if (item.Status != "Draft")
             throw State("Only a draft letter can be signed.");
         var source = Open((await RequestAsync(parish, item.RequestId, ct)).Value);
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         if (item.ReplacesId is { } replaced)
         {
             var old = await ReadAsync(parish, replaced, ct);
@@ -207,7 +205,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
         await own.PersonalAsync(ct);
         var source = (await RequestAsync(parish, requestId, ct)).Value;
         if (source.ApplicantAccountId != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound("letter");
         var result = new List<ApplicantLetterDto>();
         foreach (var row in await LettersAsync(parish, requestId, ct))
         {
@@ -238,7 +236,7 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
         Versioned<ParishRequest> source, string? recipient, CancellationToken ct)
     {
         // The request is fenced so a concurrent applicant/association change cannot release to a stale recipient.
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace("request:" + source.Value.Id, "parishRequest", source.Value, source.Version) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace("request:" + source.Value.Id, "parishRequest", source.Value, source.Version) };
         item.NotificationWorkIds = [];
         if (recipient is not null)
         {
@@ -293,14 +291,14 @@ public class RequestLetterService(IRecordTransactions records, IParishAccess acc
     private async Task<Versioned<ParishRequest>> RequestAsync(string parish, string id, CancellationToken ct)
     {
         var row = await records.ReadAsync<ParishRequest>(RecordScopes.Parish(parish), "request:" + id, ct);
-        if (row is null || row.Value.Id != id || row.Value.ParishId != parish) throw Missing();
+        if (row is null || row.Value.Id != id || row.Value.ParishId != parish) throw DomainException.NotFound("letter");
         return row;
     }
 
     private async Task<Versioned<RequestLetter>> ReadAsync(string parish, string id, CancellationToken ct)
     {
         var row = await records.ReadAsync<RequestLetter>(RecordScopes.Parish(parish), Key(id), ct);
-        if (row is null || row.Value.Id != id || row.Value.ParishId != parish) throw Missing();
+        if (row is null || row.Value.Id != id || row.Value.ParishId != parish) throw DomainException.NotFound("letter");
         return row;
     }
 

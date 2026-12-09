@@ -28,9 +28,7 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
     NotificationOutcomeReader outcomes, DocumentSignatureService signatures, ClergySignatureImageService signatureImages, TimeProvider clock)
 {
     private static string Key(string id) => "certificate:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested certificate is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_certificate_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> StaffAsync(string parish, string permission, CancellationToken ct)
     {
@@ -79,10 +77,10 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
             Id = op.Id, ParishId = parish, Reference = "CERT-" + op.Id[..10].ToUpperInvariant(), Version = 1, PersonId = person, Kind = request.Sacrament,
             RequestId = request.RequestId is { } r ? Guard.Id(r) : null, Language = request.Language is "en" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en or ar."),
             Quantity = request.Quantity is >= 1 and <= 20 ? request.Quantity : throw new DomainException("invalid_input", "Request 1–20 copies."),
-            Purpose = string.IsNullOrWhiteSpace(request.Purpose) ? null : Guard.Text(request.Purpose, "Purpose", 300), CreatedBy = actor.AccountId, CreatedAt = op.At,
+            Purpose = Guard.Optional(request.Purpose, "Purpose", 300), CreatedBy = actor.AccountId, CreatedAt = op.At,
             NotificationWorkIds = []
         };
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         var linkedRequest = await LinkedRequestAsync(parish, item, strict: true, ct);
         if (linkedRequest is not null)
             changes.Add(RecordChange.Replace("request:" + linkedRequest.Value.Id, "parishRequest", linkedRequest.Value, linkedRequest.Version));
@@ -113,12 +111,12 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
             case "sign":
                 await proof.RequireMfaAsync(ct);
                 await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
-                root = await parishes.GetAsync(parish, ct) ?? throw Missing();
+                root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("certificate");
                 break;
             case "accept":
                 await proof.RequireMfaAsync(ct);
                 await bishops.RequireBishopAsync(await ArchdioceseAsync(parish, ct), ct);
-                root = await parishes.GetAsync(parish, ct) ?? throw Missing();
+                root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("certificate");
                 break;
             case "return":
                 root = await DeciderAsync(parish, id, ct);
@@ -210,7 +208,7 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
             default:
                 throw State("This certificate action is not available in its current state.");
         }
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         if (request.Action == "issue" && item.ReplacesId is { } replaced)
         {
             // Issuing a reissue marks the earlier certificate superseded so its verification shows which version is current.
@@ -262,7 +260,7 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
     {
         await proof.RequireMfaAsync(ct);
         await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
-        var root = await parishes.GetAsync(parish, ct) ?? throw Missing();
+        var root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("certificate");
         // The authenticator code is a credential and never enters the operation fingerprint.
         var op = actor.CreateOperation(request.OperationId, new { request.Version, request.ExpectedContentHash }, clock, "certificate-authorization:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
@@ -277,7 +275,7 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
         item.AuthorizationCode = signature.Code;
         item.AuthorizationCodes = [.. item.AuthorizationCodes, signature.Code];
         await records.CommitAsync(RecordScopes.Parish(parish), op, "certificates.authorize", id,
-            [Fence(root), RecordChange.Replace(Key(id), "certificate", item, Versions.Require(request.Version)), change],
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "certificate", item, Versions.Require(request.Version)), change],
             new CommandResult { Id = id, Status = item.Status }, ct);
         return await ProjectAsync((await ReadAsync(parish, id, ct)).Value, ct);
     }
@@ -356,7 +354,7 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
             await bishops.RequireBishopAsync(await ArchdioceseAsync(parish, ct), ct);
         else
             await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
-        return await parishes.GetAsync(parish, ct) ?? throw Missing();
+        return await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("certificate");
     }
 
     private async Task<SacramentRecord> SourceAsync(string parish, string source, Certificate item, CancellationToken ct)
@@ -380,9 +378,9 @@ public class CertificateService(IRecordTransactions records, IParishAccess acces
 
     private async Task<Versioned<Certificate>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<Certificate>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Certificate>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("certificate");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("certificate");
         return row;
     }
 

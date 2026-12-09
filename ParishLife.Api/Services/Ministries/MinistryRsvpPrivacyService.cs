@@ -61,7 +61,7 @@ public class MinistryRsvpPrivacyService(IRecordTransactions records, MinistryAcc
         var occurrence = await records.ReadAsync<CalendarEvent>(scope, "event:" + meeting.Value.EventId, ct) ?? throw MinistryAccess.Missing();
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root),
+            RecordChange.ParishFence(root),
             RecordChange.Replace("ministry:" + ministry, "ministry", group.Value, group.Version),
             RecordChange.Replace("ministryMeeting:" + meetingId, "ministryMeeting", meeting.Value, meeting.Version),
             RecordChange.Replace("event:" + meeting.Value.EventId, "event", occurrence.Value, occurrence.Version),

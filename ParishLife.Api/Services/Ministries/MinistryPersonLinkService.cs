@@ -49,7 +49,7 @@ public class MinistryPersonLinkService(IRecordTransactions records, MinistryAcce
         };
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root), RecordChange.Replace("person:" + personId, "person", person.Value, person.Version),
+            RecordChange.ParishFence(root), RecordChange.Replace("person:" + personId, "person", person.Value, person.Version),
             old is null ? RecordChange.Create(key, "personAccountLink", link)
                 : RecordChange.Replace(key, "personAccountLink", link, Versions.Require(request.Version))
         };

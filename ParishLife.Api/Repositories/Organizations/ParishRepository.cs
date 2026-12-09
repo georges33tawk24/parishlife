@@ -62,7 +62,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<Parish>(C, key, operation, ct) is { } prior)
             return prior;
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         var verified = parish.Value.Verify(evidence);
         return await CommitOrReplay(documents.Batch(C, key).ReplaceItem("parish", Row("parish", key, "parish", verified), PartitionDocuments.Match(version)).CreateItem(Receipt(key, operation, verified)).CreateItem(Audit(key, operation, "parish.verify_representative", parishId, evidence)), key, operation, verified, ct);
     }
@@ -72,7 +72,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<AccessGrant>(C, key, operation, ct) is not null)
             return;
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         var batch = documents.Batch(C, key).ReplaceItem("parish", Row("parish", key, "parish", parish.Value), PartitionDocuments.Match(version)).UpsertItem(Row(GrantId(grant), key, "grant", grant)).CreateItem(Receipt(key, operation, grant)).CreateItem(Audit(key, operation, "access.grant", grant.AccountId));
         await CommitOrReplay(batch, key, operation, grant, ct);
     }
@@ -82,9 +82,9 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<AccessGrant>(C, key, operation, ct) is not null)
             return;
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         var grants = await documents.QueryAsync<AccessGrant>(C, key, StorageQuery.Type("grant").Where(StorageFilter.And(StorageFilter.Eq("data.accountId", accountId), StorageFilter.Eq("data.revoked", false))), ct, 90);
-        var effective = await GetGrantAsync(parishId, accountId, ct) ?? throw Missing();
+        var effective = await GetGrantAsync(parishId, accountId, ct) ?? throw DomainException.NotFound();
         var revoked = new AccessGrant
         {
             AccountId = effective.AccountId,
@@ -109,7 +109,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(coverage.ParishId);
         if (await documents.ReplayAsync<Coverage>(C, key, operation, ct) is not null)
             return;
-        var parish = await GetAsync(coverage.ParishId, ct) ?? throw Missing();
+        var parish = await GetAsync(coverage.ParishId, ct) ?? throw DomainException.NotFound();
         if (parish.Value.Status != ParishStatus.Verified)
             throw new DomainException("verification_required", "Coverage requires an open verified parish.", FailureKind.Conflict);
         if ((await GetCoveragesAsync(coverage.ParishId, ct)).Any(c => c.Overlaps(coverage)))
@@ -129,7 +129,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(coverage.ParishId);
         if (await documents.ReplayAsync<Coverage>(C, key, operation, ct) is not null)
             return;
-        var parish = await GetAsync(coverage.ParishId, ct) ?? throw Missing();
+        var parish = await GetAsync(coverage.ParishId, ct) ?? throw DomainException.NotFound();
         if (parish.Value.Status != ParishStatus.Verified)
             throw new DomainException("verification_required", "Coverage requires an open verified parish.", FailureKind.Conflict);
         if ((await GetCoveragesAsync(coverage.ParishId, ct)).Any(c => c.Overlaps(coverage)))
@@ -152,7 +152,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = A(id);
         if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
             return prior;
-        var organization = await GetArchdioceseAsync(id, ct) ?? throw Missing();
+        var organization = await GetArchdioceseAsync(id, ct) ?? throw DomainException.NotFound();
         if (organization.Value.Verified)
             throw new DomainException("invalid_state", "The organization is already verified.", FailureKind.Conflict);
         var verified = new Archdiocese
@@ -175,7 +175,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<Parish>(C, key, operation, ct) is { } prior)
             return prior;
-        var parish = (await GetAsync(parishId, ct) ?? throw Missing()).Value;
+        var parish = (await GetAsync(parishId, ct) ?? throw DomainException.NotFound()).Value;
         parish.Name = name;
         parish.Locality = locality;
         parish.Contact = contact;
@@ -189,7 +189,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<Parish>(C, key, operation, ct) is { } prior)
             return prior;
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         if (parish.Value.Status != ParishStatus.PendingVerification)
             throw new DomainException("verified_parish", "Only a registration that was never verified can be deleted; close a verified church instead.", FailureKind.Conflict);
         var batch = documents.Batch(C, key).DeleteItem("parish", version);
@@ -204,7 +204,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = A(id);
         if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
             return prior;
-        var organization = (await GetArchdioceseAsync(id, ct) ?? throw Missing()).Value;
+        var organization = (await GetArchdioceseAsync(id, ct) ?? throw DomainException.NotFound()).Value;
         organization.Name = name;
         organization.Locality = locality;
         return await CommitOrReplay(documents.Batch(C, key).ReplaceItem("organization", Row("organization", key, "organization", organization), PartitionDocuments.Match(version)).CreateItem(Receipt(key, operation, organization)).CreateItem(Audit(key, operation, "archdiocese.details", id)), key, operation, organization, ct);
@@ -217,7 +217,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = A(id);
         if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
             return prior;
-        var organization = await GetArchdioceseAsync(id, ct) ?? throw Missing();
+        var organization = await GetArchdioceseAsync(id, ct) ?? throw DomainException.NotFound();
         return await CommitOrReplay(documents.Batch(C, key).DeleteItem("organization", version).CreateItem(Receipt(key, operation, organization.Value)).CreateItem(Audit(key, operation, organization.Value.Verified ? "archdiocese.remove" : "archdiocese.remove_unverified", id, reason)), key, operation, organization.Value, ct);
     }
 
@@ -227,7 +227,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = A(id);
         if (await documents.ReplayAsync<Archdiocese>(C, key, operation, ct) is { } prior)
             return prior;
-        var organization = await GetArchdioceseAsync(id, ct) ?? throw Missing();
+        var organization = await GetArchdioceseAsync(id, ct) ?? throw DomainException.NotFound();
         var named = new Archdiocese
         {
             Id = organization.Value.Id, Name = organization.Value.Name, Locality = organization.Value.Locality, OwnerAccountId = organization.Value.OwnerAccountId,
@@ -242,7 +242,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<AssociationRequest>(C, key, operation, ct) is { } prior)
             return prior;
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         if (parish.Value.RegisteredArchdioceseId is not null)
             throw new DomainException("already_associated", "End/review the current association before proposing another.", FailureKind.Conflict);
         var proposal = new AssociationRequest
@@ -265,8 +265,8 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<AssociationRequest>(C, key, operation, ct) is { } prior)
             return prior;
-        var current = await GetAssociationAsync(parishId, requestId, ct) ?? throw Missing();
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var current = await GetAssociationAsync(parishId, requestId, ct) ?? throw DomainException.NotFound();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         if (current.Value.Status != "PendingArchdioceseApproval" || parish.Value.RegisteredArchdioceseId is not null)
             throw new DomainException("invalid_association_state", "This association is no longer awaiting this decision.", FailureKind.Conflict);
         var decided = new AssociationRequest
@@ -307,7 +307,7 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         var key = P(parishId);
         if (await documents.ReplayAsync<Parish>(C, key, operation, ct) is { } prior)
             return prior;
-        var parish = await GetAsync(parishId, ct) ?? throw Missing();
+        var parish = await GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         if (parish.Value.RegisteredArchdioceseId is null)
             throw new DomainException("no_association", "This parish has no active registered association.", FailureKind.Conflict);
         var ended = new Parish
@@ -348,5 +348,4 @@ internal sealed class ParishRepository(PartitionDocuments documents, TimeProvide
         }
     }
 
-    private static DomainException Missing() => new("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
 }

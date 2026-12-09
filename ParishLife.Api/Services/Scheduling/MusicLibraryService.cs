@@ -15,7 +15,6 @@ namespace ParishLife.Api.Services.Scheduling;
 public class MusicLibraryService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock)
 {
     private static string Key(string id) => "music:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested music is unavailable.", FailureKind.NotFound);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -125,13 +124,13 @@ public class MusicLibraryService(IRecordTransactions records, IParishAccess acce
         };
     }
 
-    private static string? Optional(string? value, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, "Field", max);
+    private static string? Optional(string? value, int max) => Guard.Optional(value, "Field", max);
 
     private async Task<Versioned<MusicVersion>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<MusicVersion>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<MusicVersion>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("music");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("music");
         return row;
     }
 

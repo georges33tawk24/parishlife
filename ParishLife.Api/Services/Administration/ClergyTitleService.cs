@@ -118,7 +118,7 @@ public class ClergyTitleService(IRecordTransactions records, IPlatformAccess pla
     private static (string Title, string? TitleAr) Names(ClergyTitleSaveDto request)
     {
         var title = string.IsNullOrWhiteSpace(request.Title) ? string.Empty : Guard.Text(request.Title, "Title", 120);
-        var titleAr = string.IsNullOrWhiteSpace(request.TitleAr) ? null : Guard.Text(request.TitleAr, "Arabic title", 120);
+        var titleAr = Guard.Optional(request.TitleAr, "Arabic title", 120);
         return title.Length == 0 && titleAr is null ? throw new DomainException("invalid_input", "Type the title in English or Arabic.") : (title, titleAr);
     }
 
@@ -142,7 +142,7 @@ public class ClergyTitleService(IRecordTransactions records, IPlatformAccess pla
     {
         var row = await records.ReadAsync<ClergyTitle>(Scope, TitleKey(id), ct);
         return row is not null && row.Value.Id == id ? row
-            : throw new DomainException("resource_not_found", "The requested clergy title is unavailable.", FailureKind.NotFound);
+            : throw DomainException.NotFound("clergy title");
     }
 
     private async Task<Versioned<ClergyTitleDto>> ReadAsync(string id, CancellationToken ct)

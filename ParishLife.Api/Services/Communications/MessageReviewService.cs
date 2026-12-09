@@ -18,7 +18,6 @@ namespace ParishLife.Api.Services.Communications;
 public class MessageReviewService(IRecordTransactions records, IParishRepository parishes, IPlatformAccess platform, InboxService inbox,
     ICurrentActor actor, MfaAccountAccess proof, IDataProtectionProvider protection, TimeProvider clock)
 {
-    private static DomainException Missing() => new("resource_not_found", "The requested item is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_message_review_state", message, FailureKind.Conflict);
     private IDataProtector Protector(string parish, string id) => protection.CreateProtector("ParishLife.MessageReports.v1", parish, id);
 
@@ -27,7 +26,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
     {
         await proof.RequireMfaAsync(ct);
         await platform.RequireOperatorAsync(ct);
-        _ = await parishes.GetAsync(parish, ct) ?? throw Missing();
+        _ = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("item");
     }
 
     // Anyone in the conversation, its creator or any author of a message in it is conflicted and cannot request, approve, read or close.
@@ -41,7 +40,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
     private async Task RequireUnconflictedAsync(string parish, string conversationId, CancellationToken ct)
     {
         var conversation = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), "conversation:" + conversationId, ct);
-        if (conversation?.Value is not { } value || value.Id != conversationId || value.ParishId != parish) throw Missing();
+        if (conversation?.Value is not { } value || value.Id != conversationId || value.ParishId != parish) throw DomainException.NotFound("item");
         if (await ConflictedAsync(parish, value, ct))
             throw new DomainException("message_review_conflicted", "A participant in this conversation cannot handle its review.", FailureKind.Forbidden);
     }
@@ -49,7 +48,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
     private async Task<InboxMessage> MessageAsync(string parish, string conversation, string message, CancellationToken ct)
     {
         var row = await records.ReadAsync<InboxMessage>(RecordScopes.Parish(parish), "inboxMessage:" + message, ct);
-        return row?.Value is { } value && value.Id == message && value.ConversationId == conversation ? value : throw Missing();
+        return row?.Value is { } value && value.Id == message && value.ConversationId == conversation ? value : throw DomainException.NotFound("item");
     }
 
     public async Task<MessageReportDto> ReportAsync(string parish, string conversation, string message, ReportMessageDto request, CancellationToken ct)
@@ -74,7 +73,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
 
     public async Task<IReadOnlyList<MessageReportDto>> OwnReportsAsync(string parish, CancellationToken ct)
     {
-        if (proof.RecoverySession) throw Missing();
+        if (proof.RecoverySession) throw DomainException.NotFound("item");
         await proof.CurrentAsync(ct);
         return (await records.CollectAsync<MessageReport>(RecordScopes.Parish(parish), "messageReport", ct, 500, RecordConditions.Equal("reporterAccountId", actor.AccountId)))
             .OrderByDescending(r => r.Value.CreatedAt).Select(r => Project(r.Value, reviewer: false)).ToArray();
@@ -185,7 +184,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
         await OperatorAsync(parish, ct);
         var row = await ReadAsync(parish, id, ct);
         var item = row.Value;
-        if (item.RequestedBy != actor.AccountId) throw Missing();
+        if (item.RequestedBy != actor.AccountId) throw DomainException.NotFound("item");
         await RequireUnconflictedAsync(parish, item.ConversationId, ct);
         var now = clock.GetUtcNow();
         if (item.Status != "Approved" || item.AccessUntil is not { } until || now >= until)
@@ -209,7 +208,7 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
         var op = actor.CreateOperation(request.OperationId, request, clock, "message-review-close:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return Project(item);
-        if (item.RequestedBy != actor.AccountId && item.DecidedBy != actor.AccountId) throw Missing();
+        if (item.RequestedBy != actor.AccountId && item.DecidedBy != actor.AccountId) throw DomainException.NotFound("item");
         await RequireUnconflictedAsync(parish, item.ConversationId, ct);
         if (item.Status is not ("Requested" or "Approved")) throw State("This review is already finished.");
         item.Status = "Closed";
@@ -235,11 +234,11 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
 
     private async Task<Versioned<MessageReview>> ReadAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<MessageReview>(RecordScopes.Parish(parish), "messageReview:" + id, ct) is { } row && row.Value.Id == id && row.Value.ParishId == parish
-            ? row : throw Missing();
+            ? row : throw DomainException.NotFound("item");
 
     private async Task<Versioned<MessageReport>> ReadReportRowAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<MessageReport>(RecordScopes.Parish(parish), "messageReport:" + id, ct) is { } row && row.Value.Id == id && row.Value.ParishId == parish
-            ? row : throw Missing();
+            ? row : throw DomainException.NotFound("item");
 
     private async Task<MessageReport> ReadReportAsync(string parish, string id, CancellationToken ct) => (await ReadReportRowAsync(parish, id, ct)).Value;
 

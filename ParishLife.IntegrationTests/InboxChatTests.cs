@@ -7,6 +7,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using ParishLife.Api.Configuration;
 using ParishLife.Api.Interfaces.Repositories.Common;
 using ParishLife.Api.DTOs.Communications;
 using ParishLife.Api.DTOs.Ministries;
@@ -205,17 +206,17 @@ public class InboxChatTests
         IConfiguration Settings(params (string Key, string Value)[] pairs) =>
             new ConfigurationBuilder().AddInMemoryCollection(pairs.ToDictionary(p => p.Key, p => (string?)p.Value)).Build();
         var turn = Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"), ("Calls:TurnSecret", "test-shared-secret"));
-        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, null!, null!, null!, NullLogger<CallService>.Instance, null!);
+        var calls = new CallService(null!, null!, null!, clock, turn, null!, null!, null!, null!, NullLogger<CallService>.Instance, null!);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turns:turn.example.org:5349"], server.Urls);
         Assert.Equal(clock.GetUtcNow().AddDays(1).ToUnixTimeSeconds().ToString(), server.Username);
         Assert.Equal(Convert.ToBase64String(System.Security.Cryptography.HMACSHA1.HashData("test-shared-secret"u8, System.Text.Encoding.UTF8.GetBytes(server.Username!))),
             server.Credential);
-        Assert.Null(CallService.ConfigurationProblem(turn));
-        Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"))));
-        Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnSecret", "test-shared-secret"))));
-        Assert.NotNull(CallService.ConfigurationProblem(Settings(("Calls:TurnUrls:0", "https://turn.example.org"), ("Calls:TurnSecret", "s"))));
+        Assert.Null(CallsOptions.From(turn).ConfigurationProblem());
+        Assert.NotNull(CallsOptions.From(Settings(("Calls:TurnUrls:0", "turns:turn.example.org:5349"))).ConfigurationProblem());
+        Assert.NotNull(CallsOptions.From(Settings(("Calls:TurnSecret", "test-shared-secret"))).ConfigurationProblem());
+        Assert.NotNull(CallsOptions.From(Settings(("Calls:TurnUrls:0", "https://turn.example.org"), ("Calls:TurnSecret", "s"))).ConfigurationProblem());
     }
 
     // Cloudflare's relay: the API asks for short-lived credentials with the key's token (never sent on), keeps the TURN addresses without
@@ -241,7 +242,7 @@ public class InboxChatTests
                 Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json")
             };
         });
-        var calls = new CallService(null!, null!, null!, clock, settings, null!, new OneClient(cloudflare), null!, null!, null!, NullLogger<CallService>.Instance, null!);
+        var calls = new CallService(null!, null!, null!, clock, settings, new OneClient(cloudflare), null!, null!, null!, NullLogger<CallService>.Instance, null!);
 
         var server = Assert.Single((await calls.SettingsAsync(default)).IceServers);
         Assert.Equal(["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], server.Urls);
@@ -252,8 +253,8 @@ public class InboxChatTests
         Assert.Contains("\"ttl\":28800", body);
         await calls.SettingsAsync(default);
         Assert.Single(asked); // reused within the hour
-        Assert.NotNull(CallService.ConfigurationProblem(new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Calls:CloudflareTurnKeyId"] = "key-123" }).Build()));
+        Assert.NotNull(CallsOptions.From(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Calls:CloudflareTurnKeyId"] = "key-123" }).Build()).ConfigurationProblem());
     }
 
     private sealed class Answering(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
@@ -305,7 +306,7 @@ public class InboxChatTests
                 PrivateKey = System.Buffers.Text.Base64Url.EncodeToString(keys.D!)
             }), f.Clock, NullLogger<WebPushSender>.Instance);
         var calls = new CallService(x.Inbox, x.Live, f.Services.GetRequiredService<ParishLife.Api.Interfaces.Services.Common.ICurrentActor>(), f.Clock,
-            new ConfigurationBuilder().Build(), null!, null!, f.Services.GetRequiredService<DeliveryService>(), sender,
+            new ConfigurationBuilder().Build(), null!, f.Services.GetRequiredService<DeliveryService>(), sender,
             f.Services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserStore<ParishLife.Api.Identity.ParishUser>>(), NullLogger<CallService>.Instance,
             f.Services.GetRequiredService<ParishCallSettingsService>());
 

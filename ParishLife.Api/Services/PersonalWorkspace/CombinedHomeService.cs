@@ -25,7 +25,6 @@ public class CombinedHomeService(IRecordTransactions records, IParishRepository 
 {
     private const int MaximumStaffRows = 500;
     private const int MaximumOperatorParishes = 500;
-    private static DomainException Missing() => new("resource_not_found", "The requested home is unavailable.", FailureKind.NotFound);
 
     private sealed class Context
     {
@@ -98,11 +97,11 @@ public class CombinedHomeService(IRecordTransactions records, IParishRepository 
         if (actor.ActingAppointmentId is not null)
             throw new DomainException("personal_context_required", "Read the combined home without a selected appointment; send the appointment only with actions taken in it.", FailureKind.Forbidden);
         if (proof.RecoverySession)
-            throw Missing();
+            throw DomainException.NotFound("home");
         var account = actor.AccountId;
         var user = await users.FindByIdAsync(account);
         if (user is null || await users.IsLockedOutAsync(user) || !await accounts.IsActiveVerifiedAsync(account, ct))
-            throw Missing();
+            throw DomainException.NotFound("home");
         return account;
     }
 

@@ -17,9 +17,7 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
     MfaAccountAccess proof, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static string Key(string id) => "facilityIssue:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested issue is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_issue_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> AuthorizeAsync(string parish, string permission, CancellationToken ct)
     {
@@ -49,17 +47,17 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
             _ => false
         };
         if (!exists || request.Urgency is not ("Low" or "Normal" or "Urgent" or "Hazard"))
-            throw Missing();
+            throw DomainException.NotFound("issue");
         var item = new FacilityIssue
         {
             Id = op.Id, ParishId = parish, ResourceId = resource, ResourceKind = request.ResourceKind,
             Description = Guard.Text(request.Description, "Description", 4000),
-            DescriptionAr = string.IsNullOrWhiteSpace(request.DescriptionAr) ? null : Guard.Text(request.DescriptionAr, "Arabic description", 4000),
+            DescriptionAr = Guard.Optional(request.DescriptionAr, "Arabic description", 4000),
             Urgency = request.Urgency,
-            Evidence = string.IsNullOrWhiteSpace(request.Evidence) ? null : Guard.Text(request.Evidence, "Evidence", 1000),
+            Evidence = Guard.Optional(request.Evidence, "Evidence", 1000),
             ReportedBy = actor.AccountId, ReportedAt = op.At
         };
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "facilities.issue_report", resource, [Fence(root), RecordChange.Create(Key(item.Id), "facilityIssue", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "facilities.issue_report", resource, [RecordChange.ParishFence(root), RecordChange.Create(Key(item.Id), "facilityIssue", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -81,7 +79,7 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
                     if (!await accounts.IsActiveVerifiedAsync(item.AssignedTo, ct))
                         throw new DomainException("invalid_input", "Assign repairs to an active verified account.");
                 }
-                item.TriageNote = string.IsNullOrWhiteSpace(request.Note) ? null : Guard.Text(request.Note, "Triage note", 2000);
+                item.TriageNote = Guard.Optional(request.Note, "Triage note", 2000);
                 item.TriagedBy = actor.AccountId;
                 item.Status = "Triaged";
                 break;
@@ -92,7 +90,7 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
                 if (serious && item.ReportedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
                     throw State("An urgent issue or hazard is cleared by someone other than its reporter.");
                 item.ResolutionEvidence = Guard.Text(request.Evidence, "Resolution evidence", 1000);
-                item.CostNote = string.IsNullOrWhiteSpace(request.CostNote) ? null : Guard.Text(request.CostNote, "Cost note", 500);
+                item.CostNote = Guard.Optional(request.CostNote, "Cost note", 500);
                 item.ResolvedBy = actor.AccountId;
                 item.ResolvedAt = op.At;
                 item.Status = "Resolved";
@@ -109,7 +107,7 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
                 throw State("This issue action is not available in its current state.");
         }
         await records.CommitAsync(RecordScopes.Parish(parish), op, "facilities.issue_" + request.Action.Replace('-', '_'), item.ResourceId,
-            [Fence(root), RecordChange.Replace(Key(item.Id), "facilityIssue", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(item.Id), "facilityIssue", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -137,9 +135,9 @@ public class FacilityIssueService(IRecordTransactions records, IParishAccess acc
 
     private async Task<Versioned<FacilityIssue>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<FacilityIssue>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<FacilityIssue>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("issue");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("issue");
         return row;
     }
 

@@ -22,12 +22,12 @@ namespace ParishLife.Api.Services.Organizations;
 public class ParishControlService(IRecordTransactions records, IParishRepository parishes, ChurchAdministrationAuthority church, IStaffAppointmentAccess staff,
     MfaAccountAccess proof, UserManager<ParishUser> users, ICurrentActor actor, TimeProvider clock)
 {
-    private static RecordScope Scope(string parish) => new() { Area = RecordArea.Parish, OwnerId = parish };
+    private static RecordScope Scope(string parish) => RecordScopes.Parish(parish);
 
     public async Task<ParishDto> HandOverAsync(string parishId, HandOverParishControlDto request, CancellationToken ct)
     {
         await proof.RequireMfaAsync(ct);
-        var parish = await parishes.GetAsync(parishId, ct) ?? throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+        var parish = await parishes.GetAsync(parishId, ct) ?? throw DomainException.NotFound();
         await church.RequireAsync(parish.Value.JurisdictionArchdioceseId, ct);
         var op = actor.CreateOperation(request.OperationId, request, clock, "parish-control:v1:" + parishId);
         if (await records.ReplayAsync<CommandResult>(Scope(parishId), op, ct) is not null)

@@ -25,9 +25,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
     MinistryPersonLinkService links, PeopleService people, NotificationService notifications, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock,
     NotificationOutcomeReader notificationOutcomes, IPlatformAccess platform)
 {
-    private static DomainException Missing() => new("resource_not_found", "The requested record is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_membership_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> OfficeAsync(string parish, CancellationToken ct)
     {
@@ -102,9 +100,9 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
         {
             Id = op.Id, ParishId = parish, ApplicantAccountId = actor.AccountId, GivenName = Guard.Text(request.GivenName, "Given name", 100),
             FamilyName = Guard.Text(request.FamilyName, "Family name", 100), BirthDate = request.BirthDate,
-            Contact = string.IsNullOrWhiteSpace(request.Contact) ? null : Guard.Text(request.Contact, "Contact", 300),
-            Locality = string.IsNullOrWhiteSpace(request.Locality) ? null : Guard.Text(request.Locality, "Locality", 200),
-            Note = string.IsNullOrWhiteSpace(request.Note) ? null : Guard.Text(request.Note, "Note", 1000), SubmittedAt = op.At,
+            Contact = Guard.Optional(request.Contact, "Contact", 300),
+            Locality = Guard.Optional(request.Locality, "Locality", 200),
+            Note = Guard.Optional(request.Note, "Note", 1000), SubmittedAt = op.At,
             NotificationWorkIds = []
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "membership.request", item.Id, [RecordChange.Create("membershipRequest:" + item.Id, "membershipRequest", item)],
@@ -118,7 +116,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
         await own.PersonalAsync(ct);
         var row = await ReadRequestAsync(parish, id, ct);
         if (row.Value.ApplicantAccountId != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound("record");
         if (row.Value.Status is not ("Submitted" or "NeedsInformation"))
             throw State("Only a waiting request can be withdrawn.");
         row.Value.Status = "Withdrawn";
@@ -186,13 +184,13 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
         }
         item.DecidedBy = actor.AccountId;
         item.DecidedAt = clock.GetUtcNow();
-        var root = await parishes.GetAsync(parish, ct) ?? throw Missing();
+        var root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("record");
         var notice = notifications.StageRequired(parish, item.ApplicantAccountId, "membership.decision", "Your parish membership request has an update.",
             "/api/parishes/" + parish + "/membership-requests/mine", "membership:" + id + ":" + row.Version, "MembershipApplicant", id, item.DecidedAt.Value);
         item.NotificationWorkIds = [((NotificationWork)notice.Value!).Id];
         await records.CommitAsync(RecordScopes.Parish(parish), Operation.Create(Guid.NewGuid(), actor.AccountId, new { id, request.Action }, clock, null, actor.ActingAppointmentId),
             "membership." + request.Action.Replace('-', '_'), id,
-            [Fence(root), RecordChange.Replace("membershipRequest:" + id, "membershipRequest", item, row.Version), notice],
+            [RecordChange.ParishFence(root), RecordChange.Replace("membershipRequest:" + id, "membershipRequest", item, row.Version), notice],
             new CommandResult { Id = id, Status = item.Status }, ct);
         await notifications.DispatchAsync(parish, item.ApplicantAccountId, "membership:" + id + ":" + row.Version, ct);
         return await ProjectOutcomeAsync(parish, item, true, ct);
@@ -220,7 +218,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
             return;
         }
         try { await OfficeAsync(parish, ct); }
-        catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { throw Missing(); }
+        catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { throw DomainException.NotFound("record"); }
     }
 
     public async Task<IReadOnlyList<MembershipRequestDto>> OwnRequestsAsync(string parish, CancellationToken ct)
@@ -246,14 +244,14 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
             throw State("You already have a correction waiting for review; withdraw it to propose a different one.");
         if (request.Fields is null || request.Fields.Length is < 1 or > 4 || request.Fields.Select(f => f.Field).Distinct().Count() != request.Fields.Length)
             throw new DomainException("invalid_input", "Propose one change per field, up to four fields.");
-        var person = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + link.Value.PersonId, ct) ?? throw Missing()).Value;
+        var person = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + link.Value.PersonId, ct) ?? throw DomainException.NotFound("record")).Value;
         var fields = request.Fields.Select(f =>
         {
             var value = Guard.Text(f.NewValue, f.Field, 300);
             if (f.Field == "BirthDate" && !DateOnly.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
                 throw new DomainException("invalid_input", "Give the birth date as yyyy-MM-dd.");
             // Names and birth facts need supporting evidence; sacramental and register facts are never changed this way.
-            var evidence = string.IsNullOrWhiteSpace(f.Evidence) ? null : Guard.Text(f.Evidence, "Evidence", 1000);
+            var evidence = Guard.Optional(f.Evidence, "Evidence", 1000);
             if (f.Field is "GivenName" or "FamilyName" or "BirthDate" && evidence is null)
                 throw new DomainException("invalid_input", "Name and birth-date corrections need supporting evidence.");
             return new ProfileCorrectionField { Field = f.Field, OldValue = Value(person, f.Field), NewValue = value, Evidence = evidence };
@@ -269,7 +267,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
         await own.PersonalAsync(ct);
         var row = await ReadCorrectionAsync(parish, id, ct);
         if (row.Value.ApplicantAccountId != actor.AccountId)
-            throw Missing();
+            throw DomainException.NotFound("record");
         if (row.Value.Status != "Pending")
             throw State("Only a pending correction can be withdrawn.");
         row.Value.Status = "Withdrawn";
@@ -289,7 +287,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
             throw State("A different reviewer decides a pending correction.");
         if (request.Decisions is null || item.Fields.Any(f => request.Decisions.Count(d => d.Field == f.Field) != 1) || request.Decisions.Length != item.Fields.Length)
             throw new DomainException("invalid_input", "Decide every proposed field exactly once.");
-        var personRow = await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct) ?? throw Missing();
+        var personRow = await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct) ?? throw DomainException.NotFound("record");
         foreach (var field in item.Fields)
         {
             var decision = request.Decisions.Single(d => d.Field == field.Field);
@@ -309,7 +307,7 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
         item.NotificationWorkIds = [((NotificationWork)notice.Value!).Id];
         // Approved fields change the Person in the same transaction; the correction keeps every old value.
         await records.CommitAsync(RecordScopes.Parish(parish), op, "person.correction_review", id,
-            [Fence(root), RecordChange.Replace("profileCorrection:" + id, "profileCorrection", item, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace("profileCorrection:" + id, "profileCorrection", item, Versions.Require(request.Version)),
              RecordChange.Replace("person:" + item.PersonId, "person", personRow.Value, personRow.Version), notice],
             new CommandResult { Id = id, Status = item.Status }, ct);
         await notifications.DispatchAsync(parish, item.ApplicantAccountId, "correction:" + id, ct);
@@ -369,10 +367,10 @@ public class MembershipService(IRecordTransactions records, IParishAccess access
     }
 
     private async Task<Versioned<MembershipRequest>> ReadRequestAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<MembershipRequest>(RecordScopes.Parish(parish), "membershipRequest:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw Missing();
+        => await records.ReadAsync<MembershipRequest>(RecordScopes.Parish(parish), "membershipRequest:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw DomainException.NotFound("record");
 
     private async Task<Versioned<ProfileCorrection>> ReadCorrectionAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<ProfileCorrection>(RecordScopes.Parish(parish), "profileCorrection:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw Missing();
+        => await records.ReadAsync<ProfileCorrection>(RecordScopes.Parish(parish), "profileCorrection:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw DomainException.NotFound("record");
 
     private async Task<MembershipRequestDto> ProjectOutcomeAsync(string parish, MembershipRequest item, bool office, CancellationToken ct)
     {

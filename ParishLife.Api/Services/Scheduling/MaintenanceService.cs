@@ -49,15 +49,15 @@ public class MaintenanceService(IRecordTransactions records, IParishAccess acces
             StartsAt = request.StartsAt,
             EndsAt = request.EndsAt,
             Reason = Guard.Text(request.Reason, "Reason", 2000),
-            ReasonAr = Optional(request.ReasonAr, "Arabic reason", 2000),
-            InCharge = Optional(request.InCharge, "In charge", 200),
+            ReasonAr = Guard.Optional(request.ReasonAr, "Arabic reason", 2000),
+            InCharge = Guard.Optional(request.InCharge, "In charge", 200),
             Status = "Allocating",
             Resources = specs,
             CreatedBy = actor.AccountId,
             CreatedAt = op.At
         };
         await records.CommitAsync(SchedulingScope.For(parish), op, "maintenance.schedule", facility,
-            [SchedulingScope.Fence(root), RecordChange.Create(Key(block.Id), "maintenanceBlock", block)], block, ct);
+            [RecordChange.ParishFence(root), RecordChange.Create(Key(block.Id), "maintenanceBlock", block)], block, ct);
         return View(await AllocateAsync(parish, await ReadAsync(parish, block.Id, ct), ct));
     }
 
@@ -136,7 +136,7 @@ public class MaintenanceService(IRecordTransactions records, IParishAccess acces
         block.CancelledAt = op.At;
         block.CancelReason = Guard.Text(request.Reason, "Cancellation reason", 2000);
         await records.CommitAsync(SchedulingScope.For(parish), op, "maintenance.cancel", block.FacilityId,
-            [SchedulingScope.Fence(root), RecordChange.Replace(Key(id), "maintenanceBlock", block, Versions.Require(request.Version))], block, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "maintenanceBlock", block, Versions.Require(request.Version))], block, ct);
         await ReleaseAsync(block, ct);
         return View(block);
     }
@@ -173,7 +173,6 @@ public class MaintenanceService(IRecordTransactions records, IParishAccess acces
         return row;
     }
 
-    private static string? Optional(string? value, string name, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
 
     private static MaintenanceBlockDto View(MaintenanceBlock value) => new()
     {

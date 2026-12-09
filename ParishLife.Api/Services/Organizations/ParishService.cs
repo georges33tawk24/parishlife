@@ -36,7 +36,7 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
             Name = Guard.Text(request.Name, "Name"),
             Locality = Guard.Text(request.Locality, "Locality"),
             Contact = Guard.Text(request.Contact, "Contact", 320),
-            DeclaredArchdiocese = string.IsNullOrWhiteSpace(request.DeclaredArchdiocese) ? null : Guard.Text(request.DeclaredArchdiocese, "Declared archdiocese"),
+            DeclaredArchdiocese = Guard.Optional(request.DeclaredArchdiocese, "Declared archdiocese"),
             Status = archdiocese is null ? ParishStatus.PendingVerification : ParishStatus.Verified,
             VerificationReference = archdiocese is null ? null : "Registered under its archdiocese by " + (byOperator ? "a ParishLife operator" : "the archdiocese"),
             JurisdictionArchdioceseId = archdiocese,
@@ -194,7 +194,7 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         var org = association is null ? null : await repository.GetArchdioceseAsync(association.Value.ArchdioceseId, ct);
         // the archdiocese's own representative, or a super admin (owner, 29 November 2026: "god mode")
         if (org?.Value.Verified != true || org.Value.OwnerAccountId != actor.AccountId && !await IsOperatorAsync(ct))
-            throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound();
         return await repository.DecideAssociationAsync(id, requestId, Versions.Require(request.Version), request.Accept, actor.CreateOperation(request.OperationId, request, clock, "association:" + requestId), ct);
     }
 
@@ -212,7 +212,7 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
             if ((await repository.GetArchdioceseAsync(item.ArchdioceseId, ct))?.Value.OwnerAccountId == actor.AccountId)
                 mine.Add(item);
         // nothing addressed to this account: as for a stranger, the parish's requests do not exist for it
-        return mine.Count > 0 ? mine : throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+        return mine.Count > 0 ? mine : throw DomainException.NotFound();
     }
 
     public async Task<Versioned<AssociationRequest>> GetAssociationAsync(string id, string requestId, CancellationToken ct)
@@ -221,13 +221,13 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
             await access.RequireAsync(id, Permissions.ParishManage, ct);
         var association = await repository.GetAssociationAsync(id, requestId, ct);
         if (association is null)
-            throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound();
         var grant = await repository.GetGrantAsync(id, actor.AccountId, ct);
         if (grant?.Permits(Permissions.ParishManage, clock.GetUtcNow()) != true)
         {
             var org = await repository.GetArchdioceseAsync(association.Value.ArchdioceseId, ct);
             if (org?.Value.OwnerAccountId != actor.AccountId)
-                throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+                throw DomainException.NotFound();
         }
 
         return association;
@@ -245,20 +245,20 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         // its representative, or a super admin (owner, 2 December 2026: deleting an archdiocese another super admin registered said
         // "The requested resource is unavailable", because only the account that registered it could read its version)
         if (org is null || org.Value.OwnerAccountId != actor.AccountId && !await IsOperatorAsync(ct))
-            throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound();
         return org;
     }
 
     public async Task<Versioned<Parish>> InspectVerificationAsync(string id, CancellationToken ct)
     {
         await platform.RequireOperatorAsync(ct);
-        return await repository.GetAsync(id, ct) ?? throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+        return await repository.GetAsync(id, ct) ?? throw DomainException.NotFound();
     }
 
     public async Task<Versioned<Archdiocese>> InspectArchdioceseVerificationAsync(string id, CancellationToken ct)
     {
         await platform.RequireOperatorAsync(ct);
-        return await repository.GetArchdioceseAsync(id, ct) ?? throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+        return await repository.GetArchdioceseAsync(id, ct) ?? throw DomainException.NotFound();
     }
 
     public async Task<Parish> EndAssociationAsync(string id, EndAssociationDto request, CancellationToken ct)

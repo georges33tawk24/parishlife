@@ -19,7 +19,7 @@ public class BillingRepresentativeService(IParishRepository parishes, IArchdioce
 {
     public async Task<BillingRepresentativeDto> GetAsync(string archdiocese, CancellationToken ct)
     {
-        var org = await parishes.GetArchdioceseAsync(archdiocese, ct) ?? throw Missing();
+        var org = await parishes.GetArchdioceseAsync(archdiocese, ct) ?? throw DomainException.NotFound();
         if (org.Value.BillingRepresentative() != actor.AccountId || actor.ActingAppointmentId is not null)
             await bishops.RequireBishopAsync(archdiocese, ct);
         return await ProjectAsync(org);
@@ -34,7 +34,7 @@ public class BillingRepresentativeService(IParishRepository parishes, IArchdioce
             throw new DomainException("invalid_input", "Name the username or email of an active, verified account that signs in with an authenticator.");
         var op = actor.CreateOperation(request.OperationId, request, clock, "billing-representative:v1:" + archdiocese);
         await parishes.SetBillingRepresentativeAsync(archdiocese, Versions.Require(request.Version), account.Id, op, ct);
-        return await ProjectAsync(await parishes.GetArchdioceseAsync(archdiocese, ct) ?? throw Missing());
+        return await ProjectAsync(await parishes.GetArchdioceseAsync(archdiocese, ct) ?? throw DomainException.NotFound());
     }
 
     private async Task<BillingRepresentativeDto> ProjectAsync(Versioned<Archdiocese> org)
@@ -47,5 +47,4 @@ public class BillingRepresentativeService(IParishRepository parishes, IArchdioce
         };
     }
 
-    private static DomainException Missing() => new("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
 }

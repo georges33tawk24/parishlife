@@ -16,7 +16,6 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
     ICurrentActor actor, IClergyAuthority clergy, MfaAccountAccess proof, TimeProvider clock, IPlatformAccess platform)
 {
     private static string Key(string ministry, string account) => "ministryLeader:" + ministry + ":" + account;
-    private static DomainException Missing() => new("resource_not_found", "The requested ministry leadership is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_leadership_state", message, FailureKind.Conflict);
 
     public async Task<MinistryLeaderDto> AppointAsync(string parish, string ministry, AppointLeaderDto request, CancellationToken ct)
@@ -38,7 +37,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
             throw State("The appointment end must follow its start and remain in the future.");
         var evidence = Guard.Text(request.EvidenceReference, "Appointment evidence", 1000);
         if (!await EligibleAsync(parish, account, ct))
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         var old = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct);
         if (old is not null && (!Matches(old.Value, ministry, account)
             || !old.Value.Revoked && old.Value.EndedAt is null && (old.Value.EndsAt is null || old.Value.EndsAt > op.At)))
@@ -69,7 +68,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         {
             if (outgoing == account || request.StartsAt > op.At)
                 throw State("A handover requires a different outgoing account and an immediately effective replacement.");
-            var previous = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, outgoing), ct) ?? throw Missing();
+            var previous = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, outgoing), ct) ?? throw DomainException.NotFound("ministry leadership");
             if (!Matches(previous.Value, ministry, outgoing) || !previous.Value.Current(op.At))
                 throw State("The outgoing leadership appointment is no longer current.");
             End(previous.Value, op, "Leadership handover");
@@ -82,7 +81,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         // Recheck cross-partition identity and current office immediately before the conditional parish batch.
         await RequirePriestAsync(parish, ct);
         if (!await EligibleAsync(parish, account, ct))
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         await records.CommitAsync(RecordScopes.Parish(parish), op, "ministry.leadership_appoint", ministry, changes,
             new CommandResult { Id = account, Status = "Recorded" }, ct);
         return await CurrentAsync(parish, (await GroupAsync(parish, ministry, ct)).Value, account, true, ct);
@@ -96,7 +95,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         var op = actor.CreateOperation(request.OperationId, request, clock, "ministry-leadership-duties:v1:" + ministry + ":" + account);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return await CurrentAsync(parish, group.Value, account, true, ct);
-        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct) ?? throw Missing();
+        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct) ?? throw DomainException.NotFound("ministry leadership");
         if (account == actor.AccountId || !Matches(row.Value, ministry, account) || !row.Value.Current(op.At))
             throw State("A different qualified priest must review a current leader's duties.");
         var priorDuties = row.Value.Duties ?? [];
@@ -106,7 +105,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         if (additions.Length > 0)
         {
             await access.RequireModuleAsync(parish, "ministries", ct);
-            if (group.Value.Status != "Active" || !await EligibleAsync(parish, account, ct)) throw Missing();
+            if (group.Value.Status != "Active" || !await EligibleAsync(parish, account, ct)) throw DomainException.NotFound("ministry leadership");
         }
         var evidence = Guard.Text(request.EvidenceReference, "Actual duty review reference", 1000);
         Guard.Text(request.Reason, "Duty review reason", 2000);
@@ -135,9 +134,9 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         var op = actor.CreateOperation(request.OperationId, request, clock, "ministry-leadership-end:v2:" + ministry + ":" + account);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return await CurrentAsync(parish, group.Value, account, true, ct);
-        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct) ?? throw Missing();
+        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct) ?? throw DomainException.NotFound("ministry leadership");
         if (!Matches(row.Value, ministry, account))
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         if (row.Value.Revoked || row.Value.EndedAt is not null)
             throw State("This appointment has already ended.");
         End(row.Value, op, Guard.Text(request.Reason, "Ending reason", 2000));
@@ -154,9 +153,9 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
     {
         var group = await GroupAsync(parish, ministry, ct);
         var privileged = await RequireReaderAsync(parish, group.Value, ct);
-        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct) ?? throw Missing();
+        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(ministry, account), ct) ?? throw DomainException.NotFound("ministry leadership");
         if (!Matches(row.Value, ministry, account))
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         return new Versioned<MinistryLeaderDto>
         {
             Version = row.Version,
@@ -218,7 +217,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
             {
                 await platform.RequireOperatorAsync(ct);
                 return await parishes.GetAsync(parish, ct) is { Value.Status: ParishStatus.Verified } open ? open
-                    : throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+                    : throw DomainException.NotFound();
             }
             catch (DomainException e) when (e.Code == "operator_required") { /* not a super admin: the priest path below */ }
         }
@@ -237,7 +236,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         }
         var grant = await parishes.GetGrantAsync(parish, actor.AccountId, ct);
         if (grant?.Denies.Contains(Permissions.MinistriesManage, StringComparer.Ordinal) == true)
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         if (grant?.Permits(Permissions.MinistriesManage, clock.GetUtcNow()) == true)
         {
             await access.RequireAsync(parish, Permissions.MinistriesManage, ct);
@@ -248,7 +247,7 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
         if (root?.Value.Status != ParishStatus.Verified || group.Status != "Active"
             || own is null || !Matches(own.Value, group.Id, actor.AccountId) || !own.Value.Current(clock.GetUtcNow())
             || own.Value.Role is not ("Leader" or "Assistant"))
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         return false;
     }
 
@@ -258,17 +257,17 @@ public class MinistryLeadershipService(IRecordTransactions records, IParishAcces
 
     private async Task<Versioned<Ministry>> GroupAsync(string parish, string ministry, CancellationToken ct)
     {
-        var group = await records.ReadAsync<Ministry>(RecordScopes.Parish(parish), "ministry:" + ministry, ct) ?? throw Missing();
+        var group = await records.ReadAsync<Ministry>(RecordScopes.Parish(parish), "ministry:" + ministry, ct) ?? throw DomainException.NotFound("ministry leadership");
         if (group.Value.Id != ministry || group.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         return group;
     }
 
     private async Task<MinistryLeaderDto> CurrentAsync(string parish, Ministry group, string account, bool privileged, CancellationToken ct)
     {
-        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(group.Id, account), ct) ?? throw Missing();
+        var row = await records.ReadAsync<MinistryLeader>(RecordScopes.Parish(parish), Key(group.Id, account), ct) ?? throw DomainException.NotFound("ministry leadership");
         if (!Matches(row.Value, group.Id, account))
-            throw Missing();
+            throw DomainException.NotFound("ministry leadership");
         return Project(row.Value, privileged, group.Status == "Active" && row.Value.Current(clock.GetUtcNow())
             && await EligibleAsync(parish, account, ct));
     }

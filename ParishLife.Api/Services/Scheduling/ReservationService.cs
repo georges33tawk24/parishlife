@@ -52,16 +52,16 @@ public class ReservationService(IRecordTransactions records, IParishAccess acces
             Status = "Requested",
             AllocationResourceIds = selected,
             CustomerId = customer,
-            TermsSnapshot = string.IsNullOrWhiteSpace(request.TermsSnapshot) ? null : Guard.Text(request.TermsSnapshot, "Actual terms snapshot", 10000),
-            Purpose = Optional(request.Purpose, "Purpose", 500),
-            PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 500),
+            TermsSnapshot = Guard.Optional(request.TermsSnapshot, "Actual terms snapshot", 10000),
+            Purpose = Guard.Optional(request.Purpose, "Purpose", 500),
+            PurposeAr = Guard.Optional(request.PurposeAr, "Arabic purpose", 500),
             ExpectedAttendance = Attendance(request.ExpectedAttendance),
-            ContactPhone = Optional(request.ContactPhone, "Contact phone", 50),
-            Notes = Optional(request.Notes, "Notes", 2000),
+            ContactPhone = Guard.Optional(request.ContactPhone, "Contact phone", 50),
+            Notes = Guard.Optional(request.Notes, "Notes", 2000),
             Decisions = [new ReservationDecision { Action = "request", ActorId = actor.AccountId, At = op.At }]
         };
         await records.CommitAsync(SchedulingScope.For(parish), op, "reservation.request", value.Id,
-            [SchedulingScope.Fence(root), RecordChange.Create("reservation:" + value.Id, "reservation", value)], value, ct);
+            [RecordChange.ParishFence(root), RecordChange.Create("reservation:" + value.Id, "reservation", value)], value, ct);
         return await View(parish, value, ct);
     }
     public async Task<ReservationDto> ActAsync(string parish, string id, ReservationActionDto request, CancellationToken ct)
@@ -77,7 +77,7 @@ public class ReservationService(IRecordTransactions records, IParishAccess acces
         var occurrence = await SchedulingScope.ReadEventAsync(records, parish, value.EventId, ct);
         await meetingAccess.RequireAsync(parish, occurrence.Value, request.Action == "confirm", ct);
         var reason = Guard.Text(request.Reason, "Decision reason", 2000);
-        var changes = new List<RecordChange> { SchedulingScope.Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         if (request.Action == "confirm")
         {
             if (value.Status is not ("Requested" or "Conflict") || occurrence.Value.Status != "Draft" || value.StartsAt <= clock.GetUtcNow())
@@ -138,11 +138,11 @@ public class ReservationService(IRecordTransactions records, IParishAccess acces
             throw State();
         if (request.Checklist is null || request.Checklist.Length > 40)
             throw new DomainException("invalid_input", "Use at most 40 checklist steps.");
-        value.Purpose = Optional(request.Purpose, "Purpose", 500);
-        value.PurposeAr = Optional(request.PurposeAr, "Arabic purpose", 500);
+        value.Purpose = Guard.Optional(request.Purpose, "Purpose", 500);
+        value.PurposeAr = Guard.Optional(request.PurposeAr, "Arabic purpose", 500);
         value.ExpectedAttendance = Attendance(request.ExpectedAttendance);
-        value.ContactPhone = Optional(request.ContactPhone, "Contact phone", 50);
-        value.Notes = Optional(request.Notes, "Notes", 2000);
+        value.ContactPhone = Guard.Optional(request.ContactPhone, "Contact phone", 50);
+        value.Notes = Guard.Optional(request.Notes, "Notes", 2000);
         // A step keeps who ticked it while it stays ticked; a newly ticked step records this actor and instant.
         var previous = (value.Checklist ?? []).Where(item => item.Done).ToList();
         value.Checklist = request.Checklist.Select(item =>
@@ -153,7 +153,7 @@ public class ReservationService(IRecordTransactions records, IParishAccess acces
             {
                 Phase = item.Phase,
                 Label = Guard.Text(item.Label, "Checklist step", 200),
-                LabelAr = Optional(item.LabelAr, "Arabic checklist step", 200),
+                LabelAr = Guard.Optional(item.LabelAr, "Arabic checklist step", 200),
                 Done = item.Done
             };
             if (step.Done)
@@ -167,10 +167,9 @@ public class ReservationService(IRecordTransactions records, IParishAccess acces
             return step;
         }).ToArray();
         await records.CommitAsync(SchedulingScope.For(parish), op, "reservation.details", id,
-            [SchedulingScope.Fence(root), RecordChange.Replace("reservation:" + id, "reservation", value, Versions.Require(request.Version))], value, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace("reservation:" + id, "reservation", value, Versions.Require(request.Version))], value, ct);
         return await View(parish, value, ct);
     }
-    private static string? Optional(string? value, string name, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
     private static int? Attendance(int? value) => value is null or (>= 0 and <= 100000) ? value
         : throw new DomainException("invalid_input", "Expected attendance must be between 0 and 100000.");
     // The history keeps its newest 50 entries so a long-lived reservation cannot grow without bound.

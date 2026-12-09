@@ -117,7 +117,7 @@ public class ReservationProcessor(IRecordTransactions records, IResourceAllocato
         row.Value.Decisions = ReservationService.Append(row.Value.Decisions, new ReservationDecision
         { Action = status.ToLowerInvariant(), ActorId = "system", At = clock.GetUtcNow(), Reason = status == "Confirmed" ? null : work.ErrorCode });
         await records.CommitAsync(scope, Operation.Create(Guid.NewGuid(), "system:reservations", new { work.Id, status }, clock), "reservation." + status.ToLowerInvariant(), work.ReservationId,
-            [SchedulingScope.Fence(root), RecordChange.Replace("reservationWork:" + work.Id, "reservationWork", latest.Value, latest.Version),
+            [RecordChange.ParishFence(root), RecordChange.Replace("reservationWork:" + work.Id, "reservationWork", latest.Value, latest.Version),
              RecordChange.Replace("reservation:" + work.ReservationId, "reservation", row.Value, row.Version)], new CommandResult { Id = work.ReservationId, Status = status }, ct);
     }
 }

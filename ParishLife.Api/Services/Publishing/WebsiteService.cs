@@ -18,7 +18,6 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
     MfaAccountAccess proof, TimeProvider clock, IPlatformAccess superAdmin)
 {
     private static readonly string[] Languages = ["en", "ar"];
-    private static DomainException Missing() => new("resource_not_found", "The requested website content is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_website_state", message, FailureKind.Conflict);
 
     private async Task<Versioned<Parish>> EditorAsync(string parish, CancellationToken ct)
@@ -79,12 +78,12 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
         var op = actor.CreateOperation(request.OperationId, request, clock, "website-action:v1:" + key);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             return await SectionAsync(parish, key, ct);
-        var sectionRow = await records.ReadAsync<WebsiteSection>(RecordScopes.Parish(parish), "websiteSection:" + key, ct) ?? throw Missing();
+        var sectionRow = await records.ReadAsync<WebsiteSection>(RecordScopes.Parish(parish), "websiteSection:" + key, ct) ?? throw DomainException.NotFound("website content");
         var section = sectionRow.Value;
         var row = await ReadRevisionAsync(parish, revisionId, ct);
         var item = row.Value;
         if (item.SectionKey != key)
-            throw Missing();
+            throw DomainException.NotFound("website content");
         var changes = new List<RecordChange> { RecordChange.Replace("parish", "parish", root.Value, root.Version) };
         switch (request.Action)
         {
@@ -156,7 +155,7 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
 
     private async Task<WebsiteSectionDto> SectionAsync(string parish, string key, CancellationToken ct)
     {
-        var section = (await records.ReadAsync<WebsiteSection>(RecordScopes.Parish(parish), "websiteSection:" + key, ct))?.Value ?? throw Missing();
+        var section = (await records.ReadAsync<WebsiteSection>(RecordScopes.Parish(parish), "websiteSection:" + key, ct))?.Value ?? throw DomainException.NotFound("website content");
         var revisions = await RevisionsAsync(parish, key, ct);
         return new WebsiteSectionDto
         {
@@ -171,7 +170,7 @@ public class WebsiteService(IRecordTransactions records, IParishAccess access, I
         => (await records.CollectAsync<WebsiteRevision>(RecordScopes.Parish(parish), "websiteRevision", ct, 2000)).Where(r => r.Value.SectionKey == key).ToList();
 
     private async Task<Versioned<WebsiteRevision>> ReadRevisionAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<WebsiteRevision>(RecordScopes.Parish(parish), "websiteRevision:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<WebsiteRevision>(RecordScopes.Parish(parish), "websiteRevision:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("website content");
 
     private static string[] Missing(WebsiteRevision x) => Languages.Where(l => !x.Texts.ContainsKey(l)).ToArray();
 

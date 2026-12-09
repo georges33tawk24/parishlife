@@ -25,7 +25,6 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
 
     internal const long MaximumBytes = 10 * 1024 * 1024;
     private const int MaximumActive = 20;
-    private static DomainException Missing() => new("resource_not_found", "The requested file is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_file_state", message, FailureKind.Conflict);
 
     // Office (requests.manage with MFA) or the case's own signed-in applicant; anyone else sees nothing.
@@ -33,7 +32,7 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
     {
         var item = await records.ReadAsync<ParishRequest>(RecordScopes.Parish(parish), "request:" + request, ct);
         if (item is null || item.Value.ParishId != parish || item.Value.Id != request)
-            throw Missing();
+            throw DomainException.NotFound("file");
         Versioned<Parish> root;
         var office = item.Value.ApplicantAccountId != actor.AccountId;
         if (!office)
@@ -45,7 +44,7 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         {
             await proof.RequireMfaAsync(ct);
             root = await access.RequireAsync(parish, Permissions.RequestsManage, ct);
-            if (root.Value.Status != ParishStatus.Verified) throw Missing();
+            if (root.Value.Status != ParishStatus.Verified) throw DomainException.NotFound("file");
         }
         await access.RequireModuleAsync(parish, "requests", ct);
         return (item, root, office);
@@ -108,7 +107,7 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         {
             var saved = await ReadAsync(parish, prior.Id, ct);
             if (saved.Value.RequestId != request || !uploader.Office && saved.Value.UploadedBy != uploader.Id)
-                throw Missing();
+                throw DomainException.NotFound("file");
             if (!Matches(saved.Value, content.Length, digest, type))
                 throw new DomainException("operation_reused", "This upload operation already belongs to different file content.", FailureKind.Conflict);
             return Project(saved);
@@ -121,9 +120,9 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         Versioned<EvidenceFile>? old = null;
         if (replaces is not null)
         {
-            old = active.FirstOrDefault(f => f.Value.Id == replaces) ?? throw Missing();
+            old = active.FirstOrDefault(f => f.Value.Id == replaces) ?? throw DomainException.NotFound("file");
             if (!uploader.Office && old.Value.UploadedBy != uploader.Id)
-                throw Missing();
+                throw DomainException.NotFound("file");
         }
         else if (active.Count >= MaximumActive)
             throw State("A case holds up to 20 active files; replace or remove one first.");
@@ -146,7 +145,7 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         }
         changes.Add(RecordChange.Create("evidenceFile:" + file.Id, "evidenceFile", file));
         changes.Add(RecordChange.Replace("request:" + request, "parishRequest", item.Value, item.Version));
-        changes.Add(MinistryAccess.Fence(root));
+        changes.Add(RecordChange.ParishFence(root));
         // A complete byte-identical object must exist before metadata commits. Failures can leave private staged content;
         // retries may reuse it only after the store proves it matches. No retained evidence is overwritten or deleted.
         await store.PutAsync(file.StoragePath, content, type, ct);
@@ -169,8 +168,8 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         var file = (await ReadAsync(parish, id, ct)).Value;
         RequireAudience(file, request, office);
         if (file.Status == "Removed" && !office)
-            throw Missing();
-        var content = await store.OpenAsync(file.StoragePath, ct) ?? throw Missing();
+            throw DomainException.NotFound("file");
+        var content = await store.OpenAsync(file.StoragePath, ct) ?? throw DomainException.NotFound("file");
         if (!Matches(file, content.Length, Convert.ToHexString(SHA256.HashData(content)), file.ContentType))
             throw new DomainException("evidence_integrity_unavailable", "The stored file failed its integrity check; operator recovery is required.", FailureKind.Unavailable);
         return (content, file.ContentType, file.FileName);
@@ -180,7 +179,7 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
     {
         var (item, root, office) = await CaseAsync(parish, request, ct);
         if (!office)
-            throw Missing();
+            throw DomainException.NotFound("file");
         var file = (await ReadAsync(parish, id, ct)).Value;
         RequireAudience(file, request, office);
         var op = actor.CreateOperation(body.OperationId, body, clock, "evidence-remove:v1:" + id);
@@ -194,7 +193,7 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         file.Reason = Guard.Text(body.Reason, "Reason", 500);
         await CaseAsync(parish, request, ct);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "evidence.remove", id,
-            [MinistryAccess.Fence(root), RecordChange.Replace("request:" + request, "parishRequest", item.Value, item.Version),
+            [RecordChange.ParishFence(root), RecordChange.Replace("request:" + request, "parishRequest", item.Value, item.Version),
                 RecordChange.Replace("evidenceFile:" + id, "evidenceFile", file, Versions.Require(body.Version))],
             new CommandResult { Id = id, Status = file.Status }, ct);
         return Project(await ReadAsync(parish, id, ct));
@@ -213,11 +212,11 @@ public class EvidenceService(IRecordTransactions records, IEvidenceStore store, 
         => (await records.CollectAsync<EvidenceFile>(RecordScopes.Parish(parish), "evidenceFile", ct, 500, new RecordCondition { Path = "requestId", Comparison = "eq", Value = request }));
 
     private async Task<Versioned<EvidenceFile>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<EvidenceFile>(RecordScopes.Parish(parish), "evidenceFile:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw Missing();
+        => await records.ReadAsync<EvidenceFile>(RecordScopes.Parish(parish), "evidenceFile:" + id, ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id ? row : throw DomainException.NotFound("file");
 
     private void RequireAudience(EvidenceFile file, string request, bool office)
     {
-        if (file.RequestId != request || !office && file.UploadedBy != actor.AccountId) throw Missing();
+        if (file.RequestId != request || !office && file.UploadedBy != actor.AccountId) throw DomainException.NotFound("file");
     }
 
     private static bool Matches(EvidenceFile file, long size, string digest, string type)

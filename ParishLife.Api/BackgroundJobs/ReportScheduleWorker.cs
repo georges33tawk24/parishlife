@@ -1,33 +1,21 @@
-// Purpose: runs due report schedules only when background processing is enabled, using fresh scoped services each minute.
-// Main function: ExecuteAsync keeps a private page cursor and logs failure types without recipient or report details.
+// Purpose: runs due report schedules each minute when background processing is enabled.
+// Main function: RunAsync keeps a private page cursor across runs (the loop and safe failure logging are ScheduledWorker's).
 
 using ParishLife.Api.Services.Reporting;
 
 namespace ParishLife.Api.BackgroundJobs;
 
 internal class ReportScheduleWorker(IServiceScopeFactory scopes, ILogger<ReportScheduleWorker> logger,
-    IConfiguration configuration, IHostEnvironment environment) : BackgroundService
+    IConfiguration configuration, IHostEnvironment environment) : ScheduledWorker(scopes, logger, configuration, environment)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!configuration.GetValue("BackgroundJobs:Enabled", !environment.IsDevelopment())) return;
-        string? cursor = null;
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                cursor = await scope.ServiceProvider.GetRequiredService<ReportScheduleProcessor>().ProcessPageAsync(cursor, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception error)
-            {
-                cursor = null;
-                logger.LogWarning("Scheduled report work requires retry. Failure type: {FailureType}", error.GetType().Name);
-            }
-            try { if (!await timer.WaitForNextTickAsync(stoppingToken)) break; }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-        }
-    }
+    private string? cursor;
+
+    protected override TimeSpan Interval => TimeSpan.FromMinutes(1);
+
+    protected override string Work => "Scheduled report work";
+
+    protected override async Task RunAsync(IServiceProvider services, CancellationToken ct)
+        => cursor = await services.GetRequiredService<ReportScheduleProcessor>().ProcessPageAsync(cursor, ct);
+
+    protected override void Reset() => cursor = null;
 }

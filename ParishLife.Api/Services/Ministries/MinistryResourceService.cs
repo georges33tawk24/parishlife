@@ -28,9 +28,9 @@ public class MinistryResourceService(IRecordTransactions records, MinistryAccess
         if (group.Value.Status != "Active")
             throw State("Belongings are managed for an active ministry.");
         var name = Guard.Text(request.Name, "Item name", 500);
-        var storage = string.IsNullOrWhiteSpace(request.Storage) ? null : Guard.Text(request.Storage, "Storage", 500);
-        var nameAr = MinistryAccess.Optional(request.NameAr, "Arabic item name", 500);
-        var storageAr = MinistryAccess.Optional(request.StorageAr, "Arabic storage", 500);
+        var storage = Guard.Optional(request.Storage, "Storage", 500);
+        var nameAr = Guard.Optional(request.NameAr, "Arabic item name", 500);
+        var storageAr = Guard.Optional(request.StorageAr, "Arabic storage", 500);
         if (request.Total is < 0 or > 100000 || request.Status is not ("Active" or "Retired"))
             throw new DomainException("invalid_input", "Use a total of 0–100000 and Active or Retired.");
         RecordChange change;
@@ -59,7 +59,7 @@ public class MinistryResourceService(IRecordTransactions records, MinistryAccess
         item.Status = request.Status;
         item.UpdatedBy = actor.AccountId;
         item.UpdatedAt = op.At;
-        await records.CommitAsync(scope, op, "ministry.stock_save", ministry, [MinistryAccess.Fence(root), change],
+        await records.CommitAsync(scope, op, "ministry.stock_save", ministry, [RecordChange.ParishFence(root), change],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -115,11 +115,11 @@ public class MinistryResourceService(IRecordTransactions records, MinistryAccess
         var item = new MinistryLoan
         {
             Id = op.Id, ParishId = parish, MinistryId = ministry, StockId = stock.Value.Id, PersonId = person, Quantity = request.Quantity,
-            Purpose = string.IsNullOrWhiteSpace(request.Purpose) ? null : Guard.Text(request.Purpose, "Purpose", 1000),
+            Purpose = Guard.Optional(request.Purpose, "Purpose", 1000),
             RequestedBy = actor.AccountId, RequestedAt = op.At
         };
         await records.CommitAsync(scope, op, "ministry.loan_request", ministry,
-            [MinistryAccess.Fence(root), RecordChange.Create(LoanKey(item.Id), "ministryLoan", item), History(item, "request", "", null, op, null)],
+            [RecordChange.ParishFence(root), RecordChange.Create(LoanKey(item.Id), "ministryLoan", item), History(item, "request", "", null, op, null)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item, stock.Value, !own, op.At);
     }
@@ -213,7 +213,7 @@ public class MinistryResourceService(IRecordTransactions records, MinistryAccess
         }
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root),
+            RecordChange.ParishFence(root),
             RecordChange.Replace(LoanKey(item.Id), "ministryLoan", item, Versions.Require(request.Version)),
             History(item, request.Action, previous.Status, previous, op, reason)
         };

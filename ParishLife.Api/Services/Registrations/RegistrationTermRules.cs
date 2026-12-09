@@ -1,6 +1,6 @@
 // Purpose: validates the editable terms of an event registration policy, shared by first configuration and later edits:
 // capacity, ages, consent, door operators, deadline, discounts, instalment schedule, payment methods and muster point.
-// Main functions: Validate, Discounts, Instalments, Methods and OptionalText. Values are supplied by the parish; nothing here invents a default.
+// Main functions: Validate, Discounts, Instalments and Methods. Values are supplied by the parish; nothing here invents a default.
 
 using ParishLife.Api.Models;
 
@@ -36,7 +36,7 @@ internal static class RegistrationTermRules
             RegistrationRules.Money(x.Amount, currency, precision);
             if (x.Amount <= 0 || x.Amount > fee)
                 throw new DomainException("invalid_discounts", "A discount must be a positive amount no greater than the fee.");
-            return new RegistrationDiscount { Key = x.Key, Name = Guard.Text(x.Name, "Discount name", 200), NameAr = OptionalText(x.NameAr, "Arabic discount name", 200), Amount = x.Amount };
+            return new RegistrationDiscount { Key = x.Key, Name = Guard.Text(x.Name, "Discount name", 200), NameAr = Guard.Optional(x.NameAr, "Arabic discount name", 200), Amount = x.Amount };
         }).ToArray();
     }
 
@@ -68,7 +68,6 @@ internal static class RegistrationTermRules
         return methods;
     }
 
-    public static string? OptionalText(string? value, string name, int maximum) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, maximum);
 
     public static DateOnly EventDate(CalendarEvent occurrence)
         => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(occurrence.StartsAt, TimeZoneInfo.FindSystemTimeZoneById(occurrence.TimeZone)).DateTime);

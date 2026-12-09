@@ -19,7 +19,6 @@ public class PersonDataService(IRecordTransactions records, IParishAccess access
     // Records that keep their history under the parish's (not yet approved) retention policy; closure never deletes them.
     private static readonly string[] KeptTypes = ["sacramentRecord", "contribution", "registration", "volunteerAssignment", "householdMember", "pledge"];
     private static RecordCondition Person(string person) => new() { Path = "personId", Comparison = "eq", Value = person };
-    private static DomainException Missing() => new("resource_not_found", "The requested data request is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_data_request_state", message, FailureKind.Conflict);
 
     private async Task<Versioned<Parish>> OfficeAsync(string parish, CancellationToken ct)
@@ -56,7 +55,7 @@ public class PersonDataService(IRecordTransactions records, IParishAccess access
         var item = new DataClosureRequest
         {
             Id = op.Id, ParishId = parish, AccountId = actor.AccountId, PersonId = link.Value.PersonId, SubmittedAt = op.At,
-            Details = string.IsNullOrWhiteSpace(request.Details) ? null : Guard.Text(request.Details, "Details", 2000)
+            Details = Guard.Optional(request.Details, "Details", 2000)
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "person.data_closure_request", item.Id, [RecordChange.Create("dataClosure:" + item.Id, "dataClosure", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
@@ -104,7 +103,7 @@ public class PersonDataService(IRecordTransactions records, IParishAccess access
         var outcome = new List<string>();
         if (request.Approve)
         {
-            var person = await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct) ?? throw Missing();
+            var person = await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + item.PersonId, ct) ?? throw DomainException.NotFound("data request");
             person.Value.Contact = null;
             person.Value.Phones = [];
             person.Value.Archived = true;
@@ -159,7 +158,7 @@ public class PersonDataService(IRecordTransactions records, IParishAccess access
         => (await records.CollectAsync<DataClosureRequest>(RecordScopes.Parish(parish), "dataClosure", ct, 200, new RecordCondition { Path = "accountId", Comparison = "eq", Value = actor.AccountId }));
 
     private async Task<Versioned<DataClosureRequest>> ReadAsync(string parish, string id, CancellationToken ct)
-        => await records.ReadAsync<DataClosureRequest>(RecordScopes.Parish(parish), "dataClosure:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<DataClosureRequest>(RecordScopes.Parish(parish), "dataClosure:" + id, ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("data request");
 
     private static DataClosureRequestDto Project(Versioned<DataClosureRequest> row) => new()
     {

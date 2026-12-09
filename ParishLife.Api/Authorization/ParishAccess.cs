@@ -23,10 +23,10 @@ public class ParishAccess(IParishRepository repository, ICurrentActor actor, Tim
         {
             if (await OperatorParishAsync(parishId, ct) is { } verified)
                 return verified;
-            throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+            throw DomainException.NotFound();
         }
         var parish = await repository.GetAsync(parishId, ct)
-            ?? throw new DomainException("resource_not_found", "The requested resource is unavailable.", FailureKind.NotFound);
+            ?? throw DomainException.NotFound();
         if (parish.Value.Status is ParishStatus.Closed or ParishStatus.Suspended)
             throw new DomainException("parish_closed", "This parish is " + (parish.Value.Status == ParishStatus.Closed ? "closed" : "suspended") + " for ordinary operations.", FailureKind.Forbidden);
         return parish;

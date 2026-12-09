@@ -268,7 +268,7 @@ public class NotificationService(IRecordTransactions records, ICurrentActor acto
             throw new DomainException("invalid_input", "Use Read, Unread or Archived.");
         var key = "notification:" + id;
         var row = await records.ReadAsync<Notification>(RecordScopes.Account(actor.AccountId), key, ct)
-            ?? throw new DomainException("resource_not_found", "The requested notification is unavailable.", FailureKind.NotFound);
+            ?? throw DomainException.NotFound("notification");
         row.Value.Status = request.Status;
         row.Value.ReadAt = request.Status == "Unread" ? null : row.Value.ReadAt ?? clock.GetUtcNow();
         await records.CommitAsync(RecordScopes.Account(actor.AccountId), Operation.Create(Guid.NewGuid(), actor.AccountId, new { id, request.Status }, clock), "notification.state", id,

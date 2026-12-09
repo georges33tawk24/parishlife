@@ -28,11 +28,7 @@ namespace ParishLife.Api.Services.Registrations;
 public sealed class RegistrationService(IRecordTransactions records, IParishAccess access, ICurrentActor actor, IAccountDirectory accounts,
     MfaAccountAccess proof, MinistryAccess own, NotificationService notifications, NotificationOutcomeReader outcomes, TimeProvider clock, IPlatformAccess superAdmin)
 {
-    internal static RecordScope Scope(string parish) => new RecordScope
-    {
-        Area = RecordArea.Parish,
-        OwnerId = parish
-    };
+    internal static RecordScope Scope(string parish) => RecordScopes.Parish(parish);
     internal Operation Op(Guid id, object request, string target) => actor.CreateOperation(id, request, clock, target);
     internal async Task<Versioned<Parish>> Authorize(string parish, string permission, CancellationToken ct)
     {
@@ -42,7 +38,6 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
         return root;
     }
 
-    internal static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     internal async Task<Versioned<T>> Get<T>(string parish, string id, CancellationToken ct) => await records.ReadAsync<T>(Scope(parish), id, ct) ?? throw new DomainException("registration_resource_unavailable", "The requested event registration resource is unavailable.", FailureKind.NotFound);
     internal static DomainException Invalid(string message) => new("registration_state", message, FailureKind.Conflict);
@@ -141,8 +136,8 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             Discounts = discounts,
             Instalments = instalments,
             PaymentMethods = methods,
-            MusterPoint = RegistrationTermRules.OptionalText(request.MusterPoint, "Muster point", 300),
-            MusterPointAr = RegistrationTermRules.OptionalText(request.MusterPointAr, "Arabic muster point", 300)
+            MusterPoint = Guard.Optional(request.MusterPoint, "Muster point", 300),
+            MusterPointAr = Guard.Optional(request.MusterPointAr, "Arabic muster point", 300)
         };
         var form = new RegistrationForm
         {
@@ -152,7 +147,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             CreatedAt = op.At,
             CreatedBy = actor.AccountId
         };
-        return await records.CommitAsync(Scope(parish), op, "registration.configure", eventId, [Fence(root), RecordChange.Create(PolicyKey(eventId), "registrationPolicy", policy), RecordChange.Create("registrationForm:" + op.Id, "registrationForm", form), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], policy, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration.configure", eventId, [RecordChange.ParishFence(root), RecordChange.Create(PolicyKey(eventId), "registrationPolicy", policy), RecordChange.Create("registrationForm:" + op.Id, "registrationForm", form), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], policy, ct);
     }
 
     public async Task<Versioned<RegistrationPolicy>> PolicyAsync(string parish, string eventId, CancellationToken ct)
@@ -216,7 +211,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             CreatedAt = row.Value.CreatedAt,
             CreatedBy = row.Value.CreatedBy
         }, row.Value);
-        return await records.CommitAsync(Scope(parish), op, "registration." + request.Action, eventId, [Fence(root), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", result, Versions.Require(request.Version)), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], result, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration." + request.Action, eventId, [RecordChange.ParishFence(root), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", result, Versions.Require(request.Version)), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], result, ct);
     }
 
     public async Task<RegistrationPolicy> ReviseFormAsync(string parish, string eventId, ReviseFormDto request, CancellationToken ct)
@@ -251,7 +246,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             CreatedAt = row.Value.CreatedAt,
             CreatedBy = row.Value.CreatedBy
         }, row.Value);
-        return await records.CommitAsync(Scope(parish), op, "registration.revise_form", eventId, [Fence(root), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", result, Versions.Require(request.Version)), RecordChange.Create("registrationForm:" + op.Id, "registrationForm", new RegistrationForm { Id = op.Id, EventId = eventId, Fields = request.Fields, CreatedAt = op.At, CreatedBy = actor.AccountId })], result, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration.revise_form", eventId, [RecordChange.ParishFence(root), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", result, Versions.Require(request.Version)), RecordChange.Create("registrationForm:" + op.Id, "registrationForm", new RegistrationForm { Id = op.Id, EventId = eventId, Fields = request.Fields, CreatedAt = op.At, CreatedBy = actor.AccountId })], result, ct);
     }
 
     public async Task<EventRegistration> RegisterAsync(string parish, string eventId, RegisterParticipantDto request, CancellationToken ct)
@@ -297,7 +292,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             CreatedBy = actor.AccountId,
             NotificationWorkIds = []
         };
-        return await records.CommitAsync(Scope(parish), op, "registration.submit", id, [Fence(root), RecordChange.Create(RowKey(id), "registration", item), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version), RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], item, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration.submit", id, [RecordChange.ParishFence(root), RecordChange.Create(RowKey(id), "registration", item), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version), RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], item, ct);
     }
 
     public async Task<Versioned<EventRegistration>> GetAsync(string parish, string eventId, string id, CancellationToken ct)
@@ -329,7 +324,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
         var row = await Registration(parish, eventId, id, ct);
         var item = row.Value;
         var policy = await Get<RegistrationPolicy>(parish, PolicyKey(eventId), ct);
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         Guard.Text(request.Reason, "Reason", 2000);
         if (request.Action == "cancel")
         {
@@ -570,10 +565,10 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
                 throw Invalid("The changed transport selection exceeds available capacity.");
         }
 
-        return await records.CommitAsync(Scope(parish), op, "registration.amend", id, [Fence(root), RecordChange.Replace(RowKey(id), "registration", item, Versions.Require(request.Version)), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version), RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], item, ct, request.Reason);
+        return await records.CommitAsync(Scope(parish), op, "registration.amend", id, [RecordChange.ParishFence(root), RecordChange.Replace(RowKey(id), "registration", item, Versions.Require(request.Version)), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version), RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], item, ct, request.Reason);
     }
 
-    internal static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, "Evidence", 2000);
+    internal static string? Optional(string? value) => Guard.Optional(value, "Evidence", 2000);
     internal static void ValidateCollectors(AuthorizedCollector[] collectors)
     {
         if (collectors.Length > 10 || collectors.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != collectors.Length)
@@ -634,7 +629,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             RecordedBy = actor.AccountId,
             ApprovedBy = null
         };
-        return await records.CommitAsync(Scope(parish), op, "registration.cash_received", id, [Fence(root), RecordChange.Replace(RowKey(id), "registration", RegistrationCopy.Carry(new EventRegistration { Id = item.Id, Origin = item.Origin, ParishId = item.ParishId, EventId = item.EventId, PersonId = item.PersonId, FormVersionId = item.FormVersionId, Status = item.Status, Transport = item.Transport, Answers = item.Answers, ConsentEvidence = item.ConsentEvidence, GuardianAuthorityEvidence = item.GuardianAuthorityEvidence, Collectors = item.Collectors, IndependentDeparture = item.IndependentDeparture, Fee = item.Fee, Currency = item.Currency, Precision = item.Precision, Received = item.Received + request.Amount, Refunded = item.Refunded, CreatedAt = item.CreatedAt, CreatedBy = item.CreatedBy, NotificationWorkIds = item.NotificationWorkIds, OfferUntil = item.OfferUntil, Presence = item.Presence, LastPresenceAt = item.LastPresenceAt }, item), Versions.Require(request.Version)), RecordChange.Create("registrationMovement:" + op.Id, "registrationMovement", receipt)], receipt, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration.cash_received", id, [RecordChange.ParishFence(root), RecordChange.Replace(RowKey(id), "registration", RegistrationCopy.Carry(new EventRegistration { Id = item.Id, Origin = item.Origin, ParishId = item.ParishId, EventId = item.EventId, PersonId = item.PersonId, FormVersionId = item.FormVersionId, Status = item.Status, Transport = item.Transport, Answers = item.Answers, ConsentEvidence = item.ConsentEvidence, GuardianAuthorityEvidence = item.GuardianAuthorityEvidence, Collectors = item.Collectors, IndependentDeparture = item.IndependentDeparture, Fee = item.Fee, Currency = item.Currency, Precision = item.Precision, Received = item.Received + request.Amount, Refunded = item.Refunded, CreatedAt = item.CreatedAt, CreatedBy = item.CreatedBy, NotificationWorkIds = item.NotificationWorkIds, OfferUntil = item.OfferUntil, Presence = item.Presence, LastPresenceAt = item.LastPresenceAt }, item), Versions.Require(request.Version)), RecordChange.Create("registrationMovement:" + op.Id, "registrationMovement", receipt)], receipt, ct);
     }
 
     public async Task<RegistrationRefund> RequestRefundAsync(string parish, string eventId, string id, RequestEventRefundDto request, CancellationToken ct)
@@ -660,7 +655,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             RequestedBy = actor.AccountId,
             RequestedAt = op.At
         };
-        return await records.CommitAsync(Scope(parish), op, "registration.refund_request", id, [Fence(root), RecordChange.Replace(RowKey(id), "registration", row.Value, Versions.Require(request.Version)), RecordChange.Create("registrationRefund:" + op.Id, "registrationRefund", item)], item, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration.refund_request", id, [RecordChange.ParishFence(root), RecordChange.Replace(RowKey(id), "registration", row.Value, Versions.Require(request.Version)), RecordChange.Create("registrationRefund:" + op.Id, "registrationRefund", item)], item, ct);
     }
 
     public async Task<RegistrationRefund> RefundActionAsync(string parish, string eventId, string id, string refundId, DecideEventRefundDto request, CancellationToken ct)
@@ -676,7 +671,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             throw Invalid("The refund belongs to another registration.");
         Guard.Text(request.Reason, "Decision reason", 2000);
         var item = row.Value;
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         if (request.Action is "approve" or "reject")
         {
             if (item.Status != "Requested" || item.RequestedBy == actor.AccountId && !await superAdmin.IsOperatorAsync(ct))
@@ -952,7 +947,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             PaperReason = Optional(request.PaperReason),
             PickupCodeChecked = codeChecked
         };
-        return await records.CommitAsync(Scope(parish), op, "registration.presence_" + request.Action, id, [Fence(root), RecordChange.Replace(RowKey(id), "registration", item, Versions.Require(request.Version)), RecordChange.Create("presence:" + op.Id, "presence", change), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version), RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], change, ct);
+        return await records.CommitAsync(Scope(parish), op, "registration.presence_" + request.Action, id, [RecordChange.ParishFence(root), RecordChange.Replace(RowKey(id), "registration", item, Versions.Require(request.Version)), RecordChange.Create("presence:" + op.Id, "presence", change), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version), RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], change, ct);
     }
 
     public async Task<PresentRoster> PresentAsync(string parish, string eventId, CancellationToken ct)
@@ -1027,7 +1022,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
             CreatedAt = op.At, CreatedBy = actor.AccountId, NotificationWorkIds = []
         };
         var result = await records.CommitAsync(Scope(parish), op, "registration.submit_own", id,
-            [Fence(root), RecordChange.Create(RowKey(id), "registration", item), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version),
+            [RecordChange.ParishFence(root), RecordChange.Create(RowKey(id), "registration", item), RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version),
              RecordChange.Replace("person:" + person.Value.Id, "person", person.Value, person.Version), RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)],
             item, ct);
         return await ProjectAsync(result, false, ct);
@@ -1060,7 +1055,7 @@ public sealed class RegistrationService(IRecordTransactions records, IParishAcce
         var item = row.Value;
         item.Status = "Cancelled";
         item.OfferUntil = null;
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         var recipient = await StageApplicantNoticeAsync(parish, item, op, changes, ct);
         changes.Add(RecordChange.Replace(RowKey(id), "registration", item, Versions.Require(request.Version)));
         changes.Add(RecordChange.Replace(PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version));

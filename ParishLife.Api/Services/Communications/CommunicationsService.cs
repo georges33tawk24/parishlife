@@ -21,9 +21,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
 {
     private static string AnnouncementKey(string id) => "announcement:" + id;
     private static string IntentionKey(string id) => "prayerIntention:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested item is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_communication_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> StaffAsync(string parish, string permission, CancellationToken ct)
     {
@@ -37,7 +35,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
     {
         await proof.RequireMfaAsync(ct);
         await clergy.RequireAsync(parish, actor.AccountId, "Priest", ct);
-        return await parishes.GetAsync(parish, ct) ?? throw Missing();
+        return await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("item");
     }
 
     public async Task<AnnouncementDto> SaveAnnouncementAsync(string parish, string? id, SaveAnnouncementDto request, CancellationToken ct)
@@ -56,7 +54,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
             item.MinistryId = (await own.ReadAsync(parish, Guard.Id(request.MinistryId ?? throw new DomainException("invalid_input", "Choose the ministry audience.")), ct)).Value.Id;
         item.Title = Guard.Text(request.Title, "Title", 300);
         item.Body = RichText.Sanitize(Guard.Text(request.Body, "Body", 20000)); // the public news view renders markup
-        item.Category = string.IsNullOrWhiteSpace(request.Category) ? null : Guard.Text(request.Category, "Category", 100);
+        item.Category = Guard.Optional(request.Category, "Category", 100);
         item.Language = request.Language is "en" or "ar" ? request.Language : throw new DomainException("invalid_input", "Use en or ar.");
         (item.TitleAr, item.BodyAr) = ArabicVersion.Pair(request.TitleAr, request.BodyAr, item.Language, 20000);
         item.BodyAr = item.BodyAr is null ? null : RichText.Sanitize(item.BodyAr);
@@ -64,7 +62,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
         item.Pinned = request.Pinned;
         item.ExpiresAt = request.ExpiresAt is { } expiry ? Guard.Utc(expiry) : null;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.announcement_save", item.Id,
-            [Fence(root), old is null ? RecordChange.Create(AnnouncementKey(item.Id), "announcement", item)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create(AnnouncementKey(item.Id), "announcement", item)
                 : RecordChange.Replace(AnnouncementKey(item.Id), "announcement", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item, true);
@@ -97,7 +95,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
                 throw State("This announcement action is not available now.");
         }
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.announcement_" + request.Action, id,
-            [Fence(root), RecordChange.Replace(AnnouncementKey(id), "announcement", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace(AnnouncementKey(id), "announcement", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item, true);
     }
 
@@ -165,7 +163,7 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
         item.DecidedBy = actor.AccountId;
         item.DecidedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "communications.intention_" + request.Decision.Replace('-', '_'), id,
-            [Fence(root), RecordChange.Replace(IntentionKey(id), "prayerIntention", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace(IntentionKey(id), "prayerIntention", item, Versions.Require(request.Version))], new CommandResult { Id = id, Status = item.Status }, ct);
         return ProjectIntention(item, true);
     }
 
@@ -202,17 +200,17 @@ public class CommunicationsService(IRecordTransactions records, IParishAccess ac
 
     private async Task<Versioned<Announcement>> ReadAnnouncementAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<Announcement>(RecordScopes.Parish(parish), AnnouncementKey(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Announcement>(RecordScopes.Parish(parish), AnnouncementKey(id), ct) ?? throw DomainException.NotFound("item");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("item");
         return row;
     }
 
     private async Task<Versioned<PrayerIntention>> ReadIntentionAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<PrayerIntention>(RecordScopes.Parish(parish), IntentionKey(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<PrayerIntention>(RecordScopes.Parish(parish), IntentionKey(id), ct) ?? throw DomainException.NotFound("item");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("item");
         return row;
     }
 

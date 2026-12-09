@@ -39,7 +39,6 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
     private static string SeatKey(string rite, int year)
         => "liturgicalSeat:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rite.Trim().ToLowerInvariant())))[..24] + ":" + year;
     private static RecordCondition Status(string value) => new() { Path = "status", Comparison = "eq", Value = value };
-    private static DomainException Missing() => new("resource_not_found", "The requested liturgical calendar is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_liturgical_state", message, FailureKind.Conflict);
     private static DomainException Invalid(string message) => new("invalid_input", message);
     private static DomainException Conflict() => new("write_conflict", "The liturgical calendar changed; reload it first.", FailureKind.Conflict);
@@ -52,7 +51,7 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
             return await GetAsync(archdiocese, id, ct);
         var previous = await records.ReadAsync<LiturgicalCalendar>(Archdiocese(archdiocese), Key(id), ct);
         if (previous is not null && (previous.Value.ArchdioceseId != archdiocese || previous.Value.Id != id))
-            throw Missing();
+            throw DomainException.NotFound("liturgical calendar");
         if (previous is null && request.Version is not null || previous is not null && previous.Version != Versions.Require(request.Version))
             throw Conflict();
         if (previous is not null && previous.Value.Status != "Draft")
@@ -100,7 +99,7 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
                 item.ApprovedBy = actor.AccountId;
                 item.ApprovalAppointmentId = bishop.Value.Id;
                 item.ApprovedAt = op.At;
-                item.ApprovalNote = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Approval note", 1000);
+                item.ApprovalNote = Guard.Optional(request.Reason, "Approval note", 1000);
                 break;
             case "withdraw" when item.Status == "Approved":
                 item.Status = "Withdrawn";
@@ -254,7 +253,7 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
     {
         var root = await parishes.GetAsync(parish, ct);
         if (root?.Value.Status != ParishStatus.Verified)
-            throw Missing();
+            throw DomainException.NotFound("liturgical calendar");
         var lang = language is null ? "en" : Languages.Contains(language) ? language : throw Invalid("Choose en or ar.");
         var start = from ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var end = to ?? start.AddDays(30);
@@ -356,11 +355,11 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
 
     private async Task<Versioned<LiturgicalCalendar>> ReadAsync(string archdiocese, string id, CancellationToken ct)
         => await records.ReadAsync<LiturgicalCalendar>(Archdiocese(archdiocese), Key(id), ct) is { } row && row.Value.ArchdioceseId == archdiocese && row.Value.Id == id
-            ? row : throw Missing();
+            ? row : throw DomainException.NotFound("liturgical calendar");
 
     private async Task<Versioned<LiturgicalException>> ReadExceptionAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<LiturgicalException>(RecordScopes.Parish(parish), ExceptionKey(id), ct) is { } row && row.Value.ParishId == parish && row.Value.Id == id
-            ? row : throw Missing();
+            ? row : throw DomainException.NotFound("liturgical calendar");
 
     private async Task<Versioned<LiturgicalExceptionDto>> ExceptionAsync(string parish, string id, CancellationToken ct)
     {

@@ -152,7 +152,7 @@ public class PeopleImportService(IRecordTransactions records, IParishAccess acce
 
     private async Task<Versioned<PeopleImport>> ReadAsync(string parish, string id, CancellationToken ct)
         => await records.ReadAsync<PeopleImport>(RecordScopes.Parish(parish), "peopleImport:" + id, ct) is { } row && row.Value.ParishId == parish ? row
-            : throw new DomainException("resource_not_found", "The requested import is unavailable.", FailureKind.NotFound);
+            : throw DomainException.NotFound("import");
 
     private static string Identity(string given, string family, DateOnly? birth)
         => PeopleDirectoryService.Normalize(given) + "|" + PeopleDirectoryService.Normalize(family) + "|" + birth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

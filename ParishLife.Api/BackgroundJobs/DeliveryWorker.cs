@@ -1,39 +1,27 @@
-// Purpose: sends queued outside deliveries (email, push, WhatsApp) only when background processing is enabled and a channel is configured,
-// using fresh scoped services.
-// Main function: ExecuteAsync keeps a private cursor for notices and one for broadcasts across fifteen-second ticks and logs failure types only.
+// Purpose: sends queued outside deliveries (email, push, WhatsApp) every fifteen seconds when background processing is enabled and a channel
+// is configured.
+// Main function: RunAsync keeps a private cursor for notices and one for broadcasts (the loop and safe failure logging are ScheduledWorker's).
 
 using ParishLife.Api.Services.Communications;
 
 namespace ParishLife.Api.BackgroundJobs;
 
 internal class DeliveryWorker(IServiceScopeFactory scopes, ILogger<DeliveryWorker> logger, IConfiguration configuration, IHostEnvironment environment)
-    : BackgroundService
+    : ScheduledWorker(scopes, logger, configuration, environment)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private string? notices, broadcasts;
+
+    protected override TimeSpan Interval => TimeSpan.FromSeconds(15);
+
+    protected override string Work => "Outside delivery";
+
+    protected override async Task RunAsync(IServiceProvider services, CancellationToken ct)
     {
-        if (!configuration.GetValue("BackgroundJobs:Enabled", !environment.IsDevelopment())) return;
-        string? notices = null, broadcasts = null;
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                if (scope.ServiceProvider.GetRequiredService<DeliveryQueue>().AnyConfigured)
-                {
-                    var processor = scope.ServiceProvider.GetRequiredService<DeliveryProcessor>();
-                    notices = await processor.ProcessNoticesAsync(notices, stoppingToken);
-                    broadcasts = await processor.ProcessBroadcastsAsync(broadcasts, stoppingToken);
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception error)
-            {
-                notices = broadcasts = null;
-                logger.LogWarning("Outside delivery requires retry. Failure type: {FailureType}", error.GetType().Name);
-            }
-            try { if (!await timer.WaitForNextTickAsync(stoppingToken)) break; }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-        }
+        if (!services.GetRequiredService<DeliveryQueue>().AnyConfigured) return;
+        var processor = services.GetRequiredService<DeliveryProcessor>();
+        notices = await processor.ProcessNoticesAsync(notices, ct);
+        broadcasts = await processor.ProcessBroadcastsAsync(broadcasts, ct);
     }
+
+    protected override void Reset() => notices = broadcasts = null;
 }

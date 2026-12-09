@@ -13,8 +13,6 @@ namespace ParishLife.Api.Services.Finance;
 
 public class ExchangeRateService(IRecordTransactions records, GivingService giving, ICurrentActor actor, TimeProvider clock)
 {
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
-
     public async Task<ExchangeRateDto> RecordAsync(string parish, RecordExchangeRateDto request, CancellationToken ct)
     {
         var root = await giving.AuthorizeAsync(parish, Permissions.FinanceApprove, ct);
@@ -31,9 +29,9 @@ public class ExchangeRateService(IRecordTransactions records, GivingService givi
         var item = new ExchangeRate
         {
             Id = op.Id, ParishId = parish, BaseCurrency = request.BaseCurrency, QuoteCurrency = request.QuoteCurrency, Rate = request.Rate, EffectiveOn = request.EffectiveOn,
-            Source = Guard.Text(request.Source, "Source", 300), Note = GivingService.Optional(request.Note, "Note", 1000), RecordedBy = actor.AccountId, RecordedAt = op.At
+            Source = Guard.Text(request.Source, "Source", 300), Note = Guard.Optional(request.Note, "Note", 1000), RecordedBy = actor.AccountId, RecordedAt = op.At
         };
-        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.exchange_rate_record", item.Id, [Fence(root), RecordChange.Create("exchangeRate:" + item.Id, "exchangeRate", item)],
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "finance.exchange_rate_record", item.Id, [RecordChange.ParishFence(root), RecordChange.Create("exchangeRate:" + item.Id, "exchangeRate", item)],
             new CommandResult { Id = item.Id, Status = "Recorded" }, ct);
         return Project(item);
     }

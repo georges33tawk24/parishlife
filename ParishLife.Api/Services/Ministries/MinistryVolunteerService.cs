@@ -39,15 +39,15 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
         var item = new VolunteerOpportunity
         {
             Id = op.Id, ParishId = parish, MinistryId = ministry, Title = Guard.Text(request.Title, "Title", 300),
-            TitleAr = MinistryAccess.Optional(request.TitleAr, "Arabic title", 300),
+            TitleAr = Guard.Optional(request.TitleAr, "Arabic title", 300),
             Position = Guard.Text(request.Position, "Position", 200),
-            Requirements = string.IsNullOrWhiteSpace(request.Requirements) ? null : Guard.Text(request.Requirements, "Requirements", 2000),
-            Location = string.IsNullOrWhiteSpace(request.Location) ? null : Guard.Text(request.Location, "Location", 300),
+            Requirements = Guard.Optional(request.Requirements, "Requirements", 2000),
+            Location = Guard.Optional(request.Location, "Location", 300),
             StartsAt = request.StartsAt, EndsAt = request.EndsAt, Capacity = request.Capacity, SelfSignup = request.SelfSignup,
             CreatedBy = actor.AccountId, CreatedAt = op.At
         };
         await records.CommitAsync(scope, op, "ministry.volunteer_opportunity_create", ministry,
-            [MinistryAccess.Fence(root), RecordChange.Create(OpportunityKey(item.Id), "volunteerOpportunity", item)],
+            [RecordChange.ParishFence(root), RecordChange.Create(OpportunityKey(item.Id), "volunteerOpportunity", item)],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -80,7 +80,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
                 throw State("This opportunity action is not available in its current state.");
         }
         await records.CommitAsync(scope, op, "ministry.volunteer_opportunity_" + request.Action, ministry,
-            [MinistryAccess.Fence(root), RecordChange.Replace(OpportunityKey(item.Id), "volunteerOpportunity", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(OpportunityKey(item.Id), "volunteerOpportunity", item, Versions.Require(request.Version))],
             new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item);
     }
@@ -129,7 +129,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
             CreatedBy = actor.AccountId, CreatedAt = op.At
         };
         await records.CommitAsync(scope, op, "ministry.volunteer_" + (signup ? "signup" : "invite"), ministry,
-            [MinistryAccess.Fence(root), RecordChange.Create(AssignmentKey(id), "volunteerAssignment", item)],
+            [RecordChange.ParishFence(root), RecordChange.Create(AssignmentKey(id), "volunteerAssignment", item)],
             new CommandResult { Id = id, Status = item.Status }, ct);
         return Project(item, !signup);
     }
@@ -161,7 +161,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
                 item.RespondedAt = op.At;
                 break;
             case "decline" when item.Status is "Invited" or "AwaitingConfirmation":
-                item.Reason = own ? (string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Reason", 2000))
+                item.Reason = own ? (Guard.Optional(request.Reason, "Reason", 2000))
                     : Guard.Text(request.Reason, "Decline reason", 2000);
                 item.Status = "Declined";
                 item.NextActor = "None";
@@ -183,7 +183,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
                 break;
             case "request-cancel" when item.Status == "Confirmed":
                 // The volunteer stays committed until a coordinator releases them, so the vacancy is never hidden.
-                item.Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Reason", 2000);
+                item.Reason = Guard.Optional(request.Reason, "Reason", 2000);
                 item.Status = "CancellationRequested";
                 item.NextActor = "Coordinator";
                 break;
@@ -211,7 +211,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
         }
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root),
+            RecordChange.ParishFence(root),
             RecordChange.Replace(AssignmentKey(item.Id), "volunteerAssignment", item, Versions.Require(request.Version))
         };
         if (seatChange != 0)
@@ -259,11 +259,11 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
         {
             Id = assignment, ParishId = parish, MinistryId = ministry, PersonId = item.PersonId, AssignmentId = assignment,
             StartsAt = request.StartsAt, EndsAt = request.EndsAt, BreakMinutes = request.BreakMinutes,
-            EvidenceReference = string.IsNullOrWhiteSpace(request.EvidenceReference) ? null : Guard.Text(request.EvidenceReference, "Evidence", 1000),
+            EvidenceReference = Guard.Optional(request.EvidenceReference, "Evidence", 1000),
             SubmittedBy = actor.AccountId, SubmittedAt = op.At
         };
         await records.CommitAsync(scope, op, "ministry.volunteer_hours_submit", ministry,
-            [MinistryAccess.Fence(root), RecordChange.Create(HoursKey(assignment), "volunteerHours", hours)],
+            [RecordChange.ParishFence(root), RecordChange.Create(HoursKey(assignment), "volunteerHours", hours)],
             new CommandResult { Id = assignment, Status = hours.Status }, ct);
         return Project(hours);
     }
@@ -307,7 +307,7 @@ public class MinistryVolunteerService(IRecordTransactions records, MinistryAcces
         hours.ReviewedBy = actor.AccountId;
         hours.ReviewedAt = op.At;
         await records.CommitAsync(scope, op, "ministry.volunteer_hours_" + request.Action, ministry,
-            [MinistryAccess.Fence(root), RecordChange.Replace(HoursKey(assignment), "volunteerHours", hours, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(HoursKey(assignment), "volunteerHours", hours, Versions.Require(request.Version))],
             new CommandResult { Id = assignment, Status = hours.Status }, ct);
         return Project(hours);
     }

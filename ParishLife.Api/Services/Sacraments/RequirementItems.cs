@@ -18,7 +18,7 @@ public static class RequirementItems
         {
             Key = i.Key is { Length: >= 1 and <= 60 } k && k.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
                 ? k : throw new DomainException("invalid_input", "Each requirement needs a short alphanumeric key."),
-            Label = Optional(i.Label, "Requirement"), LabelAr = Optional(i.LabelAr, "Arabic requirement")
+            Label = Guard.Optional(i.Label, "Requirement"), LabelAr = Guard.Optional(i.LabelAr, "Arabic requirement")
         }).ToArray();
         if (items.Any(i => i.Label is null && i.LabelAr is null))
             throw new DomainException("invalid_input", "Name each requirement in English or Arabic.");
@@ -27,5 +27,4 @@ public static class RequirementItems
         return items;
     }
 
-    private static string? Optional(string? value, string name) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, 200);
 }

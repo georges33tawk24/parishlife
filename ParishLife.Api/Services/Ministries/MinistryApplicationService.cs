@@ -77,7 +77,7 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
         };
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root), GroupFence(group), PersonFence(person),
+            RecordChange.ParishFence(root), GroupFence(group), PersonFence(person),
             RecordChange.Create(Key(item.Id), "ministryApplication", item),
             pending is null ? RecordChange.Create(guardKey, "ministryApplicationGuard", new CommandResult { Id = item.Id, Status = "Pending" })
                 : RecordChange.Replace(guardKey, "ministryApplicationGuard", new CommandResult { Id = item.Id, Status = "Pending" }, pending.Version),
@@ -184,8 +184,8 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
             throw MinistryAccess.State("The application has already ended; its history cannot be overwritten.");
         var group = await access.ReadAsync(parish, ministry, ct);
         var previous = item.Status;
-        var changes = new List<RecordChange> { MinistryAccess.Fence(root), GroupFence(group) };
-        var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Applicant-visible reason", 2000);
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), GroupFence(group) };
+        var reason = Guard.Optional(request.Reason, "Applicant-visible reason", 2000);
         switch (request.Action)
         {
             case "withdraw":
@@ -360,7 +360,7 @@ public class MinistryApplicationService(IRecordTransactions records, MinistryAcc
         value.ApplicationId = removal.Id;
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root), GroupFence(group), PersonFence(row),
+            RecordChange.ParishFence(root), GroupFence(group), PersonFence(row),
             RecordChange.Replace("ministryMembershipPeriod:" + period.Value.Id, "ministryMembershipPeriod", period.Value, period.Version),
             RecordChange.Replace(key, "ministryMembership", value, membership.Version),
             RecordChange.Create("ministryMembershipHistory:" + op.Id, "ministryMembershipHistory", value),

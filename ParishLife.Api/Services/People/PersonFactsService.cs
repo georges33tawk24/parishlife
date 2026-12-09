@@ -22,9 +22,7 @@ public class PersonFactsService(IRecordTransactions records, IParishAccess acces
 {
     private static readonly string[] Kinds = ["Directory", "Photo", "Communications", "Event", "Representation"];
     private static readonly string[] DirectoryFields = ["Name", "Phone", "Email", "Address", "Photo", "Household"];
-    private static DomainException Missing() => new("resource_not_found", "The requested person information is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_person_state", message, FailureKind.Conflict);
-    private static string? Optional(string? value, string name, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
     private IDataProtector Protector(string parish, string person) => protection.CreateProtector("ParishLife.PersonMedical.v1", parish, person);
 
     private async Task<Versioned<Parish>> OfficeAsync(string parish, string permission, CancellationToken ct)
@@ -36,7 +34,7 @@ public class PersonFactsService(IRecordTransactions records, IParishAccess acces
     }
 
     private async Task<Versioned<Person>> PersonAsync(string parish, string person, CancellationToken ct)
-        => await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct) is { } row && row.Value.ParishId == parish ? row : throw Missing();
+        => await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct) is { } row && row.Value.ParishId == parish ? row : throw DomainException.NotFound("person information");
 
     public async Task<PersonFactsDto> SaveFactsAsync(string parish, string person, SavePersonFactsDto request, CancellationToken ct)
     {
@@ -61,11 +59,11 @@ public class PersonFactsService(IRecordTransactions records, IParishAccess acces
         var evidence = precision is null ? null : Guard.Text(request.DeceasedEvidence, "Evidence of death", 500);
         var item = new PersonFacts
         {
-            PersonId = person, ParishId = parish, Country = Optional(request.Country, "Country", 100), Region = Optional(request.Region, "Region", 100),
-            District = Optional(request.District, "District", 100), Town = Optional(request.Town, "Town", 100), TownAr = Optional(request.TownAr, "Arabic town", 100),
-            Sector = Optional(request.Sector, "Sector", 100),
-            AddressDetail = Optional(request.AddressDetail, "Address detail", 300), LocalityNotListed = Optional(request.LocalityNotListed, "Locality not listed", 300),
-            Occupation = Optional(request.Occupation, "Occupation", 200), Skills = skills, PreferredLanguage = request.PreferredLanguage, Languages = PersonRules.LanguageCodes(request.Languages),
+            PersonId = person, ParishId = parish, Country = Guard.Optional(request.Country, "Country", 100), Region = Guard.Optional(request.Region, "Region", 100),
+            District = Guard.Optional(request.District, "District", 100), Town = Guard.Optional(request.Town, "Town", 100), TownAr = Guard.Optional(request.TownAr, "Arabic town", 100),
+            Sector = Guard.Optional(request.Sector, "Sector", 100),
+            AddressDetail = Guard.Optional(request.AddressDetail, "Address detail", 300), LocalityNotListed = Guard.Optional(request.LocalityNotListed, "Locality not listed", 300),
+            Occupation = Guard.Optional(request.Occupation, "Occupation", 200), Skills = skills, PreferredLanguage = request.PreferredLanguage, Languages = PersonRules.LanguageCodes(request.Languages),
             DeceasedOn = on, DeceasedPrecision = precision, DeceasedEvidence = evidence, UpdatedBy = actor.AccountId, UpdatedAt = op.At
         };
         if (item.LocalityNotListed is not null && (item.Town is not null || item.TownAr is not null))
@@ -111,12 +109,12 @@ public class PersonFactsService(IRecordTransactions records, IParishAccess acces
         var old = await records.ReadAsync<PersonMedical>(RecordScopes.Parish(parish), "personMedical:" + person, ct);
         var content = new PersonMedicalContent
         {
-            Allergies = Optional(request.Allergies, "Allergies", 1000), Conditions = Optional(request.Conditions, "Conditions", 1000),
-            BloodType = request.BloodType, Notes = Optional(request.Notes, "Notes", 2000)
+            Allergies = Guard.Optional(request.Allergies, "Allergies", 1000), Conditions = Guard.Optional(request.Conditions, "Conditions", 1000),
+            BloodType = request.BloodType, Notes = Guard.Optional(request.Notes, "Notes", 2000)
         };
         var item = new PersonMedical
         {
-            PersonId = person, ParishId = parish, Source = Optional(request.Source, "Source", 300), Purpose = Guard.Text(request.Purpose, "Purpose", 300),
+            PersonId = person, ParishId = parish, Source = Guard.Optional(request.Source, "Source", 300), Purpose = Guard.Text(request.Purpose, "Purpose", 300),
             UpdatedBy = actor.AccountId, UpdatedAt = op.At, ProtectedContent = Protector(parish, person).Protect(JsonSerializer.Serialize(content))
         };
         await records.CommitAsync(RecordScopes.Parish(parish), op, "person.medical", person,
@@ -130,7 +128,7 @@ public class PersonFactsService(IRecordTransactions records, IParishAccess acces
     public async Task<Versioned<MedicalDto>> GetMedicalAsync(string parish, string person, CancellationToken ct)
     {
         await OfficeAsync(parish, Permissions.PeopleMedicalManage, ct);
-        var row = await records.ReadAsync<PersonMedical>(RecordScopes.Parish(parish), "personMedical:" + person, ct) ?? throw Missing();
+        var row = await records.ReadAsync<PersonMedical>(RecordScopes.Parish(parish), "personMedical:" + person, ct) ?? throw DomainException.NotFound("person information");
         return new Versioned<MedicalDto> { Version = row.Version, Value = Project(row.Value) };
     }
 
@@ -217,12 +215,12 @@ public class PersonFactsService(IRecordTransactions records, IParishAccess acces
             return Project((await records.ReadAsync<PersonConsent>(RecordScopes.Parish(parish), key, ct))!.Value);
         var item = (await records.ReadAsync<PersonConsent>(RecordScopes.Parish(parish), key, ct))?.Value;
         if (item is null || item.ParishId != parish || ownPerson is not null && item.PersonId != ownPerson)
-            throw Missing();
+            throw DomainException.NotFound("person information");
         if (item.Status != "Given")
             throw State("This consent was already withdrawn.");
         item.Status = "Withdrawn";
         item.WithdrawnAt = op.At;
-        item.WithdrawalReason = Optional(request.Reason, "Reason", 500);
+        item.WithdrawalReason = Guard.Optional(request.Reason, "Reason", 500);
         var changes = new List<RecordChange> { RecordChange.Replace(key, "personConsent", item, Versions.Require(request.Version)) };
         if (root is not null) changes.Insert(0, RecordChange.Replace("parish", "parish", root.Value, root.Version));
         await records.CommitAsync(RecordScopes.Parish(parish), op, "person.consent_withdraw", id, changes, new CommandResult { Id = id, Status = item.Status }, ct);

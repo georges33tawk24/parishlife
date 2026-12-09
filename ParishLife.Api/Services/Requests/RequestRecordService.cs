@@ -21,7 +21,6 @@ namespace ParishLife.Api.Services.Requests;
 public class RequestRecordService(IRecordTransactions records, IParishAccess access, MfaAccountAccess proof, SacramentService sacraments,
     CertificateService certificates, RequestService requests)
 {
-    private static DomainException Missing() => new("resource_not_found", "The requested case is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_request_state", message, FailureKind.Conflict);
 
     public async Task<OpenedRequestRecordDto> OpenAsync(string parish, string id, OpenRequestRecordDto request, CancellationToken ct)
@@ -31,7 +30,7 @@ public class RequestRecordService(IRecordTransactions records, IParishAccess acc
         await access.RequireModuleAsync(parish, "requests", ct);
         var row = await records.ReadAsync<ParishRequest>(RecordScopes.Parish(parish), "request:" + id, ct);
         if (row is null || row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("case");
         var sacramental = request.RecordKind == "SacramentalCase";
         var linkKind = sacramental ? "SacramentRecord" : "Certificate";
         var recordOperation = Derive(request.OperationId, "record");

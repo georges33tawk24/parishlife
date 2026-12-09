@@ -1,6 +1,7 @@
 // Purpose: Maps expected failures to safe ProblemDetails and logs non-sensitive support correlation for unexpected
 // failures.
-// Main functions: TryHandleAsync (403s are also written as security.permission_denied events).
+// Main functions: TryHandleAsync (403s are also written as security.permission_denied events; a request the client abandoned is logged at
+// debug and answered 499, while a cancellation the client did not cause, such as a timeout, stays an unexpected failure).
 
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -14,8 +15,13 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogg
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
-        if (exception is OperationCanceledException && context.RequestAborted.IsCancellationRequested)
-            return false;
+        if (exception is OperationCanceledException or IOException && context.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogDebug("Request abandoned by the client {FailureType}; correlation {CorrelationId}", exception.GetType().Name, context.TraceIdentifier);
+            if (!context.Response.HasStarted)
+                context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return true;
+        }
         var error = exception as DomainException;
         var status = error?.Kind switch
         {

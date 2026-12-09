@@ -28,7 +28,6 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
     private static RecordScope Archdiocese(string id) => new() { Area = RecordArea.Archdiocese, OwnerId = id };
     private static string Key(string id) => "concern:" + id;
     private static string ReviewerKey(string id) => "concernReviewer:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested case is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_concern_state", message, FailureKind.Conflict);
     private IDataProtector Protector(string parish, string id) => protection.CreateProtector("ParishLife.Concerns.v1", parish, id);
 
@@ -61,7 +60,7 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
         await proof.RequireMfaAsync(ct);
         await bishops.RequireBishopAsync(archdiocese, ct);
         var op = actor.CreateOperation(request.OperationId, request, clock, "concern-reviewer-end:v1:" + reviewer);
-        var row = await records.ReadAsync<ConcernReviewer>(Archdiocese(archdiocese), ReviewerKey(reviewer), ct) ?? throw Missing();
+        var row = await records.ReadAsync<ConcernReviewer>(Archdiocese(archdiocese), ReviewerKey(reviewer), ct) ?? throw DomainException.NotFound("case");
         if (await records.ReplayAsync<CommandResult>(Archdiocese(archdiocese), op, ct) is not null)
             return Option(row.Value);
         if (!row.Value.Active)
@@ -176,7 +175,7 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
     public async Task<NotificationOutcomeDto> NotificationOutcomeAsync(string parish, string id, CancellationToken ct)
     {
         var item = (await ReadAsync(parish, id, ct)).Value;
-        if (item.ApplicantAccountId == actor.AccountId) throw Missing();
+        if (item.ApplicantAccountId == actor.AccountId) throw DomainException.NotFound("case");
         await RequireReviewerAsync(item, ct);
         return await outcomes.ReadAsync(parish, item.NotificationWorkIds, ct);
     }
@@ -184,10 +183,10 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
     public async Task<NotificationOutcomeDto> EntryNotificationOutcomeAsync(string parish, string id, string entry, CancellationToken ct)
     {
         var item = (await ReadAsync(parish, id, ct)).Value;
-        if (item.ApplicantAccountId == actor.AccountId) throw Missing();
+        if (item.ApplicantAccountId == actor.AccountId) throw DomainException.NotFound("case");
         await RequireReviewerAsync(item, ct);
         var row = await records.ReadAsync<ConcernEntry>(RecordScopes.Parish(parish), "concernEntry:" + entry, ct);
-        if (row?.Value is not { } value || value.Id != entry || value.RequestId != id) throw Missing();
+        if (row?.Value is not { } value || value.Id != entry || value.RequestId != id) throw DomainException.NotFound("case");
         return await outcomes.ReadAsync(parish, value.NotificationWorkIds, ct);
     }
 
@@ -210,13 +209,13 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
         {
             await own.PersonalAsync(ct);
             if (request.Kind != "SubmitterMessage")
-                throw Missing();
+                throw DomainException.NotFound("case");
         }
         else
         {
             reviewer = await RequireReviewerAsync(item, ct);
             if (request.Kind == "SubmitterMessage")
-                throw Missing();
+                throw DomainException.NotFound("case");
         }
         var op = actor.CreateOperation(request.OperationId, request, clock, "concern-entry:v1:" + id);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
@@ -312,13 +311,13 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
         // Eligibility is rechecked on every request: an ended appointment or a later implication stops access immediately.
         var reviewer = (await ActiveReviewersAsync(item.ArchdioceseId, ct)).FirstOrDefault(r => r.AccountId == actor.AccountId && item.SelectedReviewerIds.Contains(r.Id));
         if (reviewer is null || !reviewer.Categories.Contains(item.Category) || item.ImplicatedAccountIds.Contains(reviewer.AccountId))
-            throw Missing();
+            throw DomainException.NotFound("case");
         return reviewer;
     }
 
     private async Task<string> ArchdioceseAsync(string parish, CancellationToken ct)
     {
-        var root = await parishes.GetAsync(parish, ct) ?? throw Missing();
+        var root = await parishes.GetAsync(parish, ct) ?? throw DomainException.NotFound("case");
         if (root.Value.Status != ParishStatus.Verified || root.Value.JurisdictionArchdioceseId is not { } archdiocese)
             throw State("No independent concern authority is configured for this parish yet.");
         return archdiocese;
@@ -329,9 +328,9 @@ public class ConcernService(IRecordTransactions records, IParishRepository paris
 
     private async Task<Versioned<Concern>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<Concern>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<Concern>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("case");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("case");
         return row;
     }
 

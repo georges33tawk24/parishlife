@@ -1,37 +1,19 @@
-// Purpose: Claims durable paid-coverage work and retries safely when background processing is explicitly enabled.
-// Main functions: ExecuteAsync.
+// Purpose: claims durable paid-coverage work every fifteen seconds and retries safely when background processing is enabled.
+// Main function: RunAsync hands this worker's claim id to CoverageActivationProcessor (the loop is ScheduledWorker's).
 
 using ParishLife.Api.Services.Billing;
 
 namespace ParishLife.Api.BackgroundJobs;
 
 internal sealed class BillingActivationWorker(IServiceScopeFactory scopes, ILogger<BillingActivationWorker> logger,
-    IConfiguration configuration, IHostEnvironment environment) : BackgroundService
+    IConfiguration configuration, IHostEnvironment environment) : ScheduledWorker(scopes, logger, configuration, environment)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!configuration.GetValue("BackgroundJobs:Enabled", !environment.IsDevelopment())) return;
-        var worker = Guid.NewGuid().ToString("N");
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<CoverageActivationProcessor>().ProcessAsync(worker, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                // Do not log SDK bodies, documents, credentials, receipt contents or PII.
-                logger.LogWarning("Billing activation requires retry. Failure type: {FailureType}", ex.GetType().Name);
-            }
+    private readonly string worker = Guid.NewGuid().ToString("N");
 
-            if (!await timer.WaitForNextTickAsync(stoppingToken))
-                break;
-        }
-    }
+    protected override TimeSpan Interval => TimeSpan.FromSeconds(15);
+
+    protected override string Work => "Billing activation";
+
+    protected override Task RunAsync(IServiceProvider services, CancellationToken ct)
+        => services.GetRequiredService<CoverageActivationProcessor>().ProcessAsync(worker, ct);
 }

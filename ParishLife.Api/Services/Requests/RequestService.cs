@@ -27,9 +27,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
 {
     internal static readonly string[] Terminal = ["Completed", "Declined", "Withdrawn", "Cancelled"];
     private static string Key(string id) => "request:" + id;
-    private static DomainException Missing() => new("resource_not_found", "The requested case is unavailable.", FailureKind.NotFound);
     private static DomainException State(string message) => new("invalid_request_state", message, FailureKind.Conflict);
-    private static RecordChange Fence(Versioned<Parish> root) => RecordChange.Replace("parish", "parish", root.Value, root.Version);
 
     private async Task<Versioned<Parish>> OfficeAsync(string parish, CancellationToken ct)
     {
@@ -82,12 +80,12 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
             if (item.Relationship == "Self")
                 item.SubjectPersonId = await OwnPersonAsync(parish, ct);
         }
-        item.SubjectDescription = string.IsNullOrWhiteSpace(request.SubjectDescription) ? null : Guard.Text(request.SubjectDescription, "Subject", 1000);
+        item.SubjectDescription = Guard.Optional(request.SubjectDescription, "Subject", 1000);
         if (item.Relationship != "Self" && item.SubjectPersonId is null && item.SubjectDescription is null)
             throw new DomainException("invalid_input", "Describe who the request is for.");
         var changes = new List<RecordChange> { RecordChange.Create(Key(item.Id), "parishRequest", item), History(item, "submit", "", null, op, actor.AccountId) };
         if (root is not null)
-            changes.Insert(0, Fence(root));
+            changes.Insert(0, RecordChange.ParishFence(root));
         await records.CommitAsync(RecordScopes.Parish(parish), op, "request.submit", item.Id, changes, new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return Project(item, office);
     }
@@ -96,7 +94,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
     {
         await own.RootAsync(parish, ct);
         await access.RequireModuleAsync(parish, "requests", ct);
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = SecretTokens.New();
         var op = Operation.Create(request.OperationId, "guest", request, clock, "guest-request:v1:" + parish);
         if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is not null)
             throw State("This guest request was already received; use the tracking token returned the first time.");
@@ -105,7 +103,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         item.RequesterName = Guard.Text(request.RequesterName, "Requester name", 200);
         item.RequesterContact = Guard.Text(request.RequesterContact, "Requester contact", 300);
         item.SubjectDescription = Guard.Text(request.SubjectDescription, "Subject", 1000);
-        item.GuestTokenHash = Hash(token);
+        item.GuestTokenHash = SecretTokens.Hash(token);
         await records.CommitAsync(RecordScopes.Parish(parish), op, "request.guest_submit", item.Id,
             [RecordChange.Create(Key(item.Id), "parishRequest", item), History(item, "submit", "", null, op, null)], new CommandResult { Id = item.Id, Status = item.Status }, ct);
         return new GuestRequestReceiptDto { Reference = item.Reference, RequestId = item.Id, TrackingToken = token };
@@ -143,7 +141,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         {
             await own.PersonalAsync(ct);
             if (row.Value.ApplicantAccountId != actor.AccountId)
-                throw Missing();
+                throw DomainException.NotFound("case");
             return await ApplicantActAsync(parish, row, request, "Applicant", ct);
         }
         var root = await OfficeAsync(parish, ct);
@@ -235,7 +233,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         var dedupKey = "request:" + op.Id;
         var changes = new List<RecordChange>
         {
-            Fence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)),
+            RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)),
             History(item, request.Action, previous.Status, previous, op, actor.AccountId)
         };
         if (recipient is not null)
@@ -272,7 +270,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         {
             if (i.Status is not ("Missing" or "Received" or "NotApplicable"))
                 throw new DomainException("invalid_input", "Use Missing, Received or NotApplicable.");
-            var reference = string.IsNullOrWhiteSpace(i.PaperReference) ? null : Guard.Text(i.PaperReference, "Paper reference", 500);
+            var reference = Guard.Optional(i.PaperReference, "Paper reference", 500);
             var file = string.IsNullOrWhiteSpace(i.EvidenceFileId) ? null : i.EvidenceFileId;
             if (i.Status == "Received" && reference is null && file is null)
                 throw new DomainException("invalid_input", "Received evidence needs its paper reference or an attached case file.");
@@ -293,7 +291,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
             };
         }).ToArray();
         item.UpdatedAt = op.At;
-        var changes = new List<RecordChange> { Fence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)), History(item, "checklist", previous.Status, previous, op, actor.AccountId) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)), History(item, "checklist", previous.Status, previous, op, actor.AccountId) };
         changes.AddRange(fenced.Values.Select(f => RecordChange.Replace("evidenceFile:" + f.Value.Id, "evidenceFile", f.Value, f.Version)));
         await records.CommitAsync(RecordScopes.Parish(parish), op, "request.checklist", id,
             changes,
@@ -309,7 +307,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         {
             await own.PersonalAsync(ct);
             if (row.Value.ApplicantAccountId != actor.AccountId || request.Audience != "Applicant")
-                throw Missing();
+                throw DomainException.NotFound("case");
         }
         return await AddMessageAsync(parish, row.Value, request, office ? "Office" : "Applicant", actor.AccountId, ct);
     }
@@ -318,7 +316,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
     {
         var row = await GuestCaseAsync(parish, id, token, ct);
         if (request.Audience != "Applicant")
-            throw Missing();
+            throw DomainException.NotFound("case");
         return await AddMessageAsync(parish, row.Value, request, "Guest", null, ct);
     }
 
@@ -339,7 +337,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
             {
                 await own.PersonalAsync(ct);
                 if (row.Value.ApplicantAccountId != actor.AccountId)
-                    throw Missing();
+                    throw DomainException.NotFound("case");
             }
         }
         var rows = await records.CollectAsync<RequestMessage>(RecordScopes.Parish(parish), "requestMessage", ct, 500, RecordConditions.Equal("requestId", id));
@@ -399,7 +397,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
             request.Approve ? "/api/parishes/" + parish + "/requests/" + id : null, "request-association:" + op.Id, "RequestAssociation", id, op.At);
         item.NotificationWorkIds = [((NotificationWork)associationNotice.Value!).Id];
         await records.CommitAsync(RecordScopes.Parish(parish), op, request.Approve ? "request.associate" : "request.association_decline", id,
-            [Fence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)),
              History(item, request.Approve ? "associate" : "association-decline", previous.Status, previous, op, actor.AccountId),
              MessageChange(item, "Internal", "Office", actor.AccountId, note, op),
              associationNotice],
@@ -419,12 +417,12 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         if (item.GuestTokenHash is null || item.ApplicantAccountId is not null)
             throw State("Only an unassociated guest request has a tracking link.");
         var previous = Copy(item);
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        item.GuestTokenHash = Hash(token);
+        var token = SecretTokens.New();
+        item.GuestTokenHash = SecretTokens.Hash(token);
         item.ClaimantAccountId = null;
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "request.rotate_tracking", id,
-            [Fence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)), History(item, "rotate-tracking", previous.Status, previous, op, actor.AccountId),
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "parishRequest", item, Versions.Require(request.Version)), History(item, "rotate-tracking", previous.Status, previous, op, actor.AccountId),
              MessageChange(item, "Internal", "Office", actor.AccountId, "Tracking link replaced: " + Guard.Text(request.Reason, "Reason", 1000), op)],
             new CommandResult { Id = id, Status = item.Status }, ct);
         return new GuestRequestReceiptDto { Reference = item.Reference, RequestId = item.Id, TrackingToken = token };
@@ -449,7 +447,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
             .Where(r => r.Value.AssignedTo == from && !Terminal.Contains(r.Value.Status)).OrderBy(r => r.Value.ReceivedAt).ToList();
         // Two changes per case plus the parish fence stay inside one transactional batch.
         var batch = open.Take(45).ToList();
-        var changes = new List<RecordChange> { Fence(root) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root) };
         foreach (var row in batch)
         {
             var previous = Copy(row.Value);
@@ -481,7 +479,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         item.Links = [.. item.Links, new RequestLink { Kind = kind, RecordId = recordId }];
         item.UpdatedAt = op.At;
         await records.CommitAsync(RecordScopes.Parish(parish), op, "request.link", id,
-            [Fence(root), RecordChange.Replace(Key(id), "parishRequest", item, row.Version), History(item, "link", previous.Status, previous, op, actor.AccountId)],
+            [RecordChange.ParishFence(root), RecordChange.Replace(Key(id), "parishRequest", item, row.Version), History(item, "link", previous.Status, previous, op, actor.AccountId)],
             new CommandResult { Id = id, Status = item.Status }, ct);
         return true;
     }
@@ -497,7 +495,7 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         {
             await own.PersonalAsync(ct);
             if (row.Value.ApplicantAccountId != actor.AccountId)
-                throw Missing();
+                throw DomainException.NotFound("case");
         }
         return new Versioned<ParishRequestDto> { Version = row.Version, Value = await WithOutcomeAsync(parish, row.Value, office, ct) };
     }
@@ -609,8 +607,8 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         var row = await ReadAsync(parish, id, ct);
         // A leaked link is limited to this case; comparison is constant-time against the stored hash only.
         if (string.IsNullOrWhiteSpace(token) || row.Value.GuestTokenHash is not { } stored
-            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(stored), Encoding.ASCII.GetBytes(Hash(token))))
-            throw Missing();
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(stored), Encoding.ASCII.GetBytes(SecretTokens.Hash(token))))
+            throw DomainException.NotFound("case");
         return row;
     }
 
@@ -620,14 +618,14 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         if (kind is not ("SacramentInquiry" or "Certificate" or "Facility" or "PriestAppointment" or "MassIntention" or "Blessing" or "Visit" or "MinistryInquiry" or "General")
             || relationship is not ("Self" or "Parent" or "Guardian" or "Spouse" or "Child" or "Relative" or "Representative" or "Other"))
             throw new DomainException("invalid_input", "Use a supported request kind and relationship.");
-        var basis = string.IsNullOrWhiteSpace(authority) ? null : Guard.Text(authority, "Authority basis", 1000);
+        var basis = Guard.Optional(authority, "Authority basis", 1000);
         if (relationship != "Self" && basis is null)
             throw new DomainException("invalid_input", "Explain your authority to make this request for someone else.");
         return new ParishRequest
         {
             NotificationWorkIds = [],
             Id = op.Id, Reference = "R-" + op.Id[..10].ToUpperInvariant(), ParishId = parish, Kind = kind, Summary = Guard.Text(summary, "Summary", 300),
-            Details = Details(details), PreferredDates = string.IsNullOrWhiteSpace(dates) ? null : Guard.Text(dates, "Preferred dates", 500),
+            Details = Details(details), PreferredDates = Guard.Optional(dates, "Preferred dates", 500),
             Relationship = relationship, AuthorityBasis = basis, CreatedBy = createdBy, ReceivedAt = op.At, UpdatedAt = op.At
         };
     }
@@ -650,15 +648,15 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
     {
         var row = (await records.ReadAsync<Person>(RecordScopes.Parish(parish), "person:" + person, ct))?.Value;
         if (row is null || row.ParishId != parish || row.Archived)
-            throw Missing();
+            throw DomainException.NotFound("case");
         return person;
     }
 
     private async Task<Versioned<ParishRequest>> ReadAsync(string parish, string id, CancellationToken ct)
     {
-        var row = await records.ReadAsync<ParishRequest>(RecordScopes.Parish(parish), Key(id), ct) ?? throw Missing();
+        var row = await records.ReadAsync<ParishRequest>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("case");
         if (row.Value.Id != id || row.Value.ParishId != parish)
-            throw Missing();
+            throw DomainException.NotFound("case");
         return row;
     }
 
@@ -722,5 +720,4 @@ public class RequestService(IRecordTransactions records, IParishAccess access, I
         };
     }
 
-    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

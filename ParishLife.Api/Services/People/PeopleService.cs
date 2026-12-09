@@ -18,7 +18,6 @@ namespace ParishLife.Api.Services.People;
 public sealed class PeopleService(IPeopleRepository people, IParishAccess access, ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock,
     IRecordTransactions records)
 {
-    private static string? Optional(string? value, string name, int max = 200) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, name, max);
 
     private async Task Authorize(string parishId, string permission, CancellationToken ct)
     {
@@ -63,9 +62,9 @@ public sealed class PeopleService(IPeopleRepository people, IParishAccess access
             GivenNameAr = PersonRules.OptionalName(request.GivenNameAr, "Arabic given name", arabic: true),
             FamilyNameAr = PersonRules.OptionalName(request.FamilyNameAr, "Arabic family name", arabic: true),
             BirthDate = request.BirthDate,
-            Contact = Optional(request.Contact, "Contact", 320),
+            Contact = Guard.Optional(request.Contact, "Contact", 320),
             Phones = PersonRules.Phones(request.Phones),
-            Rite = Optional(request.Rite, "Rite", 100),
+            Rite = Guard.Optional(request.Rite, "Rite", 100),
             RegisterStatus = Status(request.RegisterStatus),
             CreatedBy = actor.AccountId,
             CreatedAt = op.At
@@ -150,9 +149,9 @@ public sealed class PeopleService(IPeopleRepository people, IParishAccess access
             GivenNameAr = PersonRules.OptionalName(request.GivenNameAr, "Arabic given name", arabic: true),
             FamilyNameAr = PersonRules.OptionalName(request.FamilyNameAr, "Arabic family name", arabic: true),
             BirthDate = request.BirthDate,
-            Contact = Optional(request.Contact, "Contact", 320),
+            Contact = Guard.Optional(request.Contact, "Contact", 320),
             Phones = PersonRules.Phones(request.Phones),
-            Rite = Optional(request.Rite, "Rite", 100),
+            Rite = Guard.Optional(request.Rite, "Rite", 100),
             RegisterStatus = Status(request.RegisterStatus),
             CreatedBy = current.Value.CreatedBy,
             CreatedAt = current.Value.CreatedAt,

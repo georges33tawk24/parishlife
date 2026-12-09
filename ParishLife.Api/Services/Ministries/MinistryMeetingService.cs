@@ -36,7 +36,7 @@ public class MinistryMeetingService(IRecordTransactions records, MinistryAccess 
         var calendar = Event(value);
         var changes = new List<RecordChange>
         {
-            MinistryAccess.Fence(root), GroupFence(group),
+            RecordChange.ParishFence(root), GroupFence(group),
             old is null ? RecordChange.Create(Key(value.Id), "ministryMeeting", value)
                 : RecordChange.Replace(Key(value.Id), "ministryMeeting", value, Versions.Require(request.Version)),
             occurrence is null ? RecordChange.Create("event:" + value.EventId, "event", calendar)
@@ -83,7 +83,7 @@ public class MinistryMeetingService(IRecordTransactions records, MinistryAccess 
         calendar.Status = value.Status;
         calendar.Published = false;
         await records.CommitAsync(scope, op, "ministry.meeting_" + request.Action, id,
-            [MinistryAccess.Fence(root), GroupFence(group),
+            [RecordChange.ParishFence(root), GroupFence(group),
                 RecordChange.Replace(Key(id), "ministryMeeting", value, Versions.Require(request.Version)),
                 RecordChange.Replace("event:" + value.EventId, "event", calendar, occurrence.Version),
                 History(value, request.Action, op, request.Reason)], Result(value), ct);
@@ -155,7 +155,7 @@ public class MinistryMeetingService(IRecordTransactions records, MinistryAccess 
             PersonId = member.Link.Value.PersonId, AccountId = actor.AccountId, Response = request.Response, RespondedAt = op.At
         };
         await records.CommitAsync(scope, op, "ministry.meeting_rsvp", id,
-            [MinistryAccess.Fence(root), GroupFence(group),
+            [RecordChange.ParishFence(root), GroupFence(group),
                 RecordChange.Replace(Key(id), "ministryMeeting", meeting.Value, meeting.Version),
                 RecordChange.Replace("personAccountLink:" + actor.AccountId, "personAccountLink", member.Link.Value, member.Link.Version),
                 RecordChange.Replace("personAccountClaim:" + value.PersonId, "personAccountClaim", claim.Value, claim.Version),
@@ -282,15 +282,15 @@ public class MinistryMeetingService(IRecordTransactions records, MinistryAccess 
             throw State("A meeting without RSVP cannot advertise a reply deadline.");
         if (deadline is { } cutoff && (Guard.Utc(cutoff) <= op.At || cutoff > request.StartsAt))
             throw State("Choose a future RSVP cutoff no later than the meeting start.");
-        var policy = string.IsNullOrWhiteSpace(request.RsvpPolicyReference) ? null : Guard.Text(request.RsvpPolicyReference, "Actual RSVP policy", 1000);
+        var policy = Guard.Optional(request.RsvpPolicyReference, "Actual RSVP policy", 1000);
         if (request.RsvpMode == "Required" && policy is null) throw State("Record the actual approved group policy before requiring RSVP.");
         return new()
         {
             Id = id, ParishId = parish, MinistryId = ministry, EventId = old?.EventId ?? id,
-            Title = Guard.Text(request.Title, "Title", 500), TitleAr = MinistryAccess.Optional(request.TitleAr, "Arabic title", 500),
+            Title = Guard.Text(request.Title, "Title", 500), TitleAr = Guard.Optional(request.TitleAr, "Arabic title", 500),
             StartsAt = request.StartsAt, EndsAt = request.EndsAt,
             TimeZone = zone, Visibility = "Ministry", Status = "Draft", Agenda = string.IsNullOrWhiteSpace(request.Agenda) ? string.Empty : Guard.Text(request.Agenda, "Agenda", 10000),
-            LocationDescription = string.IsNullOrWhiteSpace(request.LocationDescription) ? null : Guard.Text(request.LocationDescription, "Location description", 1000),
+            LocationDescription = Guard.Optional(request.LocationDescription, "Location description", 1000),
             CreatedBy = old?.CreatedBy ?? actor.AccountId, CreatedAt = old?.CreatedAt ?? op.At,
             RsvpMode = request.RsvpMode, RsvpDeadline = deadline, RsvpPolicyReference = policy
         };
@@ -334,7 +334,7 @@ public class MinistryMeetingService(IRecordTransactions records, MinistryAccess 
         {
             Id = op.Id, MinistryId = value.MinistryId, MeetingId = value.Id, Action = action, Status = value.Status,
             ActorId = op.ActorId, ActingAppointmentId = op.ActingAppointmentId, RecordedAt = op.At,
-            Reason = string.IsNullOrWhiteSpace(reason) ? null : Guard.Text(reason, "Action reason", 2000)
+            Reason = Guard.Optional(reason, "Action reason", 2000)
         });
     private static bool Matches(MinistryMeeting value, string parish, string ministry, string id)
         => value.Id == id && value.ParishId == parish && value.MinistryId == ministry && value.Visibility == "Ministry";

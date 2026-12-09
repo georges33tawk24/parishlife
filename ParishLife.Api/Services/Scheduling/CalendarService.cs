@@ -41,7 +41,7 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
             value.SeriesId = old.Value.SeriesId;
         }
         await records.CommitAsync(SchedulingScope.For(parish), op, "calendar.save_draft", value.Id,
-            [SchedulingScope.Fence(root), old is null ? RecordChange.Create("event:" + value.Id, "event", value)
+            [RecordChange.ParishFence(root), old is null ? RecordChange.Create("event:" + value.Id, "event", value)
                 : RecordChange.Replace("event:" + value.Id, "event", value, Versions.Require(request.Version))], value, ct);
         return View(value);
     }
@@ -93,9 +93,9 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
             default:
                 throw new DomainException("invalid_action", "Use confirm, publish, unpublish or cancel.");
         }
-        value.LastActionReason = string.IsNullOrWhiteSpace(request.Reason) ? null : Guard.Text(request.Reason, "Action reason", 2000);
+        value.LastActionReason = Guard.Optional(request.Reason, "Action reason", 2000);
         await records.CommitAsync(SchedulingScope.For(parish), op, "calendar." + request.Action, id,
-            [SchedulingScope.Fence(root), RecordChange.Replace("event:" + id, "event", value, Versions.Require(request.Version))], value, ct);
+            [RecordChange.ParishFence(root), RecordChange.Replace("event:" + id, "event", value, Versions.Require(request.Version))], value, ct);
         return View(value);
     }
 
@@ -208,7 +208,7 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
         }
         var result = new SeriesResult(events.Select(value => value.Id).ToArray());
         await records.CommitAsync(SchedulingScope.For(parish), op, "calendar.create_series", op.Id,
-            events.Select(value => RecordChange.Create("event:" + value.Id, "event", value)).Prepend(SchedulingScope.Fence(root)).ToArray(), result, ct);
+            events.Select(value => RecordChange.Create("event:" + value.Id, "event", value)).Prepend(RecordChange.ParishFence(root)).ToArray(), result, ct);
         return events.Select(View).ToArray();
     }
 
@@ -228,7 +228,7 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
             ParishId = parish,
             Title = Guard.Text(request.Title, "Title", 500),
             // The Arabic twin is stored as typed; neither language is filled from the other.
-            TitleAr = Optional(request.TitleAr, "Arabic title", 500),
+            TitleAr = Guard.Optional(request.TitleAr, "Arabic title", 500),
             Kind = request.Kind,
             StartsAt = request.StartsAt,
             EndsAt = request.EndsAt,
@@ -236,12 +236,11 @@ public class CalendarService(IRecordTransactions records, IParishRepository pari
             Visibility = request.Visibility,
             Status = "Draft",
             CreatedBy = actor.AccountId,
-            Description = string.IsNullOrWhiteSpace(request.Description) ? null : Guard.Text(request.Description, "Description", 10000),
-            DescriptionAr = Optional(request.DescriptionAr, "Arabic description", 10000),
+            Description = Guard.Optional(request.Description, "Description", 10000),
+            DescriptionAr = Guard.Optional(request.DescriptionAr, "Arabic description", 10000),
             ClergyAccountIds = []
         };
     }
-    private static string? Optional(string? value, string field, int max) => string.IsNullOrWhiteSpace(value) ? null : Guard.Text(value, field, max);
     private CalendarEventDto View(CalendarEvent value)
     {
         var hidden = value.Visibility == "Private" && value.CreatedBy != actor.AccountId || value.Visibility == "Ministry";

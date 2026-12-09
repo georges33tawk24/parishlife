@@ -59,13 +59,13 @@ public sealed class RegistrationTermsService(IRecordTransactions records, ICurre
         result.Discounts = RegistrationTermRules.Discounts(request.Discounts, request.Fee, currency, request.Precision);
         result.Instalments = RegistrationTermRules.Instalments(request.Instalments, request.Fee, currency, request.Precision, RegistrationTermRules.EventDate(occurrence.Value));
         result.PaymentMethods = RegistrationTermRules.Methods(request.PaymentMethods);
-        result.MusterPoint = RegistrationTermRules.OptionalText(request.MusterPoint, "Muster point", 300);
-        result.MusterPointAr = RegistrationTermRules.OptionalText(request.MusterPointAr, "Arabic muster point", 300);
+        result.MusterPoint = Guard.Optional(request.MusterPoint, "Muster point", 300);
+        result.MusterPointAr = Guard.Optional(request.MusterPointAr, "Arabic muster point", 300);
         result.UpdatedAt = op.At;
         result.UpdatedBy = actor.AccountId;
         var reason = Guard.Text(request.Reason, "Reason", 2000);
         return await records.CommitAsync(Scope(parish), op, "registration.revise_terms", eventId,
-            [RegistrationService.Fence(root), RecordChange.Replace(RegistrationService.PolicyKey(eventId), "registrationPolicy", result, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace(RegistrationService.PolicyKey(eventId), "registrationPolicy", result, Versions.Require(request.Version)),
              RecordChange.Replace("event:" + eventId, "event", occurrence.Value, occurrence.Version)], result, ct, reason);
     }
 
@@ -104,7 +104,7 @@ public sealed class RegistrationTermsService(IRecordTransactions records, ICurre
         if (RegistrationRules.Due(item) < item.Received - item.Refunded)
             throw new DomainException("discount_below_received", "The discounted amount would be less than what was already received; record a refund first.", FailureKind.Conflict);
         return await records.CommitAsync(Scope(parish), op, request.DiscountKey is null ? "registration.discount_remove" : "registration.discount_apply", id,
-            [RegistrationService.Fence(root), RecordChange.Replace(RegistrationService.RowKey(id), "registration", item, Versions.Require(request.Version)),
+            [RecordChange.ParishFence(root), RecordChange.Replace(RegistrationService.RowKey(id), "registration", item, Versions.Require(request.Version)),
              RecordChange.Replace(RegistrationService.PolicyKey(eventId), "registrationPolicy", policy.Value, policy.Version)], item, ct, reason);
     }
 
@@ -133,7 +133,7 @@ public sealed class RegistrationTermsService(IRecordTransactions records, ICurre
             || request.Members.Select(x => x.PersonId).Distinct().Count() != request.Members.Length)
             throw new DomainException("invalid_household_registration", "Register one to twelve distinct household members.");
 
-        var changes = new List<RecordChange> { RegistrationService.Fence(root), RecordChange.Replace("household:" + householdId, "household", household.Value, household.Version) };
+        var changes = new List<RecordChange> { RecordChange.ParishFence(root), RecordChange.Replace("household:" + householdId, "household", household.Value, household.Version) };
         var created = new List<EventRegistration>();
         foreach (var member in request.Members)
         {
@@ -212,7 +212,7 @@ public sealed class RegistrationTermsService(IRecordTransactions records, ICurre
 
         var status = code is null ? "Revoked" : "Issued";
         await records.CommitAsync(Scope(parish), op, "registration.pickup_code_" + request.Action, id,
-            [RegistrationService.Fence(root), RecordChange.Replace(RegistrationService.RowKey(id), "registration", item, Versions.Require(request.Version))],
+            [RecordChange.ParishFence(root), RecordChange.Replace(RegistrationService.RowKey(id), "registration", item, Versions.Require(request.Version))],
             new CommandResult { Id = id, Status = status }, ct, reason);
         return new PickupCodeResultDto
         {
