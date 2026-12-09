@@ -3,6 +3,7 @@
 import { Select } from '../../ui/components.jsx';
 import { t, fmtDate } from '../../../lib/i18n.js';
 import { SACRAMENTS } from '../../model/data.js';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -20,11 +21,6 @@ export const KIND = {
 /* The sacrament's name; an "other" record also says what it is when the record is given. */
 export const kindLabel = (k, record) =>
   L(...(KIND[k] || [k, k])) + (k === 'other' && record?.otherKind ? ': ' + record.otherKind : '');
-
-export const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 export const official = s => s && s.kind !== 'certificate' && ['registered', 'issued'].includes(s.status);
 
@@ -90,7 +86,7 @@ export const nextStep = s => {
           ? [L('Complete the preparation checklist and set the date', 'إكمال لائحة التحضير وتحديد الموعد'), OFFICE()]
           : [L('Set the date and the celebrant', 'تحديد الموعد والمحتفل'), OFFICE()],
       scheduled: [
-        s.date > today()
+        s.date > todayIso()
           ? L(`Wait for the celebration on ${celebrationText(s)}`, `انتظار الاحتفال في ${celebrationText(s)}`)
           : L('Record that it was celebrated and send it for approval', 'تسجيل الاحتفال وإرساله للاعتماد'),
         OFFICE()

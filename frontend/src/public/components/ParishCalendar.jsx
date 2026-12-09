@@ -5,10 +5,7 @@
 import { useState } from 'react';
 import { observanceOn } from '../api-data.js';
 import { A3Icon, Select } from './a3.jsx';
-
-const pad = n => String(n).padStart(2, '0');
-
-const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+import { pad, isoDate as dayKey } from '../../lib/dates.js';
 
 export const KINDS = {
   mass: ['Mass', 'قدّاس'],

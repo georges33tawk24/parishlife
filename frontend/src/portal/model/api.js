@@ -227,14 +227,19 @@ export async function allPages(path, limit = 5000) {
 
 /* Sign-in: a password alone, or a password and then an authenticator code. */
 /* When the bot check is on (GET /api/auth/capabilities), sign-in and registration carry its token. */
-const checked = turnstile => (turnstile ? { 'X-Turnstile-Token': turnstile } : {});
+/* The Turnstile proof, when one was given, as the request header the API reads. */
+export const turnstileHeaders = turnstile => (turnstile ? { 'X-Turnstile-Token': turnstile } : {});
+
+/* A list indexed by id, and a structural comparison (both used when diffing a collection before saving it). */
+export const indexById = list => new Map((list || []).map(x => [x.id, x]));
+export const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export async function signIn(identifier, password, turnstile) {
   const id = String(identifier || '').trim();
   const result = await api(
     'auth/login',
     'POST',
     id.includes('@') ? { email: id, password } : { username: id, password },
-    checked(turnstile)
+    turnstileHeaders(turnstile)
   );
   csrf = '';
   return result?.requiresTwoFactor ? { twoFactor: result.challenge } : { account: result };
@@ -278,12 +283,12 @@ export const register = ({ email, password, displayName, ageConfirmed, turnstile
     'auth/register',
     'POST',
     { operationId: newOperationId(), email, password, displayName, ageConfirmed: !!ageConfirmed },
-    checked(turnstile)
+    turnstileHeaders(turnstile)
   );
 /* Forgotten password: a code goes to the account's confirmed email (the answer is the same for any address); the code,
    a new password and, for an account with an authenticator, its current code set the password. Nobody is signed in. */
 export const requestPasswordReset = (email, turnstile) =>
-  api('auth/password-reset', 'POST', { email }, checked(turnstile));
+  api('auth/password-reset', 'POST', { email }, turnstileHeaders(turnstile));
 export const confirmPasswordReset = ({ email, code, newPassword, currentCode }) =>
   api('auth/password-reset/confirm', 'POST', { email, code, newPassword, currentCode: currentCode || null });
 /* Closes the signed-in account (fresh proof and the word CLOSE); the API ends every session. */

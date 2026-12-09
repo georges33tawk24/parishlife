@@ -41,6 +41,7 @@ import {
 import { reload as readAgain } from '../../model/persist.js';
 import { keys as GROUP_KEYS } from '../../model/modules/ministries.js';
 import { memberAttendancePct } from './parish-life-shared.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
 const L = (en, ar) => t(en || ar, ar || en);
@@ -569,7 +570,7 @@ function placeForm() {
       ),
       'warning'
     );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   openDrawer({
     title: L('New volunteer place', 'مركز تطوّع جديد'),
     sub: L(

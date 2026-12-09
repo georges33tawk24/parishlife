@@ -22,6 +22,7 @@ import { curGroup, nameOf, ok, refresh, val } from '../../shared/dialog-helpers.
 import { need } from '../../shared/dialogs.jsx';
 import { compose } from '../communicate/messaging-dialogs.jsx';
 import { PeopleSearch, selectedIds, searchList } from '../../shared/people-search.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
 const L = (en, ar) => t(en || ar, ar || en);
@@ -105,8 +106,7 @@ export function memberAdd(gid = curGroup()) {
 
 export function meetingNew(gid = curGroup()) {
   const detail = D.groupInfo(gid);
-  const now = new Date(),
-    todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayKey = todayIso();
   openDrawer({
     title: L('Schedule a meeting', 'جدولة اجتماع'),
     body: (
@@ -478,7 +478,7 @@ export async function postAdd(btn) {
     );
   gd().posts.unshift({
     by: me()?.id || 'p3',
-    at: new Date().toISOString().slice(0, 10),
+    at: todayIso(),
     body,
     bodyAr: body,
     html: safeRichText(editor.innerHTML)
@@ -499,7 +499,7 @@ export function handover() {
       .map(row => D.person(row.p))
       .filter(Boolean);
   if (!people.length) return toast(L('Add another member first', 'أضف عضواً آخر أولاً'), '', 'warning');
-  const due = new Date().toLocaleDateString('sv-SE');
+  const due = todayIso();
   openDrawer({
     title: L('Leadership handover', 'تسليم المسؤولية'),
     sub: L(group.name, group.ar),

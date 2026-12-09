@@ -16,6 +16,7 @@
    `origin`), and the person's own cases become MY_REQUESTS. Both are read-only on screen: every change is
    an action sent straight to the API, after which the portal reloads. */
 import { api, actingHeaders, parishAPI, session, newOperationId, connectionMessage } from '../api.js';
+import { pad } from '../../../lib/dates.js';
 
 export const keys = ['MEMBER_REQUESTS', 'MY_REQUESTS'];
 export const routes = ['requests', 'guestrequests', 'myrequests'];
@@ -95,7 +96,6 @@ const STAGE = {
   Cancelled: 'cancelled'
 };
 /* A moment in the reader's own day and time, as the screens' date helpers expect. */
-const pad = n => String(n).padStart(2, '0');
 const dayOf = iso => {
   const d = new Date(iso || '');
   return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

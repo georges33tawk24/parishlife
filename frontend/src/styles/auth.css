@@ -1,10 +1,7 @@
 /* Sign in and sign up: a church photograph beside a compact form, in the public site's A3 type
    and colours (the A3 block at the end decides the look). Everything is scoped to .account-auth so the portal's own styles stay apart. */
-@font-face{font-family:"Marcellus";src:url("/assets/fonts/marcellus-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2-variations"),url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"Amiri";src:url("/assets/fonts/amiri-arabic-700-normal.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
 
 .account-auth{--night:#0E1A31;--night-deep:#08101F;--gilt:#D7A548;--gilt-hi:#F1C77A;--ink:#15203A;--ink-2:#4A5468;--hair:rgb(128 96 28 / .16);--field-line:#8F7A55;--mist:#F5F1E8;--lapis:#2A4A96;--danger:#B23A2B;
   --a-display:"Marcellus",Georgia,serif;--a-sans:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;--a-ease:cubic-bezier(.16,1,.3,1);

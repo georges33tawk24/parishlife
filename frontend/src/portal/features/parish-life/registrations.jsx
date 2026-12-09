@@ -32,6 +32,7 @@ import {
 import { REGISTRATIONS, REGISTRANTS, REFUNDS } from '../../model/data.js';
 import { act, decideRefund } from '../../model/modules/registrations.js';
 import { toast } from '../../ui/ui.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -568,7 +569,7 @@ function refundDecision(id, action) {
   const refund = REFUNDS.find(r => r.id === id),
     reg = refund && REGISTRANTS.find(r => r.id === refund.registrationId);
   if (!refund || !reg) return;
-  const today = new Date().toLocaleDateString('sv-SE');
+  const today = todayIso();
   ask({
     title: {
       approve: L('Approve refund', 'الموافقة على الاسترجاع'),

@@ -29,7 +29,7 @@ import { persist } from '../../model/persist.js';
 import { safeRichText } from '../../../lib/rich-text.js';
 import { meetingEdit, lifecycleStep, leaderEnd } from './groups-dialogs.jsx';
 import { meetingId, attendanceCounts, attendanceValue } from '../../model/planning.js';
-import { GROUPS, groupInfo, TODAY, MUSIC, person, group } from '../../model/data.js';
+import { GROUPS, groupInfo, MUSIC, person, group } from '../../model/data.js';
 import {
   attendanceTag,
   byTime,
@@ -59,6 +59,7 @@ import {
   formationApprove,
   formationReview
 } from './group-resources.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
 const L = (en, ar) => t(en || ar, ar || en);
@@ -1378,7 +1379,7 @@ groups.mount = host => {
         groupInfo(S.params[0])
           .meetings.slice()
           .sort((a, b) => b.d.localeCompare(a.d))[0]
-          ?.d?.slice(0, 7) || iso(TODAY).slice(0, 7);
+          ?.d?.slice(0, 7) || todayIso().slice(0, 7);
       const [y, m] = (S.ui.attendancePeriod || d).split('-').map(Number),
         next = new Date(y, m - 1 + Number(b.dataset.attendanceShift), 1);
       S.ui.attendancePeriod = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;

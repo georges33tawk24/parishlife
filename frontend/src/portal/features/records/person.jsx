@@ -30,7 +30,6 @@ import {
   PLEDGES,
   BATCH,
   PERSON_EXTRA,
-  TODAY,
   GROUP_DETAIL,
   NOTES,
   FUNDS,
@@ -51,6 +50,7 @@ import {
   readLanguages,
   readSkills
 } from './people-fields.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* The Arabic name of a governorate or district from the address lists, or the stored text when unknown. */
 const geoName = id => {
@@ -356,8 +356,7 @@ export function personView(id, tab = '') {
                   .filter(id => id !== p.id)
                   .map(person)
                   .filter(Boolean);
-                const adult = m =>
-                  !m.born || new Date(m.born) <= new Date(TODAY.getFullYear() - 18, TODAY.getMonth(), TODAY.getDate());
+                const adult = m => !m.born || m.born <= todayIso().replace(/^\d{4}/, y => String(y - 18));
                 const marked = mates.filter(m => m.emergency),
                   list = marked.length ? marked : mates.filter(adult);
                 return list.length ? (

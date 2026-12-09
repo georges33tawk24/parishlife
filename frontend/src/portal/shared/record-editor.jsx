@@ -6,7 +6,7 @@ import { Select } from '../ui/components.jsx';
 import { CheckList, checkedValues } from '../ui/check-list.jsx';
 import { htmlAttrs, nodesOr, paint } from '../ui/html.js';
 import { t } from '../../lib/i18n.js';
-import { bus, S, go } from '../model/store.js';
+import { bus, S, go, me } from '../model/store.js';
 import { Icon, toast, openDrawer, closeOverlays, openMenu } from '../ui/ui.jsx';
 import * as C from '../ui/components.jsx';
 import * as D from '../model/data.js';
@@ -17,6 +17,7 @@ import { householdCandidates } from '../model/modules/people-workflows.js';
 import { PeopleSearch, selectedIds } from './people-search.jsx';
 import { eligibleEvents, eventById } from '../model/event-workflows.js';
 import { MeetingScheduleField, readSchedule, scheduleProblem } from '../features/parish-life/meeting-schedule.jsx';
+import { todayIso } from '../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -516,13 +517,13 @@ export const ENT = {
     ],
     blank: () => ({
       id: uid('r'),
-      ref: `RES-2026-${216 + D.RESERVATIONS.length}`,
-      venue: 'v3',
-      by: 'p4',
+      ref: '',
+      venue: D.VENUES[0]?.id || null,
+      by: me()?.id || null,
       group: null,
       title: '',
       titleAr: '',
-      date: '2026-10-18',
+      date: todayIso(),
       from: '10:00',
       to: '12:00',
       status: 'pending',
@@ -620,7 +621,7 @@ export const ENT = {
           : null,
     blank: () => ({
       id: uid('x'),
-      d: new Date().toLocaleDateString('sv-SE'),
+      d: todayIso(),
       what: '',
       descriptionAr: '',
       payee: '',
@@ -671,7 +672,7 @@ export const ENT = {
       paid: 0,
       currency: 'USD',
       schedule: '',
-      starts: new Date().toLocaleDateString('sv-SE'),
+      starts: todayIso(),
       fund: D.FUNDS[0]?.id || ''
     }),
     canDelete: () => L('A pledge cannot be deleted or edited once recorded.', 'لا يُحذف التعهّد ولا يُعدَّل بعد تسجيله.')
@@ -729,7 +730,7 @@ export const ENT = {
       purposeAr: '',
       fund: D.FUNDS[0]?.id || '',
       currency: 'USD',
-      starts: new Date().toLocaleDateString('sv-SE'),
+      starts: todayIso(),
       ends: '',
       targets: {},
       received: {},
@@ -926,8 +927,8 @@ export const ENT = {
       audienceAr: 'كل العائلات',
       channel: 'whatsapp',
       status: 'scheduled',
-      when: '2026-10-12 15:00',
-      reach: 412
+      when: `${todayIso()} 09:00`,
+      reach: 0
     }),
     prepare: (x, v) => {
       if (v.date) x.when = `${v.date} ${v.time || '09:00'}`;
@@ -980,8 +981,8 @@ export const ENT = {
       title: '',
       ar: '',
       pri: 'normal',
-      by: 'p4',
-      at: new Date().toISOString().slice(0, 10),
+      by: me()?.id || null,
+      at: todayIso(),
       audience: 'Parish',
       audienceAr: 'الرعية',
       groupId: null
@@ -1013,7 +1014,7 @@ export const ENT = {
       bodyAr: '',
       vis: 'moderated',
       status: 'pending',
-      at: '2026-10-04'
+      at: todayIso()
     })
   },
   registration: {
@@ -1214,11 +1215,11 @@ export const ENT = {
     ],
     blank: () => ({
       id: uid('is'),
-      venue: 'v3',
+      venue: D.VENUES[0]?.id || null,
       what: '',
       whatAr: '',
-      by: 'p4',
-      at: '2026-10-04',
+      by: me()?.id || null,
+      at: todayIso(),
       status: 'awaiting-approval'
     })
   },

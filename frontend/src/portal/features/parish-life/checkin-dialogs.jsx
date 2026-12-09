@@ -20,10 +20,10 @@ import {
   recordIncident
 } from '../../model/modules/registrations.js';
 import { ask, collectorsText, parseCollectors, registrantName } from './registration-forms.jsx';
+import { warn } from '../../shared/dialog-helpers.jsx';
 
 const L = (en, ar) => t(en, ar);
 const get = (el, sel) => (el.querySelector(sel)?.value || '').trim();
-const warn = (title, body = '') => toast(title, body, 'warning');
 const done = (title, ok) => (ok && toast(title, '', 'success'), ok);
 
 /* Arrival is recorded as happening now. */

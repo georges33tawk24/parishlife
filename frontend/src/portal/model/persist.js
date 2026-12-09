@@ -14,8 +14,9 @@ import { session, notConnected } from './api.js';
 import { t } from '../../lib/i18n.js';
 import { MODULES } from './modules/index.js';
 
-const KEYS = Object.keys(D).filter(k => k !== 'TODAY' && D[k] && typeof D[k] === 'object' && !(D[k] instanceof Date));
-const snapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(KEYS.map(k => [k, D[k]]))));
+const KEYS = Object.keys(D).filter(k => D[k] && typeof D[k] === 'object' && !(D[k] instanceof Date));
+const clone = value => JSON.parse(JSON.stringify(value));
+const snapshot = () => clone(Object.fromEntries(KEYS.map(k => [k, D[k]])));
 const demo = snapshot(); // the demo records' shapes, taken before anything replaces them
 let baseline = {},
   running = null,
@@ -47,7 +48,7 @@ function applyKey(k, value) {
 export function replaceLoaded(k, value) {
   if (!KEYS.includes(k)) return;
   applyKey(k, value);
-  baseline[k] = JSON.parse(JSON.stringify(D[k]));
+  baseline[k] = clone(D[k]);
 }
 export function applyData(data) {
   for (const k of KEYS) applyKey(k, data[k] ?? (Array.isArray(D[k]) ? [] : {}));
@@ -59,7 +60,7 @@ export function applyData(data) {
 function emptyParish(parish) {
   const d = Object.fromEntries(KEYS.map(k => [k, Array.isArray(demo[k]) ? [] : {}]));
   for (const k of ['SERVICE', 'ROTA', 'CHECKIN', 'BATCH', 'REG_FORM', 'EVACUATION', 'PREP_REQUIREMENTS'])
-    if (demo[k] && !Array.isArray(demo[k])) d[k] = JSON.parse(JSON.stringify(demo[k]));
+    if (demo[k] && !Array.isArray(demo[k])) d[k] = clone(demo[k]);
   Object.assign(d.SERVICE, { order: [], celebrant: null, coordinator: null, venue: null });
   if (d.ROTA) d.ROTA.teams = [];
   Object.assign(d.CHECKIN, { rows: [], sessions: {}, present: 0, expected: 0, awaitingGuardian: 0, room: null });
@@ -100,7 +101,6 @@ export const pendingRoutes = new Set();
 const ready = routes =>
   typeof window !== 'undefined' &&
   document.dispatchEvent(new CustomEvent('parish-module-ready', { detail: { routes } }));
-const clone = value => JSON.parse(JSON.stringify(value));
 
 export async function hydrate({ progressive = false, route = '' } = {}) {
   const gen = ++generation;

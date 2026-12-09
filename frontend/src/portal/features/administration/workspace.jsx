@@ -26,6 +26,7 @@ import { ClergyTitles } from './clergy-titles.jsx';
 import { openRegisterParish } from './register-parish.jsx';
 import { SearchPick } from './search-pick.jsx';
 import { openCrm, stageWord } from './insights.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* References opened by hand, kept for this browser session only. */
 const opened = (() => {
@@ -67,7 +68,7 @@ const VerifiedPill = ({ verified }) => (
 /* The parish follow-up (CRM) on each church's row, for super admins (owner, 2 December 2026: merged into Organizations): the stage and
    the next follow-up date, opening the church's CRM record. */
 function FollowUpCell({ p, crm, done }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const due = crm?.followUpAt && crm.followUpAt.slice(0, 10) <= today;
   return (
     <button

@@ -54,9 +54,9 @@ import {
   nextStep,
   official,
   sourceFor,
-  timeSelect,
-  today
+  timeSelect
 } from './records-shared.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -170,7 +170,7 @@ function exportRegister() {
     ];
   });
   download(
-    `register-${fileName(PARISH.name)}-${today()}.csv`,
+    `register-${fileName(PARISH.name)}-${todayIso()}.csv`,
     [head, ...rows].map(r => r.map(cell).join(',')).join('\n')
   );
   toast(

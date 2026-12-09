@@ -9,7 +9,8 @@ import { Icon, openModal, openMenu, toast } from '../../ui/ui.jsx';
 import { printSheet, saveBlob, svgToPng, fileName } from '../../shared/print.js';
 import { PARISH, person } from '../../model/data.js';
 import { docRecord, certificateSheet, certificateImage } from '../../model/modules/sacraments.js';
-import { DOC_LANGS, KIND, kindLabel, nameIn, today, zoned } from './records-shared.jsx';
+import { DOC_LANGS, KIND, kindLabel, nameIn, zoned } from './records-shared.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -165,8 +166,8 @@ export function certificateSVG(s, lang = 'bilingual') {
   /* the facts, each on a ruled line: English label, value, Arabic label */
   const rows = [
     [
-      record.date > today() ? 'Scheduled for' : 'Celebrated on',
-      record.date > today() ? 'مجدول في' : 'تاريخ الاحتفال',
+      record.date > todayIso() ? 'Scheduled for' : 'Celebrated on',
+      record.date > todayIso() ? 'مجدول في' : 'تاريخ الاحتفال',
       fmtDateIn(record.date, dl)
     ],
     ['Celebrant', 'المحتفل', spelled('celebrantName') || '—'],

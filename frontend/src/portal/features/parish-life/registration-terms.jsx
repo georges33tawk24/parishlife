@@ -12,10 +12,9 @@ import * as C from '../../ui/components.jsx';
 import { bus } from '../../model/store.js';
 import { act, reviseTerms, registerHousehold } from '../../model/modules/registrations.js';
 import { METHOD_LABELS, fieldInputs, readAnswers, parseCollectors } from './registration-forms.jsx';
-import { val } from '../../shared/dialog-helpers.jsx';
+import { val, warn } from '../../shared/dialog-helpers.jsx';
 
 const L = (en, ar) => t(en, ar);
-const warn = (title, body = '') => toast(title, body, 'warning');
 const num = (el, sel) => {
   const v = val(el, sel);
   return v === '' ? null : Number(v);

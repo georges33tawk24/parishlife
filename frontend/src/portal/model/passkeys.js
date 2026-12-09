@@ -10,7 +10,7 @@
    The API hands the browser the WebAuthn options as a JSON string (optionsJson) with an opaque state to send
    back, and wants the browser's credential back as a JSON string (PublicKeyCredential.toJSON()). Browsers that
    lack parseCreationOptionsFromJSON, parseRequestOptionsFromJSON or toJSON are served by the converters below. */
-import { api, newOperationId } from './api.js';
+import { api, newOperationId, turnstileHeaders } from './api.js';
 
 export const bytes = text =>
   Uint8Array.from(
@@ -69,12 +69,7 @@ export function credentialJSON(credential) {
 /* Signs in with a passkey. Returns { account } or, when the account also has two-factor, { twoFactor: challenge }
    to finish with completeTwoFactor (model/api.js). `turnstile` is the bot-check token when the API asks for one. */
 export async function signInWithPasskey(turnstile) {
-  const ceremony = await api(
-    'auth/login/passkey/options',
-    'POST',
-    {},
-    turnstile ? { 'X-Turnstile-Token': turnstile } : {}
-  );
+  const ceremony = await api('auth/login/passkey/options', 'POST', {}, turnstileHeaders(turnstile));
   const credential = await navigator.credentials.get({ publicKey: requestOptions(JSON.parse(ceremony.optionsJson)) });
   if (!credential) throw Object.assign(new Error('cancelled'), { name: 'NotAllowedError' });
   let result;

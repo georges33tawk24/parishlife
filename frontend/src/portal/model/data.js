@@ -5,7 +5,6 @@
    Every collection starts empty: persist.hydrate() fills it from ParishLife.Api (model/modules/) before
    any screen draws, and replaces it on every reload. Nothing here is demo data. */
 
-export const TODAY = new Date(2026, 9, 4); // Sunday 4 October 2026
 export const RATE = { value: 0, setOn: null, setBy: '' };
 export const PARISH = { name: '', nameAr: '', town: '', townAr: '', rite: '', riteAr: '' };
 export const PEOPLE = [];

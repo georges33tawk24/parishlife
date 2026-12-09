@@ -9,6 +9,7 @@ import { PageHead, Table, Stat, Pill, Empty, Panel, ListSkeleton } from '../../u
 import { Select } from '../../ui/components.jsx';
 import { bishopOverview, bishopMap, myScopes } from '../../model/modules/administration-api.js';
 import { useLoad } from '../administration/use-load.js';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 /* A person-related count of 1 to 4 comes back empty from the API, so a small number cannot point to a person. */
@@ -25,7 +26,6 @@ const StatusPill = ({ status }) => (
   <Pill label={L(...(STATUS_WORDS[status] || [status, status]))} tone={TONE[status] || ''} />
 );
 
-const day = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 const startOf = d => `${d}T00:00:00Z`,
   endOf = d => `${d}T23:59:59Z`;
 
@@ -80,8 +80,8 @@ function Gate({ scopes, children }) {
 export function Oversight() {
   const scopes = useArchdioceses();
   const [picked, setPicked] = useState(''),
-    [from, setFrom] = useState(day(-30)),
-    [to, setTo] = useState(day());
+    [from, setFrom] = useState(todayIso(-30)),
+    [to, setTo] = useState(todayIso());
   const archdiocese = picked || scopes.data?.[0]?.id || '';
   const overview = useLoad(
     () => (archdiocese ? bishopOverview(archdiocese, startOf(from), endOf(to)) : Promise.resolve(null)),
@@ -209,7 +209,8 @@ export function Eparchy() {
   const [picked, setPicked] = useState('');
   const archdiocese = picked || scopes.data?.[0]?.id || '';
   const overview = useLoad(
-    () => (archdiocese ? bishopOverview(archdiocese, startOf(day(-30)), endOf(day())) : Promise.resolve(null)),
+    () =>
+      archdiocese ? bishopOverview(archdiocese, startOf(todayIso(-30)), endOf(todayIso())) : Promise.resolve(null),
     [archdiocese]
   );
   const o = overview.data;

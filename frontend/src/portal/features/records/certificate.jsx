@@ -14,7 +14,8 @@ import * as API from '../../model/modules/sacraments.js';
 import { SACRAMENTS, person } from '../../model/data.js';
 import { onlineMark } from './online-requests.jsx';
 import { languageName } from '../../model/sacrament-requests.js';
-import { celebrationText, eligibleSources, kindLabel, nameIn, official, today } from './records-shared.jsx';
+import { celebrationText, eligibleSources, kindLabel, nameIn, official } from './records-shared.jsx';
+import { todayIso } from '../../../lib/dates.js';
 import { certificateSVG, docCard } from './certificate-document.jsx';
 
 import {
@@ -154,7 +155,7 @@ export function certificate(id, lang = '') {
           ],
           [L('Sacrament', 'السرّ'), kindLabel(record.kind, record)],
           [
-            record.date > today() ? L('Planned for', 'الموعد المقرّر') : L('Date', 'التاريخ'),
+            record.date > todayIso() ? L('Planned for', 'الموعد المقرّر') : L('Date', 'التاريخ'),
             record.date ? celebrationText(record) : L('Not set yet', 'لم يُحدَّد بعد')
           ],
           [
@@ -645,7 +646,7 @@ export function certificate(id, lang = '') {
                   <a className="btn btn-primary" href="#/sacraments">
                     {L('Continue preparation', 'متابعة التحضير')}
                   </a>
-                ) : s.status === 'scheduled' && s.date <= today() && is('secretary', 'priest') ? (
+                ) : s.status === 'scheduled' && s.date <= todayIso() && is('secretary', 'priest') ? (
                   <button className="btn btn-primary" id="submit">
                     <Icon name="check" size={17} />
                     {L('Record the celebration and send for approval', 'تسجيل الاحتفال وإرساله للاعتماد')}
@@ -706,7 +707,7 @@ export function certificate(id, lang = '') {
         ''
       )}{' '}
       {progressPanel(s)}{' '}
-      {s.kind !== 'certificate' && s.status === 'scheduled' && s.date > today() ? (
+      {s.kind !== 'certificate' && s.status === 'scheduled' && s.date > todayIso() ? (
         <C.InlineAlert
           tone="info"
           title={L('Scheduled, not celebrated yet', 'مجدول ولم يُحتفل به بعد')}

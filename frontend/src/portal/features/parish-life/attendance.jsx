@@ -23,7 +23,7 @@ import { download } from '../../shell/actions.jsx';
 import { parishAPI } from '../../model/api.js';
 import { persist } from '../../model/persist.js';
 import { meetingId, attendanceCounts, attendanceValue } from '../../model/planning.js';
-import { GROUPS, groupInfo, TODAY, person, group } from '../../model/data.js';
+import { GROUPS, groupInfo, person, group } from '../../model/data.js';
 import {
   ATTENDANCE_OPTIONS,
   attendanceTag,
@@ -32,6 +32,7 @@ import {
   iso,
   meetingAttendance
 } from './parish-life-shared.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* Display only: an empty twin falls back to the other language (never when saving). */
 const L = (en, ar) => t(en || ar, ar || en);
@@ -157,7 +158,7 @@ export function attendanceMatrix(g, d) {
     d.meetings
       .slice()
       .sort((a, b) => b.d.localeCompare(a.d))[0]
-      ?.d?.slice(0, 7) || iso(TODAY).slice(0, 7);
+      ?.d?.slice(0, 7) || todayIso().slice(0, 7);
   const period = S.ui.attendancePeriod || latest;
   const meetings = d.meetings
     .filter(m => m.d.startsWith(period))

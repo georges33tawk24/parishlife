@@ -163,10 +163,7 @@ export const fmtStamp = at => {
 /* The planned celebration: 25 Oct 2026 · 10:30, or the day alone until a time is set. */
 export const plannedText = p =>
   p.plannedDate ? `${fmtDay(p.plannedDate)}${p.plannedTime ? ` · ${p.plannedTime}` : ''}` : '';
-export const todayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+export { todayIso as todayKey } from '../../lib/dates.js';
 
 /* ---- where a request stands ---------------------------------------------- */
 /* The API's case has one status and separate facts (accepted, approved by a priest, date confirmed,

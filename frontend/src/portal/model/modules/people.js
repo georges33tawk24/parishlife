@@ -22,7 +22,7 @@
    - DUPLICATES: the API's suggestions with their signals and differences. There is no similarity score.
    Everything the API does not have (tags, relationship labels, a clergy status, the notification channel)
    stays empty or is undone and reported; see docs/frontend-modules/people.md. */
-import { allPages, api, parishAPI, newOperationId } from '../api.js';
+import { allPages, api, parishAPI, newOperationId, indexById as byId, sameJSON as same } from '../api.js';
 import { state, forParish, detail, saveFacts, directoryFields, ROLE_OUT } from './people-workflows.js';
 
 export const keys = ['PEOPLE', 'ARCHIVED', 'PERSON_EXTRA', 'HOUSEHOLDS', 'DUPLICATES', 'ACCOUNTS'];
@@ -259,8 +259,6 @@ export const removePhoto = personId =>
 
 /* ---------- save ---------- */
 
-const byId = list => new Map((list || []).map(x => [x.id, x]));
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const omit = (o, ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !ks.includes(k)));
 
 /* Fields of a person that other parts of the save own: town and the address come from facts, hh from the

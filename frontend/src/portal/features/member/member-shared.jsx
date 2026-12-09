@@ -30,10 +30,7 @@ export const blank = (message, action = '') => (
 
 export const groupName = id => M.groups.find(g => g.id === id)?.name || M.parish.name || '';
 
-const dayKey = d =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-export const todayKey = () => dayKey(new Date());
+export { todayIso as todayKey } from '../../../lib/dates.js';
 
 export const scheduleState = key => ((S.ui.memberSchedules ||= {})[key] ||= { mode: 'month', offset: 0 });
 

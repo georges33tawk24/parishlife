@@ -32,6 +32,7 @@ import { waitingOnline, onlineTitle, subjectOf } from '../records/online-request
 import { kindLabel } from '../records/records-shared.jsx';
 import * as C from '../../ui/components.jsx';
 import { auditAction, auditTime } from '../../shared/audit-words.js';
+import { todayIso } from '../../../lib/dates.js';
 
 const greet = () => {
   const p = me(),
@@ -41,8 +42,7 @@ const greet = () => {
 
 const sundayLine = () => `${fmtLong(new Date())} · ${t(PARISH.name, PARISH.nameAr)}`;
 
-const todayEvents = () =>
-  EVENTS.filter(e => e.d === new Date().toISOString().slice(0, 10)).sort((a, b) => a.t.localeCompare(b.t));
+const todayEvents = () => EVENTS.filter(e => e.d === todayIso()).sort((a, b) => a.t.localeCompare(b.t));
 
 const awaitingSig = () =>
   SACRAMENTS.filter(
@@ -558,11 +558,7 @@ function leader() {
   const mine = GROUPS.filter(g => g.leader === me().id || g.assistant === me().id);
   const meetings = mine.flatMap(g => GROUP_DETAIL[g.id]?.meetings || []);
   const upcoming = mine
-    .flatMap(g =>
-      (GROUP_DETAIL[g.id]?.meetings || [])
-        .filter(m => !m.done && m.d >= new Date().toISOString().slice(0, 10))
-        .map(m => ({ g, m }))
-    )
+    .flatMap(g => (GROUP_DETAIL[g.id]?.meetings || []).filter(m => !m.done && m.d >= todayIso()).map(m => ({ g, m })))
     .sort((a, b) => (a.m.d + a.m.t).localeCompare(b.m.d + b.m.t));
   const recorded = meetings.reduce((count, meeting) => count + Object.keys(meeting.attendance || {}).length, 0);
   const cards = mine.map((g, i) => (

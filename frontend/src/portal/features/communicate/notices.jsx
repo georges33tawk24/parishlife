@@ -10,6 +10,7 @@ import { printSheet } from '../../shared/print.js';
 import { NOTICES, PARISH, EVENTS, venue } from '../../model/data.js';
 import { noticeForm, publishNotice, withdrawNotice } from './notices-dialogs.jsx';
 import { nameOf } from '../../model/names.js';
+import { todayIso, isoDate } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -92,7 +93,7 @@ export function notices() {
         <div className="sidecol">
           <Panel title={L('Upcoming Masses', 'القداديس المقبلة')} tight={true}>
             {nodesOr(
-              EVENTS.filter(m => m.kind === 'mass' && m.d >= new Date().toISOString().slice(0, 10))
+              EVENTS.filter(m => m.kind === 'mass' && m.d >= todayIso())
                 .slice(0, 8)
                 .map((m, i) => (
                   <div key={i} className="listrow u-px-0">
@@ -192,8 +193,8 @@ notices.mount = host => {
           const now = new Date(),
             end = new Date(now);
           end.setDate(now.getDate() + 6);
-          const from = now.toISOString().slice(0, 10),
-            through = end.toISOString().slice(0, 10);
+          const from = isoDate(now),
+            through = isoDate(end);
           const langText = (en, ar) => (isAr() ? ar || en : en || ar);
           const intro = langText(el.querySelector('#bulletin-en').value, el.querySelector('#bulletin-ar').value);
           const intentions = langText(

@@ -14,6 +14,7 @@ import { session } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, ReferenceBox, Fields, openForm, startOfDay, shortDay } from './workspace-forms.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const money = m => (m ? `${m.amount} ${m.currency}` : '—');
 const MODULES = [
@@ -44,7 +45,6 @@ const PARISH_STATUS = {
   Suspended: [L('Suspended', 'معلّقة'), 'danger'],
   Closed: [L('Closed', 'مقفلة'), '']
 };
-const today = () => new Date().toISOString().slice(0, 10);
 
 /* Publishing a plan: name, currency (its decimal places follow), price with a grey example, term, modules as checkboxes. */
 function PlanForm({ done }) {
@@ -167,7 +167,7 @@ function Billing({ parish, archdioceses, operator, plans }) {
           options: MODULES,
           value: MODULES.map(([key]) => key)
         },
-        { name: 'startsAt', label: L('Starts', 'تبدأ'), type: 'date', value: today() },
+        { name: 'startsAt', label: L('Starts', 'تبدأ'), type: 'date', value: todayIso() },
         {
           name: 'endsAt',
           label: L('Ends (optional, empty = no end)', 'تنتهي (اختياري، فارغ = بلا نهاية)'),
@@ -196,7 +196,7 @@ function Billing({ parish, archdioceses, operator, plans }) {
           type: 'select',
           options: plans.map(p => [p.id, `${p.name} · ${money(p.price)} · ${p.termMonths} ${L('months', 'أشهر')}`])
         },
-        { name: 'startsAt', label: L('Coverage starts', 'تبدأ التغطية'), type: 'date', value: today() }
+        { name: 'startsAt', label: L('Coverage starts', 'تبدأ التغطية'), type: 'date', value: todayIso() }
       ],
       save: async v => {
         const inv = await A.createInvoice(parish.id, { planId: v.planId, startsAt: startOfDay(v.startsAt) });
@@ -213,7 +213,7 @@ function Billing({ parish, archdioceses, operator, plans }) {
       label: L('Record cash received', 'تسجيل نقد مستلم'),
       fields: [
         { name: 'amount', label: L('Amount', 'المبلغ'), type: 'number', step: 'any' },
-        { name: 'receivedAt', label: L('Received on', 'تاريخ الاستلام'), type: 'date', value: today() },
+        { name: 'receivedAt', label: L('Received on', 'تاريخ الاستلام'), type: 'date', value: todayIso() },
         { name: 'payerName', label: L('Paid by', 'دافع المبلغ') },
         { name: 'collectedBy', label: L('Collected by', 'جامع المبلغ') },
         { name: 'receiptReference', label: L('Receipt number', 'رقم الإيصال') }

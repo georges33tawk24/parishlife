@@ -13,7 +13,7 @@
    duty for a read, and hides most ministry data behind a duty: office (ministries.manage), leader, or one
    of the leader's duties (attendance, formation, resources, volunteers). So every per-ministry read is
    optional: a refused read leaves that part empty instead of failing the load. */
-import { api, newOperationId, recentCapacities, session } from '../api.js';
+import { api, newOperationId, recentCapacities, session, indexById as byId, sameJSON as same } from '../api.js';
 import { loadNames, nameOf } from '../names.js';
 
 export const keys = ['GROUPS', 'GROUP_DETAIL', 'VOLUNTEERS', 'SIGNUP_SHEETS', 'ATTENDANCE_SERIES'];
@@ -528,8 +528,6 @@ async function loadSheet(root, ministryId, meeting) {
 
 /* ---------- save ---------- */
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const byId = list => new Map((list || []).map(x => [x.id, x]));
 const reasonNote = 'Done in the parish portal.';
 
 /* What the API stores of a group; the portal's other group fields are derived or have no API field. */

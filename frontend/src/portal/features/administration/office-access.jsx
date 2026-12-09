@@ -14,6 +14,7 @@ import * as A from '../../model/modules/administration-api.js';
 import { PermissionPicker, PERMISSION_GROUPS } from './permission-picker.jsx';
 import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, Fields, openForm, startOfDay, shortDay } from './workspace-forms.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 function Holders({ parish }) {
   const { data, error, reload } = useLoad(async () => {
@@ -73,12 +74,7 @@ function Holders({ parish }) {
           />
           <Fields
             fields={[
-              {
-                name: 'startsAt',
-                label: L('Starts', 'يبدأ'),
-                type: 'date',
-                value: new Date().toISOString().slice(0, 10)
-              },
+              { name: 'startsAt', label: L('Starts', 'يبدأ'), type: 'date', value: todayIso() },
               { name: 'endsAt', label: L('Ends (optional)', 'ينتهي (اختياري)'), type: 'date', required: false }
             ]}
           />

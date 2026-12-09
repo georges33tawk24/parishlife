@@ -13,7 +13,8 @@ import { persist, hydrate } from '../../model/persist.js';
 import { openPerson } from '../../model/modules/people-workflows.js';
 import { savePhoto, removePhoto } from '../../model/modules/people.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
-import { nameOf, ok, refresh, today, val } from '../../shared/dialog-helpers.jsx';
+import { nameOf, ok, refresh, val } from '../../shared/dialog-helpers.jsx';
+import { todayIso } from '../../../lib/dates.js';
 import {
   BirthDateField,
   NameFields,
@@ -209,7 +210,7 @@ export function archivePeople(ids) {
   if (!moved.length) return;
   moved.forEach(([, p]) => {
     D.PEOPLE.splice(D.PEOPLE.indexOf(p), 1);
-    Object.assign(p, { archived: today, archivedBy: me()?.id || 'p17' });
+    Object.assign(p, { archived: todayIso(), archivedBy: me()?.id || null });
     D.ARCHIVED.unshift(p);
   });
   refresh();

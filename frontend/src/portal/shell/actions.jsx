@@ -59,6 +59,8 @@ import * as CR from '../shared/record-editor.jsx';
 import { setFieldValue } from '../ui/components.jsx';
 import { backupJSON, persist } from '../model/persist.js';
 import { session } from '../model/api.js';
+import { todayIso } from '../../lib/dates.js';
+import { ok } from '../shared/dialog-helpers.jsx';
 
 const L = (en, ar) => t(en, ar);
 
@@ -110,7 +112,7 @@ function exportNearest(btn) {
     );
     return;
   }
-  const name = `parishlife-${S.route.replace(/\//g, '-')}-2026-10-04.csv`;
+  const name = `parishlife-${S.route.replace(/\//g, '-')}-${todayIso()}.csv`;
   download(name, csv(rows));
   toast(L('Exported', 'تمّ التصدير'), `${name} · ${rows.length - 1} ${L('rows', 'صفاً')}`, 'success');
 }
@@ -126,8 +128,6 @@ const stamp = () => {
     z = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
 };
-
-const ok = (title, body = '', opts) => toast(title, body, 'success', opts);
 
 /* ---------- the verbs ---------- */
 export const VERBS = {
@@ -399,7 +399,7 @@ export const VERBS = {
     );
   },
   'data-export': () => {
-    download(`parishlife-snapshot-${new Date().toISOString().slice(0, 10)}.json`, backupJSON(), 'application/json');
+    download(`parishlife-snapshot-${todayIso()}.json`, backupJSON(), 'application/json');
     ok(
       L('Data snapshot downloaded', 'نُزّلت صورة البيانات'),
       L(

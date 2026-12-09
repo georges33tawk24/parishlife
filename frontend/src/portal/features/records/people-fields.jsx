@@ -12,7 +12,8 @@ import { t } from '../../../lib/i18n.js';
 import { suggestInto } from '../../../lib/name-spelling.js';
 import { PEOPLE } from '../../model/data.js';
 import * as C from '../../ui/components.jsx';
-import { COUNTRIES, formatPhone, lebaneseKind, phoneProblem, splitPhone } from '../../ui/phone-input.jsx';
+import { COUNTRIES, formatPhone, lebaneseKind, phoneProblem, splitPhone, digitsOf } from '../../ui/phone-input.jsx';
+import { todayIso, pad } from '../../../lib/dates.js';
 
 /* ---------- names ---------- */
 const LATIN = /[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ̀-ͯ]/u;
@@ -117,7 +118,6 @@ export function readNames(el, { requireArabic = false } = {}) {
 }
 
 /* ---------- phones ---------- */
-const digitsOf = text => String(text || '').replace(/\D/g, '');
 
 const rowFrom = stored => {
   const { country, number } = splitPhone(stored.number);
@@ -262,14 +262,9 @@ export function readPhones(el) {
 export const phonesText = (phones = []) => (phones.length ? phones.map(p => formatPhone(p.number)).join(' · ') : '—');
 
 /* ---------- date of birth ---------- */
-const pad = n => String(n).padStart(2, '0');
 export const isoToDmy = iso => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
-};
-const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 /* A typed dd/mm/yyyy (or d-m-yyyy, d.m.yyyy, or yyyy-mm-dd) → { iso, problem }; empty gives { iso: '' }. */

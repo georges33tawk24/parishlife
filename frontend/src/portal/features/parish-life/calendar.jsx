@@ -22,10 +22,9 @@ import { confirmAndPublish, defaultZone, wantRange } from '../../model/modules/c
 import { act, draftRegistration, WINDOW_AFTER } from '../../model/modules/registrations.js';
 import { selectRegistration } from '../../model/event-workflows.js';
 import { eventStep } from './calendar-dialogs.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
-
-const today = () => new Date().toLocaleDateString('sv-SE');
 
 /* The API's audiences. A private event shows other people only as "Busy". */
 const AUDIENCES = () => [
@@ -386,7 +385,7 @@ function eventForm(pre) {
             ))}
           </Select>
         </div>{' '}
-        <C.Field label={L('Date', 'التاريخ')} type="date" req={true} value={pre?.d || today()} id="ev_d" />{' '}
+        <C.Field label={L('Date', 'التاريخ')} type="date" req={true} value={pre?.d || todayIso()} id="ev_d" />{' '}
         <C.Field label={L('From', 'من')} type="time" value={pre?.t || '12:00'} id="ev_from" />{' '}
         <C.Field label={L('To', 'إلى')} type="time" value={pre?.to || '14:00'} id="ev_to" />{' '}
         <C.Field

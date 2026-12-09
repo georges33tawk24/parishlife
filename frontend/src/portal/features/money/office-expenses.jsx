@@ -13,10 +13,9 @@ import { PageHead, Table, DocTable, Empty, Icon, Pill, openDrawer, closeOverlays
 import * as C from '../../ui/components.jsx';
 import { printSheet } from '../../shared/print.js';
 import { needAll } from '../../shared/dialogs.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
-
-const today = () => new Date().toLocaleDateString('sv-SE');
 
 const money = (value, currency) =>
   `${new Intl.NumberFormat(isAr() ? 'ar-LB' : 'en-US', {
@@ -53,7 +52,7 @@ function totals(month, currency) {
 export function officeExpenses() {
   if (!is('secretary', 'priest', 'treasurer') && !can('finance.read'))
     return <Empty glyph="shield" title={L('Office access required', 'صلاحية المكتب مطلوبة')} body="" />;
-  const month = S.ui.officeMonth || today().slice(0, 7),
+  const month = S.ui.officeMonth || todayIso().slice(0, 7),
     currency = S.ui.officeCurrency || 'USD',
     filter = S.ui.officeKind || 'all',
     query = (S.ui.officeQuery || '').toLocaleLowerCase();
@@ -225,7 +224,8 @@ function entryForm(record = null, kind = 'expense') {
   kind = record?.kind || kind;
   const currency = record?.currency || S.ui.officeCurrency || 'USD';
   const date =
-    record?.date || (S.ui.officeMonth && S.ui.officeMonth !== today().slice(0, 7) ? S.ui.officeMonth + '-01' : today());
+    record?.date ||
+    (S.ui.officeMonth && S.ui.officeMonth !== todayIso().slice(0, 7) ? S.ui.officeMonth + '-01' : todayIso());
   const label = {
     expense: [
       L('Supplier / payee', 'المورّد / المستفيد'),
@@ -483,7 +483,7 @@ function printEntry(row) {
 }
 
 function printMonth() {
-  const month = S.ui.officeMonth || today().slice(0, 7),
+  const month = S.ui.officeMonth || todayIso().slice(0, 7),
     currency = S.ui.officeCurrency || 'USD',
     s = totals(month, currency),
     rows = monthRows(month, currency).reverse();
@@ -571,5 +571,5 @@ officeExpenses.mount = host => {
   host.querySelector('[data-office-print-month]')?.addEventListener('click', printMonth);
   host
     .querySelector('[data-office-close]')
-    ?.addEventListener('click', () => A.officeCloseMonth(S.ui.officeMonth || today().slice(0, 7)));
+    ?.addEventListener('click', () => A.officeCloseMonth(S.ui.officeMonth || todayIso().slice(0, 7)));
 };

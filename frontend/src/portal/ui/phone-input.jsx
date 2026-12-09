@@ -29,7 +29,7 @@ export const COUNTRIES = [
   ['XX', '', 'Other country (type the code)', 'بلد آخر (اكتب الرمز)', null]
 ];
 
-const digitsOf = text => String(text || '').replace(/\D/g, '');
+export const digitsOf = text => String(text || '').replace(/\D/g, '');
 
 /* A stored "+961 71 821 056" back into its country and national number; anything unknown stays as typed under Lebanon. */
 export function splitPhone(stored) {

@@ -17,6 +17,7 @@ import { planAction } from '../../model/modules/calendar.js';
 import { requestRequirements, RequestDocuments } from '../records/request-documents.jsx';
 import { nameOf, ok, refresh, val } from '../../shared/dialog-helpers.jsx';
 import { need } from '../../shared/dialogs.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -59,7 +60,7 @@ export function svcTemplateUse(i) {
 
 /* A plan belongs to an event, so it is made for one of the calendar's upcoming events. */
 export function servicePlanNew(templateId = '') {
-  const today = new Date().toLocaleDateString('sv-SE');
+  const today = todayIso();
   const taken = new Set(allPlans().map(p => p.eventId));
   const events = D.EVENTS.filter(e => !e.redacted && e.status !== 'Cancelled' && e.d >= today && !taken.has(e.id));
   const templates = D.SERVICE_TEMPLATES.filter(x => x.apiStatus === 'Approved');
@@ -609,7 +610,7 @@ export function svcRequestOpen(id) {
             label={L('Actual celebration date', 'تاريخ الاحتفال الفعلي')}
             id="sr_actual"
             type="date"
-            value={new Date().toLocaleDateString('sv-SE')}
+            value={todayIso()}
           />
         ) : (
           ''
@@ -666,7 +667,7 @@ export function svcRequestOpen(id) {
         if (!next) return;
         if (next === 'celebrated') {
           const actual = val(el, '#sr_actual'),
-            todayKey = new Date().toLocaleDateString('sv-SE');
+            todayKey = todayIso();
           if (!actual || actual > todayKey)
             return toast(
               L('Enter the actual date, today or earlier', 'أدخل التاريخ الفعلي، اليوم أو قبله'),

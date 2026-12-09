@@ -27,6 +27,7 @@ import { api, actingHeaders, parishAPI, session, newOperationId, connectionMessa
 import { hydrate } from '../persist.js';
 import { loadNames, nameOf } from '../names.js';
 import * as D from '../data.js';
+import { isoDate } from '../../../lib/dates.js';
 
 export const keys = ['SACRAMENTS', 'ANNIVERSARIES'];
 export const routes = ['sacraments', 'certificate'];
@@ -70,7 +71,6 @@ const CERTIFICATE_STATUS = {
 
 /* ---------- instants: UTC in the API, the office's clock on screen ---------- */
 const two = n => String(n).padStart(2, '0');
-export const localDate = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const localTime = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
 const instant = iso => {
   const d = iso ? new Date(iso) : null;
@@ -111,7 +111,7 @@ function toSacrament(row) {
     officialNumber: x.officialNumber || '',
     person: x.subjectPersonId,
     requestId: x.requestId || '',
-    date: at ? localDate(at) : isoDay(x.tentativeDate),
+    date: at ? isoDate(at) : isoDay(x.tentativeDate),
     time: at ? localTime(at) : '',
     requestedDate: isoDay(x.tentativeDate),
     requestNotes: facts.requestNotes || '',
@@ -232,7 +232,7 @@ function toCertificate(row) {
     person: x.subjectPersonId,
     requestId: x.requestId || '',
     sourceRecordId: x.sourceRecordId || '',
-    date: requested ? localDate(requested) : '',
+    date: requested ? isoDate(requested) : '',
     requestedAt: x.createdAt || '',
     requestedBy: named(x.createdBy),
     celebrant: null,
@@ -292,7 +292,7 @@ export async function load(parish, d) {
   requirementSets = [];
   if (!parish.roles?.includes('priest') && !parish.capabilities?.includes('sacraments.record')) return;
   const base = `parishes/${encodeURIComponent(parish.id)}`;
-  const today = localDate(new Date());
+  const today = isoDate(new Date());
   namesParish = parish.id;
   const [registers, certificates, corrections, anniversaries, sets] = await Promise.all([
     Promise.all(KINDS.map(([name]) => everything(`${base}/sacraments?sacrament=${name}&size=100`).catch(allowed))),
@@ -366,7 +366,7 @@ export function docRecord(s) {
     kind: s.certificateOf,
     person: s.person,
     reg: s.officialNumber || s.reg,
-    date: at ? localDate(at) : '',
+    date: at ? isoDate(at) : '',
     time: at ? localTime(at) : '',
     celebrant: null,
     celebrantName: f.celebrantName || '',

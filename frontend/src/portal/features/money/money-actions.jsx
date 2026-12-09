@@ -16,9 +16,9 @@ import { hydrate } from '../../model/persist.js';
 import * as D from '../../model/data.js';
 import * as F from '../../model/modules/finance.js';
 import { fmt, fundName } from './money-shared.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
-const today = () => new Date().toLocaleDateString('sv-SE');
 const parish = () => session.parishes.find(p => p.id === session.parishId);
 
 /* Runs an API call from a dialog button, then reloads what the API now holds. */
@@ -120,7 +120,7 @@ export function openSessionDialog() {
         req: true,
         help: L('For example: Sunday Mass collection.', 'مثلاً: جمع قدّاس الأحد.')
       },
-      { id: 'date', label: L('Collected on', 'تاريخ الجمع'), type: 'date', value: today(), req: true }
+      { id: 'date', label: L('Collected on', 'تاريخ الجمع'), type: 'date', value: todayIso(), req: true }
     ],
     cta: L('Open session', 'فتح الجلسة'),
     onSubmit: v => F.openSession(parish(), { source: v.source, collectedOn: v.date }),
@@ -324,7 +324,7 @@ export function expenseDecision(id, action) {
       ...(needsReason ? [{ id: 'reason', label: L('Reason', 'السبب'), type: 'textarea', req: true }] : []),
       ...(paying
         ? [
-            { id: 'paidOn', label: L('Paid on', 'تاريخ الدفع'), type: 'date', value: today(), req: true },
+            { id: 'paidOn', label: L('Paid on', 'تاريخ الدفع'), type: 'date', value: todayIso(), req: true },
             { id: 'ref', label: L('Payment reference', 'مرجع الدفع'), req: true }
           ]
         : [])
@@ -499,7 +499,9 @@ export function officeDeleteDialog(row) {
     ),
     fields: [
       { id: 'reason', label: L('Reason', 'السبب'), type: 'textarea', req: true },
-      ...(reverse ? [{ id: 'on', label: L('Reversal date', 'تاريخ القيد العكسي'), type: 'date', value: today() }] : [])
+      ...(reverse
+        ? [{ id: 'on', label: L('Reversal date', 'تاريخ القيد العكسي'), type: 'date', value: todayIso() }]
+        : [])
     ],
     cta: reverse ? L('Reverse', 'عكس') : L('Remove', 'إزالة'),
     danger: true,
@@ -546,7 +548,7 @@ export function rateDialog() {
       { id: 'base', label: L('One unit of', 'وحدة واحدة من'), type: 'select', value: 'USD', options: CURRENCIES },
       { id: 'quote', label: L('Is worth, in', 'تساوي، بعملة'), type: 'select', value: 'LBP', options: CURRENCIES },
       { id: 'rate', label: L('Rate', 'السعر'), type: 'number', req: true },
-      { id: 'on', label: L('Applied on', 'تاريخ السريان'), type: 'date', value: today(), req: true },
+      { id: 'on', label: L('Applied on', 'تاريخ السريان'), type: 'date', value: todayIso(), req: true },
       {
         id: 'source',
         label: L('Source', 'المصدر'),
@@ -656,7 +658,7 @@ export function recurringDialog(id) {
         value: gift?.method || 'Cash',
         options: METHODS()
       },
-      { id: 'starts', label: L('Starts', 'يبدأ'), type: 'date', value: gift?.starts || today(), req: true },
+      { id: 'starts', label: L('Starts', 'يبدأ'), type: 'date', value: gift?.starts || todayIso(), req: true },
       { id: 'ends', label: L('Ends (optional)', 'ينتهي (اختياري)'), type: 'date', value: gift?.ends || '' },
       { id: 'note', label: L('Note (optional)', 'ملاحظة (اختياري)'), type: 'textarea', value: gift?.note || '' }
     ],

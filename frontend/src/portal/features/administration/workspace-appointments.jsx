@@ -18,6 +18,7 @@ import { PRIEST_DUTY_GROUPS, ARCHDIOCESE_DUTY_GROUPS } from './permission-picker
 import { AccountSearch, EvidenceField, evidenceBody, pickedAccount } from './appointment-fields.jsx';
 import { OfficeAccess } from './office-access.jsx';
 import { showStaffInviteLink } from './staff-invite-link.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const yesNo = [
   ['true', L('Accept', 'قبول')],
@@ -45,7 +46,6 @@ const EVIDENCE = {
   Both: L('Verbally and by a document', 'شفهياً وبوثيقة')
 };
 const own = a => !!session.user?.id && bareId(a.accountId) === bareId(session.user.id);
-const today = () => new Date().toISOString().slice(0, 10);
 
 /* What the appointment rests on, with a link to the private document for those who may open it. */
 const evidenceLine = (archdioceseId, a) =>
@@ -138,7 +138,7 @@ function List({ archdioceseId, parishId, canInvite }) {
                   'ما لا يحقّ لهذا الشخص فعله. المهام غير المختارة لا تُعطى أصلاً.'
                 )
               },
-              { name: 'startsAt', label: L('Starts', 'يبدأ'), type: 'date', value: today() },
+              { name: 'startsAt', label: L('Starts', 'يبدأ'), type: 'date', value: todayIso() },
               { name: 'endsAt', label: L('Ends (optional)', 'ينتهي (اختياري)'), type: 'date', required: false },
               ...(parishId
                 ? [{ name: 'isHead', label: L('Head priest of this parish', 'كاهن رئيسي لهذه الرعية'), type: 'check' }]
@@ -226,7 +226,12 @@ function List({ archdioceseId, parishId, canInvite }) {
         >
           <Fields
             fields={[
-              { name: 'date', label: ending ? L('Ends', 'تنتهي') : L('Starts', 'تبدأ'), type: 'date', value: today() },
+              {
+                name: 'date',
+                label: ending ? L('Ends', 'تنتهي') : L('Starts', 'تبدأ'),
+                type: 'date',
+                value: todayIso()
+              },
               ...(ending
                 ? []
                 : [{ name: 'endsAt', label: L('Ends (optional)', 'تنتهي (اختياري)'), type: 'date', required: false }]),
@@ -367,7 +372,7 @@ function Bishop({ archdioceseId, operator }) {
           <AccountSearch archdioceseId={archdioceseId} label={L('Nominee', 'المرشّح')} />
           <Fields
             fields={[
-              { name: 'startsAt', label: L('Starts', 'يبدأ'), type: 'date', value: today() },
+              { name: 'startsAt', label: L('Starts', 'يبدأ'), type: 'date', value: todayIso() },
               { name: 'endsAt', label: L('Ends (optional)', 'ينتهي (اختياري)'), type: 'date', required: false }
             ]}
           />

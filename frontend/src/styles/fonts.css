@@ -1,0 +1,5 @@
+/* The web fonts more than one page shares, declared once: Noto Sans Arabic (regular, and bold for weights 600 to 900) and
+   Marcellus. Each page sheet in pages/ imports this file first; the font files are served from /assets/fonts. */
+@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Bold.woff2") format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"Marcellus";src:url("/assets/fonts/marcellus-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:swap}

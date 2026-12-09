@@ -11,7 +11,7 @@
    has two-factor, a current authenticator code: `proof` turns the form's { password, code } into those fields.
    Several of those routes sign the account out afterwards (the result says RequiresSignIn); the screens then send
    the person back to sign-in. Secrets typed here go straight into the request and are not kept. */
-import { api, newOperationId } from './api.js';
+import { api, newOperationId, turnstileHeaders } from './api.js';
 
 /* ---------- what this deployment offers (GET auth/capabilities, anonymous) ---------- */
 let known = null;
@@ -29,12 +29,11 @@ export const featuresOf = c => ({
   external: (c?.externalProviders || []).filter(p => p.available).map(p => p.provider)
 });
 
-const checked = turnstile => (turnstile ? { 'X-Turnstile-Token': turnstile } : {});
 const proof = ({ password, code } = {}) => ({ currentPassword: password, ...(code ? { currentCode: code } : {}) });
 
 /* ---------- email verification by code (anonymous) ---------- */
 export const requestVerificationCode = (email, turnstile) =>
-  api('auth/contact-verification', 'POST', { email }, checked(turnstile));
+  api('auth/contact-verification', 'POST', { email }, turnstileHeaders(turnstile));
 export const confirmVerificationCode = (email, code) =>
   api('auth/contact-verification/confirm', 'POST', { email, code: String(code || '').replace(/\s+/g, '') });
 

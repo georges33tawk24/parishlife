@@ -23,9 +23,10 @@ import {
   applyDiscount,
   pickupCode
 } from '../../model/modules/registrations.js';
+import { todayIso } from '../../../lib/dates.js';
+import { warn } from '../../shared/dialog-helpers.jsx';
 
 const L = (en, ar) => t(en, ar);
-const today = () => new Date().toLocaleDateString('sv-SE');
 
 export const registrationMoney = (value, form) => {
   const digits = form?.precision ?? 2;
@@ -219,9 +220,8 @@ export function ask({ title, sub, rows, cta, onGo }) {
 }
 
 const get = (el, sel) => (el.querySelector(sel)?.value || '').trim();
-const warn = (title, body = '') => toast(title, body, 'warning');
 const instant = date =>
-  !date || date === today() ? new Date().toISOString() : new Date(`${date}T12:00:00Z`).toISOString();
+  !date || date === todayIso() ? new Date().toISOString() : new Date(`${date}T12:00:00Z`).toISOString();
 
 /* Seat decisions need a reason; an offer also needs the time it stays open (before the event). */
 export function decideDialog(row, action, form) {
@@ -316,8 +316,8 @@ export function receiptDialog(row, form) {
         label={L('Date received', 'تاريخ الاستلام')}
         id="rc-date"
         type="date"
-        value={today()}
-        max={today()}
+        value={todayIso()}
+        max={todayIso()}
       />,
       <div className="formrow" key="m">
         <label className="label" htmlFor="rc-method">

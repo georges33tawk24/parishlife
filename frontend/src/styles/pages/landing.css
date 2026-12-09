@@ -1,3 +1,4 @@
 /* The product page's styles, in the order the cascade expects (see public.css). */
+@import '../fonts.css';
 @import '../parishlife.css';
 @import '../landing.css';

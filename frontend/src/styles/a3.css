@@ -6,8 +6,6 @@
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-ext-wght-normal.woff2") format("woff2");font-weight:200 900;font-style:normal;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-wght-italic.woff2") format("woff2");font-weight:200 900;font-style:italic;font-display:swap}
-@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Bold.woff2") format("woff2");font-weight:600 900;font-display:swap}
 
 :root{--ink:#221A14;--muted:#4A3E33;--wine:#7A1F2E;--wine-d:#5A1521;--crimson:#9E1B2C;--crimson-d:#7E1523;--walnut:#4A2E1F;--gold:#C9A24D;--gold-cream:#F0D79B;--cream:#F6EAD7;--cream-2:#E3D3BA;--night:#2E0F15;--card:#FBF6EC;--card-line:#E7D9BE;--line:#E2D2B4;--line-2:#CDBB98;--field-line:#7D6F60;--panel:#FFFDF8;--hover:#F1E6D2;--rose:#FBEBEC;--rose-line:#EFCFD3;
   --serif:"Source Serif 4",Georgia,"Times New Roman",serif;--sans:"Source Sans 3","Segoe UI",system-ui,sans-serif;--arabic:"Noto Sans Arabic","Source Sans 3",system-ui,sans-serif;--header:88px}

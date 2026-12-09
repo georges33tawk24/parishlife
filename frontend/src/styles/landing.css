@@ -333,11 +333,8 @@
    The product page in ParishLife's own world: night, gilt and Marcellus, as on
    the public site and sign-in. The app window keeps the portal's own colours.
    ========================================================================== */
-@font-face{font-family:"Marcellus";src:url("/assets/fonts/marcellus-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2-variations");font-weight:200 900;font-display:swap}
 @font-face{font-family:"Amiri";src:url("/assets/fonts/amiri-arabic-700-normal.woff2") format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Noto Sans Arabic";src:url("/assets/fonts/NotoSansArabic-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
 
 :root{
   --night:#0E1A31;--night-deep:#08101F;--gilt:#D7A548;--gilt-hi:#F1C77A;--gilt-ink:#80601C;

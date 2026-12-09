@@ -6,9 +6,7 @@ import { Fragment, useEffect } from 'react';
 import { t, isAr } from '../../lib/i18n.js';
 import { Paged, openDrawer } from './ui.jsx';
 import { useRedraw } from '../shell/version.js';
-
-const dayKey = date =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+import { isoDate as dayKey } from '../../lib/dates.js';
 
 const SHOWN = 3; // events a month day shows; with more, it shows one fewer and "+N more"
 

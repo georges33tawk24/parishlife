@@ -11,10 +11,9 @@ import { printSheet } from '../../shared/print.js';
 import { download } from '../../shell/actions.jsx';
 import { PARISH, FEASTS } from '../../model/data.js';
 import { defaultZone, downloadSchedule, loadSchedule, localParts } from '../../model/modules/calendar.js';
+import { pad } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
-
-const pad = n => String(n).padStart(2, '0');
 
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 

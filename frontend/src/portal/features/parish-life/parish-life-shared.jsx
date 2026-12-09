@@ -6,8 +6,7 @@ import * as CR from '../../shared/record-editor.jsx';
 import { attendanceValue } from '../../model/planning.js';
 import { person } from '../../model/data.js';
 
-export const iso = d =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export { isoDate as iso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 

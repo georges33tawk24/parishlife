@@ -15,6 +15,7 @@ import { saveBlob, fileName } from '../../shared/print.js';
 import { HOUSEHOLDS, person } from '../../model/data.js';
 import { label, relLabel } from './people-shared.jsx';
 import { familyTree } from './family-tree.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 /* The roles a member can hold in a household: the relationship labels without guardian (guardianship is a
    recorded relationship with evidence, never a household label). */
@@ -63,7 +64,7 @@ export function exportHouseholds(ids) {
     return '"' + (/^[=+@\-\t\r]/.test(s) ? "'" + s : s).replaceAll('"', '""') + '"';
   };
   saveBlob(
-    fileName(selected.length === 1 ? selected[0].name : 'households', new Date().toLocaleDateString('sv-SE')) + '.csv',
+    fileName(selected.length === 1 ? selected[0].name : 'households', todayIso()) + '.csv',
     new Blob(['\uFEFF' + [headings, ...rows].map(row => row.map(cell).join(',')).join('\r\n')], {
       type: 'text/csv;charset=utf-8'
     })

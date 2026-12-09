@@ -7,7 +7,7 @@
 import { Select } from '../../ui/components.jsx';
 import { t, fmtDate } from '../../../lib/i18n.js';
 import { session } from '../../model/api.js';
-import { toast, openDrawer, openModal, closeOverlays, openMenu } from '../../ui/ui.jsx';
+import { openDrawer, openModal, closeOverlays, openMenu } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import { loadFailures } from '../../model/persist.js';
 import {
@@ -22,10 +22,9 @@ import {
 } from '../../model/modules/registrations.js';
 import { participantForm, FIELD_TYPES, fieldTypeLabel } from './registration-forms.jsx';
 import { selectedRegistration, selectRegistration } from '../../model/event-workflows.js';
-import { ok, refresh, val } from '../../shared/dialog-helpers.jsx';
+import { ok, refresh, val, warn } from '../../shared/dialog-helpers.jsx';
 
 const L = (en, ar) => t(en, ar);
-const warn = (title, body = '', opts) => toast(title, body, 'warning', opts);
 const number = (el, sel) => {
   const v = val(el, sel);
   return v === '' ? null : Number(v);

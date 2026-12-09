@@ -17,7 +17,7 @@
    not send), as `public.html#track=<parishId>.<requestId>.<token>`. The API needs the parish and the request
    as well as the token, so the link carries all three. When the platform has Turnstile on, the bot-check
    token goes in X-Turnstile-Token. */
-import { api, newOperationId } from './api.js';
+import { api, newOperationId, turnstileHeaders } from './api.js';
 import { multipart } from './modules/requests.js';
 
 const TRACKING = 'X-ParishLife-Tracking';
@@ -60,13 +60,12 @@ export function parseTracking(value) {
     : null;
 }
 
-const checked = turnstile => (turnstile ? { 'X-Turnstile-Token': turnstile } : {});
 const tracking = token => ({ [TRACKING]: token });
 
 /* body: { kind, summary, details, requesterName, requesterContact, subjectDescription, relationship, authorityBasis, preferredDates }
    → { reference, requestId, trackingToken } */
 export const guestSubmit = (parishId, body, turnstile) =>
-  api(path(parishId), 'POST', { operationId: newOperationId(), ...body }, checked(turnstile));
+  api(path(parishId), 'POST', { operationId: newOperationId(), ...body }, turnstileHeaders(turnstile));
 
 export const guestCase = ({ parishId, requestId, token }) =>
   api(path(parishId, requestId), 'GET', undefined, tracking(token));

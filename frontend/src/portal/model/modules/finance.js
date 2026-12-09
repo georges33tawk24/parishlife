@@ -13,8 +13,9 @@
    the priest or a grant with finance.read; each action also needs its own capability (finance.enter,
    finance.post, finance.approve), which the API checks. A 403 leaves a collection empty. Actor ids are
    shown as names through model/names.js. */
-import { api, newOperationId, bareId } from '../api.js';
+import { api, newOperationId, bareId, indexById as byId, sameJSON } from '../api.js';
 import { loadNames } from '../names.js';
+import { todayIso } from '../../../lib/dates.js';
 
 export const keys = [
   'RATE',
@@ -547,8 +548,6 @@ export async function load(parish, d) {
 }
 
 /* ---------- save: what a diff can say ---------- */
-const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const byId = list => new Map((list || []).map(x => [x.id, x]));
 /* the fields the API stores; derived ones (usd, totals, balances) are ignored when comparing */
 const core = (x, fields) => Object.fromEntries(fields.map(f => [f, x?.[f] ?? null]));
 const FIELDS = {
@@ -580,7 +579,6 @@ function changes(before, now, fields) {
   };
 }
 
-const todayDate = () => new Date().toLocaleDateString('sv-SE');
 const money = (v, label) => {
   const n = Number(v);
   if (!(n > 0)) throw new Error(`${label} needs an amount above zero.`);
@@ -647,7 +645,7 @@ export async function save(before, now, parish) {
     purpose: String(c.purpose || '').trim(),
     purposeAr: optional(c.purposeAr),
     fundId: c.fund,
-    startsOn: isDate(c.starts) ? c.starts : todayDate(),
+    startsOn: isDate(c.starts) ? c.starts : todayIso(),
     endsOn: isDate(c.ends) ? c.ends : null,
     targets: c.targets
   });
@@ -680,7 +678,7 @@ export async function save(before, now, parish) {
       amount: money(p.pledged, 'A pledge'),
       currency: p.currency || 'USD',
       schedule: optional(p.schedule),
-      startsOn: isDate(p.starts) ? p.starts : todayDate(),
+      startsOn: isDate(p.starts) ? p.starts : todayIso(),
       endsOn: isDate(p.ends) ? p.ends : null
     });
     saved = true;
@@ -693,7 +691,7 @@ export async function save(before, now, parish) {
     descriptionAr: optional(x.descriptionAr),
     fundId: x.fund,
     payee: String(x.payee || '').trim(),
-    incurredOn: isDate(x.d) ? x.d : todayDate(),
+    incurredOn: isDate(x.d) ? x.d : todayIso(),
     amount: money(x.amount ?? x.usd, 'An expense'),
     currency: x.currency || 'USD',
     evidenceReference: optional(x.evidence),
@@ -725,7 +723,7 @@ export async function save(before, now, parish) {
         operationId: newOperationId(),
         currency: e.currency,
         amount: Number(e.amount),
-        effectiveOn: isDate(e.date) ? e.date : todayDate(),
+        effectiveOn: isDate(e.date) ? e.date : todayIso(),
         provenance: String(e.notes || '').trim()
       });
     } else await api(`${base(parish)}/office-ledger/entries`, 'POST', officeBody(e));
@@ -764,7 +762,7 @@ export async function save(before, now, parish) {
 const officeBody = e => ({
   operationId: newOperationId(),
   kind: e.kind === 'expense' ? 'Purchase' : 'Allowance',
-  occurredOn: isDate(e.date) ? e.date : todayDate(),
+  occurredOn: isDate(e.date) ? e.date : todayIso(),
   amount: money(e.amount, 'An entry'),
   currency: e.currency,
   description: String(e.description || '').trim(),
@@ -784,7 +782,7 @@ export async function openSession(parish, { source, collectedOn }) {
   const session = await api(fin(parish, 'sessions'), 'POST', {
     operationId: newOperationId(),
     source: String(source || '').trim(),
-    collectedOn: isDate(collectedOn) ? collectedOn : todayDate()
+    collectedOn: isDate(collectedOn) ? collectedOn : todayIso()
   });
   rememberSession(parish, session.id);
   return session;
@@ -908,7 +906,7 @@ export const saveRecurring = (parish, value, existing) =>
     currency: value.currency || 'USD',
     frequency: value.frequency || 'Monthly',
     method: value.method || 'Cash',
-    startsOn: isDate(value.starts) ? value.starts : todayDate(),
+    startsOn: isDate(value.starts) ? value.starts : todayIso(),
     endsOn: isDate(value.ends) ? value.ends : null,
     note: optional(value.note)
   });

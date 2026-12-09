@@ -13,8 +13,18 @@
    What the API does not have stays empty or unsaved, and is listed in docs/frontend-modules/calendar.md:
    rooms on events, RSVP counts, capacity, tasks, the volunteer rota and swaps, setlists of their own,
    personal annotations on hymns, and choosing plan coordinators or item assignees. */
-import { api, actingHeaders, parishAPI, newOperationId, session, bareId } from '../api.js';
+import {
+  api,
+  actingHeaders,
+  parishAPI,
+  newOperationId,
+  session,
+  bareId,
+  indexById as byId,
+  sameJSON as same
+} from '../api.js';
 import { loadNames, nameOf } from '../names.js';
+import { pad } from '../../../lib/dates.js';
 
 export const keys = [
   'EVENTS',
@@ -32,7 +42,6 @@ export const keys = [
 ];
 export const routes = ['calendar', 'services', 'music'];
 
-const pad = n => String(n).padStart(2, '0');
 const DAY = 86400000;
 const enc = encodeURIComponent;
 
@@ -686,9 +695,6 @@ export async function load(parish, d) {
 }
 
 /* ---------- save ---------- */
-
-const byId = list => new Map((list || []).map(x => [x.id, x]));
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /* The fields of an event the API stores; everything else on the object is display. */
 const eventFields = e => [

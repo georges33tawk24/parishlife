@@ -14,6 +14,7 @@ import { DrawerForm } from '../../ui/forms.jsx';
 import * as A from '../../model/modules/administration-api.js';
 import { useLoad } from './use-load.js';
 import { Trend, Bars, DataTable, number, shortDate, useChartTips } from './insight-charts.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -38,7 +39,6 @@ const STAGES = {
 };
 const word = (map, key) => L(...(map[key] || [key, key]));
 
-const iso = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 const days = (from, to) => {
   const out = [];
   for (
@@ -51,8 +51,8 @@ const days = (from, to) => {
 };
 
 export function Visits() {
-  const [from, setFrom] = useState(iso(-30)),
-    [to, setTo] = useState(iso());
+  const [from, setFrom] = useState(todayIso(-30)),
+    [to, setTo] = useState(todayIso());
   const box = useRef(null);
   const { data, error, loading } = useLoad(() => A.platformInsights(from, to), [from, to]);
   useChartTips(box);
@@ -308,7 +308,7 @@ export function Crm() {
           Number(!!b.trackingStatus) - Number(!!a.trackingStatus) || String(a.name).localeCompare(String(b.name))
       );
   }, []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const due = r => r.followUpAt && r.followUpAt.slice(0, 10) <= today;
   const shown = (data || []).filter(
     r =>

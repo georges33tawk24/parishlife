@@ -32,29 +32,25 @@ const H = (en, ar) => ['h', en, ar];
 const L = id => ['l', id];
 
 export const ROLES = {
-  finance_view: { en: 'Finance viewer', ar: 'مشاهد المالية', who: null, nav: [L('giving'), L('finance')] },
+  finance_view: { en: 'Finance viewer', ar: 'مشاهد المالية', nav: [L('giving'), L('finance')] },
   super_admin: {
     en: 'Super Admin',
     ar: 'المشرف العام',
-    who: null,
     nav: [L('workspace'), L('people'), L('households'), L('calendar'), L('groups'), L('finance'), L('settings')]
   },
   diocesan_admin: {
     en: 'Archdiocese Admin',
     ar: 'مدير الأبرشية',
-    who: null,
     nav: [L('workspace'), L('people'), L('households'), L('calendar'), L('groups'), L('settings')]
   },
   parish_admin: {
     en: 'Parish Admin',
     ar: 'مدير الرعية',
-    who: null,
     nav: [L('workspace'), L('people'), L('households'), L('calendar'), L('groups'), L('settings')]
   },
   member: {
     en: 'User',
     ar: 'مستخدم',
-    who: null,
     noteEn: 'Your ministries, meetings and personal parish life.',
     noteAr: 'خدماتك واجتماعاتك وحياتك الرعوية.',
     nav: [
@@ -77,7 +73,6 @@ export const ROLES = {
   bishop: {
     en: 'Bishop',
     ar: 'المطران',
-    who: null,
     noteEn: 'Manage the parishes and appointments in your diocese.',
     noteAr: 'إدارة رعايا أبرشيتك وتعييناتها.',
     nav: [L('oversight'), H('Eparchy', 'الأبرشية'), L('bishopeparchy'), L('bishopmap')]
@@ -85,7 +80,6 @@ export const ROLES = {
   priest: {
     en: 'Parish priest',
     ar: 'كاهن الرعية',
-    who: 'p17',
     noteEn: 'Access to assigned parishes, including pastoral notes and certificate approval.',
     noteAr: 'صلاحية للرعايا المعيّنة، بما فيها الملاحظات الرعوية واعتماد الشهادات.',
     nav: [
@@ -127,7 +121,6 @@ export const ROLES = {
   secretary: {
     en: 'Secretary',
     ar: 'أمينة السرّ',
-    who: 'p4',
     noteEn: 'Parish records, activities, members and office expenses.',
     noteAr: 'سجلات الرعية والأنشطة والأعضاء ومصاريف المكتب.',
     nav: [
@@ -154,7 +147,6 @@ export const ROLES = {
   treasurer: {
     en: 'Treasurer',
     ar: 'أمين الصندوق',
-    who: 'p15',
     noteEn:
       'Money only. Sees amounts and envelope numbers but never pastoral notes, and is the one who edits the parish rate.',
     noteAr: 'المال فقط. يرى المبالغ وأرقام المظاريف لا الملاحظات الرعوية، وهو من يعدّل سعر الرعية.',
@@ -174,7 +166,6 @@ export const ROLES = {
   leader: {
     en: 'Ministry leader',
     ar: 'مسؤولة خدمة',
-    who: 'p3',
     noteEn:
       'Scoped to the groups she leads. Every list opens already filtered to her people — the parish list, giving and other groups are not in the rail.',
     noteAr:
@@ -221,7 +212,7 @@ const NEEDS = {
   settings: ['billing.read', 'publishing.manage', 'settings.manage']
 };
 export const role = () => {
-  const base = ROLES[S.role] || { en: 'Administrator', ar: 'مدير', who: null, nav: [] };
+  const base = ROLES[S.role] || { en: 'Administrator', ar: 'مدير', nav: [] };
   let nav = [...base.nav];
   if (['super_admin', 'diocesan_admin', 'parish_admin'].includes(S.role))
     nav = [

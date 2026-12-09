@@ -8,6 +8,7 @@ import { persist } from '../../model/persist.js';
 import { session } from '../../model/api.js';
 import { PageHead, Panel, Table, Pill, Empty, openDrawer, openModal, closeOverlays, toast } from '../../ui/ui.jsx';
 import { needAll } from '../../shared/dialogs.jsx';
+import { todayIso } from '../../../lib/dates.js';
 
 const L = (en, ar) => t(en, ar);
 
@@ -18,8 +19,6 @@ const priorities = [
 ];
 
 const rank = { urgent: 0, attention: 1, ordinary: 2 };
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 const recent = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
 
@@ -410,7 +409,7 @@ export function openPastoralForm(item = null, type = 'note', initialPerson = nul
           visibility: el.querySelector('#pastoral-visibility').value
         };
         if (editing) Object.assign(item, values);
-        else NOTES.unshift({ id: 'nt' + crypto.randomUUID(), at: today(), done: false, ...values });
+        else NOTES.unshift({ id: 'nt' + crypto.randomUUID(), at: todayIso(), done: false, ...values });
         if (!(await persist())) {
           el.querySelector('#pastoral-save').disabled = false;
           return;
