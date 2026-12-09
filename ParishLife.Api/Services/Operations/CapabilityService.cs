@@ -4,16 +4,17 @@
 // Main function: List. External sign-in, the bot check and account email follow the same configuration checks that register them
 // (ServiceCollectionExtensions.RegisterAuthenticationCapabilities), so the report cannot drift from what is live.
 
+using ParishLife.Api.BackgroundJobs;
 using ParishLife.Api.Configuration;
 using ParishLife.Api.DTOs.Administration;
 
 namespace ParishLife.Api.Services.Operations;
 
-public class CapabilityService(IConfiguration configuration, StorageOptions storage)
+public class CapabilityService(IConfiguration configuration, IHostEnvironment environment, StorageOptions storage)
 {
     public IReadOnlyList<CapabilityDto> List()
     {
-        var jobs = configuration.GetValue("BackgroundJobs:Enabled", false);
+        var jobs = ScheduledWorker.Enabled(configuration, environment); // the same rule the workers use
         var local = string.Equals(storage.Provider, "Local", StringComparison.OrdinalIgnoreCase);
         var email = configuration.GetSection("Email").Get<EmailOptions>()?.Configured == true;
         var push = configuration.GetSection("WebPush").Get<WebPushOptions>()?.Configured == true;
