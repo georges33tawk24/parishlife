@@ -3,9 +3,9 @@ import { S } from './store.js';
 import { EVENTS, REGISTRATIONS, REGISTRANTS, CHECKIN, VENUES } from './data.js';
 
 export const eventById = id => EVENTS.find(event => event.id === id) || null;
-export const eligibleEvent = event => !!event && event.kind !== 'mass' && !event.feastLiturgy && !event.liturgy;
+const eligibleEvent = event => !!event && event.kind !== 'mass' && !event.feastLiturgy && !event.liturgy;
 export const eligibleEvents = () => EVENTS.filter(eligibleEvent);
-export const registrationById = id => REGISTRATIONS.find(form => form.id === id) || null;
+const registrationById = id => REGISTRATIONS.find(form => form.id === id) || null;
 export const selectedRegistration = () => registrationById(S.ui.registrationId);
 export const selectRegistration = id => {
   S.ui.registrationId = registrationById(id)?.id || null;

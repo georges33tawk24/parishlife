@@ -5,7 +5,7 @@ import { persist } from './persist.js';
 
 export const copyOrder = order => (order || []).map(item => ({ ...item }));
 export const allPlans = () => [SERVICE, ...SERVICE_PLANS].filter(plan => plan?.id);
-export const planById = id => allPlans().find(plan => plan.id === id);
+const planById = id => allPlans().find(plan => plan.id === id);
 export const currentPlan = () =>
   planById(S.route === 'services' && S.params[0] === 'plan' ? S.params[1] : '') || SERVICE;
 
@@ -50,7 +50,7 @@ function installGuard() {
   });
 }
 
-export function beginPlanDraft(id) {
+function beginPlanDraft(id) {
   if (draft?.id === id) return draft.value;
   const source = planById(id);
   if (!source) return null;

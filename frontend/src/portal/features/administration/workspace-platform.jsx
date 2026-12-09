@@ -72,7 +72,7 @@ export async function accountStatus(accountId, done) {
 
 /* Make another account a super admin (it then passes every check, in every parish), or take that away. No reason is asked
    (owner, 2 December 2026); the history and audit keep a default one. */
-export async function superAdmin(accountId, done) {
+async function superAdmin(accountId, done) {
   const { value: account, version } = await A.platformAccount(accountId);
   const grant = !account.platformOperator;
   openForm({

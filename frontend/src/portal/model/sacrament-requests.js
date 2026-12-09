@@ -149,7 +149,7 @@ export const languageName = id => {
 };
 
 /* A YYYY-MM-DD string is a calendar day, not a UTC instant. */
-export const dayDate = value => {
+const dayDate = value => {
   const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(value || ''));
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : value;
 };

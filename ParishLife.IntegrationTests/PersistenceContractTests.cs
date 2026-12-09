@@ -4,7 +4,7 @@
 // A_password_change_invalidates_an_earlier_mfa_challenge_before_persistence,
 // Authenticator_secrets_are_protected_and_bound_to_the_exact_account,
 // Production_web_and_operator_tool_share_the_key_namespace_but_not_the_credential_source,
-// Cosmos_plan_model_builds_and_queries_translate_without_relational_schema,
+// A_plan_published_before_the_EF_retirement_is_read_listed_and_replayed (new plans keep a receipt and an audit entry),
 // Production_configuration_rejects_emulator_credentials,
 // Business_models_and_services_belong_to_the_single_api_assembly.
 
@@ -14,7 +14,6 @@ using Azure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Azure.Cosmos;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -39,7 +38,7 @@ public sealed class PersistenceContractTests
     public void The_real_service_graph_resolves_without_provisioning_or_cloud_calls()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Cosmos:Endpoint"] = "https://localhost:8081/", ["Cosmos:Database"] = "NotAccessed" }).Build();
-        var environment = new HostEnvironment
+        var environment = new TestHostEnvironment
         {
             EnvironmentName = Environments.Development
         };
@@ -113,7 +112,7 @@ public sealed class PersistenceContractTests
     public void Production_web_and_operator_tool_share_the_key_namespace_but_not_the_credential_source()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Cosmos:Endpoint"] = "https://account.documents.azure.com/", ["Cosmos:Database"] = "ParishLife", ["Azure:ManagedIdentityClientId"] = Guid.NewGuid().ToString(), ["DataProtection:BlobUri"] = "https://account.blob.core.windows.net/data-protection/keyring.xml", ["DataProtection:KeyIdentifier"] = "https://vault.vault.azure.net/keys/parishlife-data-protection", ["DataProtection:ApplicationName"] = "ParishLife.Production" }).Build();
-        var environment = new HostEnvironment
+        var environment = new TestHostEnvironment
         {
             EnvironmentName = Environments.Production
         };
@@ -127,27 +126,55 @@ public sealed class PersistenceContractTests
         using var operatorProvider = maintenance.BuildServiceProvider();
         Assert.IsType<ManagedIdentityCredential>(webProvider.GetRequiredService<TokenCredential>());
         Assert.IsType<DefaultAzureCredential>(operatorProvider.GetRequiredService<TokenCredential>());
+        Assert.DoesNotContain(web, service => service.ServiceType == typeof(SuperAdminBootstrapService)); // the bootstrap belongs to the operator tool only
+        Assert.Contains(maintenance, service => service.ServiceType == typeof(SuperAdminBootstrapService));
         Assert.Equal(webProvider.GetRequiredService<IOptions<Microsoft.AspNetCore.DataProtection.DataProtectionOptions>>().Value.ApplicationDiscriminator, operatorProvider.GetRequiredService<IOptions<Microsoft.AspNetCore.DataProtection.DataProtectionOptions>>().Value.ApplicationDiscriminator);
     }
 
     [Fact]
-    public void Cosmos_plan_model_builds_and_queries_translate_without_relational_schema()
+    public async Task A_plan_published_before_the_EF_retirement_is_read_listed_and_replayed()
     {
-        var options = new DbContextOptionsBuilder<PlanDbContext>().UseCosmos("https://localhost:8081/", new DefaultAzureCredential(), "NotAccessed").Options;
-        using var context = new PlanDbContext(options);
-        var entity = context.Model.FindEntityType(typeof(PlanDocument));
-        Assert.NotNull(entity);
-        Assert.Equal("Catalog", entity.GetContainer());
-        Assert.Equal("partitionKey", entity.FindProperty(nameof(PlanDocument.PartitionKey))!.GetJsonPropertyName());
-        var query = context.Plans.Where(p => p.PartitionKey == "plans").Take(101).ToQueryString();
-        Assert.Contains("SELECT", query, StringComparison.OrdinalIgnoreCase);
+        var root = Path.Combine(Path.GetTempPath(), "ParishLife-Plans-" + Guid.NewGuid().ToString("N"));
+        Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(root), StringComparison.Ordinal);
+        try
+        {
+            var database = new ParishLife.Api.Data.Local.LocalDocumentDatabase(root);
+            // the shape the EF Core Cosmos mapping wrote: bare id, fingerprint and publisher beside the terms, no receipt
+            var legacy = System.Text.Json.JsonSerializer.SerializeToElement(new
+            {
+                id = "legacy-plan", partitionKey = "plans", type = "plan", schemaVersion = 1, fingerprint = "fp-1", publishedBy = "operator-1",
+                data = new { id = "legacy-plan", name = "Parish", price = new { amount = 120m, currency = "USD", minorUnits = 2 }, modules = new[] { "core" },
+                    termMonths = 12, publishedAt = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), version = 1 }
+            });
+            await database.CommitAsync(Containers.Catalog, "plans", [new DocumentMutation("create", "legacy-plan", legacy, null)], default);
+            var plans = new ParishLife.Api.Repositories.Billing.PlanRepository(database);
+
+            Assert.Equal(120m, (await plans.GetAsync("legacy-plan", default))!.Price.Amount);
+            Assert.Equal("Parish", Assert.Single(await plans.ListAsync(default)).Name);
+            var retry = new Operation { Id = "legacy-plan", ActorId = "operator-1", Fingerprint = "fp-1", At = DateTimeOffset.UtcNow };
+            Assert.Equal("Parish", (await plans.PublishAsync(new PlanDefinition { Id = "legacy-plan", Name = "Changed" }, retry, default)).Name);
+            var reused = new Operation { Id = "legacy-plan", ActorId = "operator-1", Fingerprint = "other", At = DateTimeOffset.UtcNow };
+            Assert.Equal("operation_reused", (await Assert.ThrowsAsync<DomainException>(() => plans.PublishAsync(new PlanDefinition { Id = "legacy-plan" }, reused, default))).Code);
+
+            var op = new Operation { Id = "new-plan", ActorId = "operator-1", Fingerprint = "fp-2", At = DateTimeOffset.UtcNow };
+            await plans.PublishAsync(new PlanDefinition { Id = "new-plan", Name = "Archdiocese", Modules = ["core"], TermMonths = 12 }, op, default);
+            Assert.NotNull(await database.ReadAsync(Containers.Catalog, "plans", "operation:new-plan", default));
+            Assert.NotNull(await database.ReadAsync(Containers.Catalog, "plans", "audit:new-plan", default));
+            Assert.Equal(["Archdiocese", "Parish"], (await plans.ListAsync(default)).Select(p => p.Name));
+            Assert.Equal("Archdiocese", (await plans.PublishAsync(new PlanDefinition { Id = "new-plan", Name = "Again" }, op, default)).Name);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
     public void Production_configuration_rejects_emulator_credentials()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Cosmos:Endpoint"] = "https://account.documents.azure.com/", ["Cosmos:Database"] = "ParishLife", ["Cosmos:EmulatorKey"] = "not-a-production-credential", ["Azure:ManagedIdentityClientId"] = Guid.NewGuid().ToString(), ["DataProtection:BlobUri"] = "https://account.blob.core.windows.net/data-protection/keyring.xml", ["DataProtection:KeyIdentifier"] = "https://vault.vault.azure.net/keys/parishlife-data-protection" }).Build();
-        var environment = new HostEnvironment
+        var environment = new TestHostEnvironment
         {
             EnvironmentName = Environments.Production
         };
@@ -170,11 +197,4 @@ public sealed class PersistenceContractTests
         Assert.DoesNotContain("ParishLife.Infrastructure", references);
     }
 
-    private sealed class HostEnvironment : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = "";
-        public string ApplicationName { get; set; } = "ParishLife";
-        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
-    }
 }

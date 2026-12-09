@@ -37,7 +37,7 @@ export function elapsed(from, to) {
 }
 
 /** Who took a step, by role; the applicant reads "You" on their own page. */
-export const roleText = (role, self) =>
+const roleText = (role, self) =>
   ({
     Applicant: self ? L('You', 'أنت') : L('Applicant', 'مقدّم الطلب'),
     Requester: L('Requester', 'مقدّم الطلب'),

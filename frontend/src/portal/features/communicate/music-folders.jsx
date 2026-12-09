@@ -17,7 +17,7 @@ const kindText = kind => (kind === 'Album' ? L('Album', 'ألبوم') : L('Folde
 const glyph = kind => (kind === 'Album' ? 'music' : 'box');
 
 /** Whether the signed-in account organises the music library (music.manage, or the priest). */
-export const canOrganise = () =>
+const canOrganise = () =>
   is('priest') || !!session.parishes.find(p => p.id === session.parishId)?.capabilities?.includes('music.manage');
 
 /* After a change: read the library again so the counts, the list and every hymn's folders agree with the API. */
@@ -185,7 +185,7 @@ function NewFolder() {
 }
 
 /** The drawer where the library's folders and albums are created, renamed and deleted. */
-export function manageFolders() {
+function manageFolders() {
   openDrawer({
     title: L('Folders and albums', 'المجلّدات والألبومات'),
     sub: L(

@@ -127,14 +127,14 @@ export function beirutNow() {
 }
 
 /* The kinds of event, gathered into the categories the calendar's dropdown offers, with their colour. */
-export const CATEGORIES = [
+const CATEGORIES = [
   ['', ['All events', 'كل المناسبات'], []],
   ['mass', ['Masses', 'القداديس'], ['mass']],
   ['sacr', ['Sacraments', 'الأسرار'], ['sacr', 'wedding', 'baptism', 'funeral']],
   ['group', ['Gatherings', 'اللقاءات'], ['group']],
   ['event', ['Parish events', 'أحداث الرعية'], ['event']]
 ];
-export const categoryOf = kind => (CATEGORIES.find(c => c[2].includes(kind)) || CATEGORIES[4])[0];
+const categoryOf = kind => (CATEGORIES.find(c => c[2].includes(kind)) || CATEGORIES[4])[0];
 
 /* The month (design A3): a grid of days, each showing its first event in its category's colour and how
    many more; the chosen day's events in a panel beside it; a dropdown narrows the calendar to one kind.

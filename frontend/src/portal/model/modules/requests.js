@@ -31,7 +31,7 @@ const TOPICS = {
   'Meeting with the priest': 'PriestAppointment',
   'Confession at home': 'Visit'
 };
-export const toApiKind = (kind, details = {}) =>
+const toApiKind = (kind, details = {}) =>
   SACRAMENTS.includes(kind)
     ? 'SacramentInquiry'
     : kind === 'certificate'
@@ -63,7 +63,7 @@ export function toDict(details = {}) {
     else put(key, value);
   return out;
 }
-export function fromDict(dict = {}) {
+function fromDict(dict = {}) {
   const out = { ...dict };
   if (out.childLat || out.childAr) {
     out.child = Object.fromEntries(Object.entries(CHILD).map(([k, field]) => [field, out[k] || '']));

@@ -50,7 +50,7 @@ export function replaceLoaded(k, value) {
   applyKey(k, value);
   baseline[k] = clone(D[k]);
 }
-export function applyData(data) {
+function applyData(data) {
   for (const k of KEYS) applyKey(k, data[k] ?? (Array.isArray(D[k]) ? [] : {}));
   if (typeof D.RATE.setOn === 'string') D.RATE.setOn = new Date(D.RATE.setOn);
 }
@@ -310,7 +310,7 @@ export function persist() {
   return running;
 }
 export const savedAt = () => lastSaved;
-export const savedSize = () => JSON.stringify(baseline).length;
+const savedSize = () => JSON.stringify(baseline).length;
 export const backupJSON = () =>
   JSON.stringify({ v: 2, parish: session.parishId, at: new Date().toISOString(), d: snapshot() }, null, 2);
 /* The old server's record workflow (sign, issue, approve) has no single API equivalent: each module's

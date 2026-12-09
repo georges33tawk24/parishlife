@@ -1,6 +1,5 @@
-// Purpose: Defines versioned Cosmos document, audit, and idempotency envelopes and their common serialization
-// settings.
-// Main functions: Row, Receipt, Audit.
+// Purpose: the serializer settings every stored document uses, and the builders for a row, its operation receipt and its audit entry.
+// Main functions: Options, Row, Receipt, Audit.
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -8,14 +7,6 @@ using ParishLife.Api.Models;
 
 namespace ParishLife.Api.Data.Cosmos;
 
-public sealed record Document<T>(string Id, string PartitionKey, string Type, T Data, int SchemaVersion = 1)
-{
-    [JsonPropertyName("_etag")]
-    public string? ETag { get; init; }
-}
-
-internal sealed record OperationReceipt(string ActorId, string Fingerprint, JsonElement Result, DateTimeOffset At);
-internal sealed record AuditEntry(string ActorId, string Action, string ResourceId, string OperationId, DateTimeOffset At, string? Reason = null, string? ActingAppointmentId = null);
 internal static class JsonDefaults
 {
     internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)

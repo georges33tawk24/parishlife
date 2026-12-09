@@ -1,9 +1,9 @@
-// Purpose: represents record reads business state and rules.
-// Main members: the declared named values or shared rule constants.
+// Purpose: the bounded "read every row of a type" helper over IRecordTransactions, kept beside RecordScopes.
+// Main function: CollectAsync (pages through one scope and type, refusing more rows than the stated maximum).
 
-using ParishLife.Api.Interfaces.Repositories.Common;
+using ParishLife.Api.Models;
 
-namespace ParishLife.Api.Models;
+namespace ParishLife.Api.Interfaces.Repositories.Common;
 
 public static class RecordReads
 {

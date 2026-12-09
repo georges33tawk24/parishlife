@@ -90,7 +90,7 @@ const HEAD_INVERSE = {
   sibling: 'sibling'
 };
 
-export const ENT = {
+const ENT = {
   field: {
     list: () => D.FORM_FIELDS,
     name: f => L(f.label, f.labelAr),
@@ -1491,7 +1491,7 @@ function flash(kind, id) {
     });
 }
 
-export const findRec = (kind, id) => ENT[kind].list().find(x => keyOf(ENT[kind], x) === String(id));
+const findRec = (kind, id) => ENT[kind].list().find(x => keyOf(ENT[kind], x) === String(id));
 
 function form(kind, x, isNew) {
   const ent = ENT[kind],

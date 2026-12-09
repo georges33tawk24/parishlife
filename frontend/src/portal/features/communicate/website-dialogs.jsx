@@ -23,7 +23,7 @@ import { LANGUAGE_NAMES, reload, useSubmit } from './messaging-dialogs.jsx';
 
 const L = (en, ar) => t(en, ar);
 
-export const SECTION_NAMES = {
+const SECTION_NAMES = {
   welcome: ['Welcome message', 'رسالة الترحيب'],
   history: ['Parish history and patron saint', 'تاريخ الرعية والشفيع'],
   massTimes: ['Mass and confession information', 'معلومات القداديس والاعتراف'],

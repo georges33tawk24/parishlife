@@ -156,7 +156,7 @@ const countCameras = video =>
     .catch(() => {});
 
 /** Shares the screen in place of the camera, or stops sharing. */
-export async function shareScreen() {
+async function shareScreen() {
   if (!call?.pc) return;
   if (call.screen) return stopSharing();
   const pc = call.pc;
@@ -317,7 +317,7 @@ export async function startCall({ parishId, conversationId, name, peer, video })
 }
 
 /** Ends, cancels or declines the call. */
-export function hangUp(reason) {
+function hangUp(reason) {
   if (!call) return;
   const { id, state } = call;
   const why = reason || (state === 'ringing' ? 'Cancelled' : state === 'incoming' ? 'Declined' : 'Ended');

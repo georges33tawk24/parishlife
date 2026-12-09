@@ -204,7 +204,7 @@ const GLYPHS = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />
 };
 
-export function Glyph({ name }) {
+function Glyph({ name }) {
   return (
     <svg
       className="icon"

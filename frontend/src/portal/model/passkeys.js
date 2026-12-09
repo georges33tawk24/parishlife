@@ -28,7 +28,7 @@ export const passkeysSupported = () =>
 
 /* ---------- WebAuthn JSON ⇄ the browser's objects, for browsers without the built-in helpers ---------- */
 const descriptor = c => ({ ...c, id: bytes(c.id) });
-export function creationOptions(json) {
+function creationOptions(json) {
   if (window.PublicKeyCredential?.parseCreationOptionsFromJSON)
     return PublicKeyCredential.parseCreationOptionsFromJSON(json);
   return {
@@ -44,7 +44,7 @@ export function requestOptions(json) {
   return { ...json, challenge: bytes(json.challenge), allowCredentials: (json.allowCredentials || []).map(descriptor) };
 }
 /* The credential as the JSON the API verifies. */
-export function credentialJSON(credential) {
+function credentialJSON(credential) {
   if (typeof credential.toJSON === 'function') return JSON.stringify(credential.toJSON());
   const r = credential.response,
     response = { clientDataJSON: text(r.clientDataJSON) };

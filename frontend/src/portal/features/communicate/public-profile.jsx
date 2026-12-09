@@ -60,10 +60,10 @@ export const toContent = (q, showClergy) => ({
 export const saveProfile = (parish, version, content) =>
   api(base(parish), 'PUT', { operationId: newOperationId(), version: version || null, profile: content });
 
-export const actOnProfile = (parish, version, action) =>
+const actOnProfile = (parish, version, action) =>
   api(base(parish) + '/actions', 'POST', { operationId: newOperationId(), version, action });
 
-export const actOnPhoto = (parish, photo, action) =>
+const actOnPhoto = (parish, photo, action) =>
   api(base(parish) + '/photos/' + encodeURIComponent(photo.id) + '/actions', 'POST', {
     operationId: newOperationId(),
     version: photo.version,
@@ -71,7 +71,7 @@ export const actOnPhoto = (parish, photo, action) =>
   });
 
 /* Multipart, so it bypasses the JSON client but keeps its anti-forgery token. */
-export async function uploadPhoto(parish, file) {
+async function uploadPhoto(parish, file) {
   const { token } = await api('auth/csrf');
   const form = new FormData();
   form.append('operationId', newOperationId());
@@ -87,7 +87,7 @@ export async function uploadPhoto(parish, file) {
   return data;
 }
 
-export async function editPublicProfile(parish, refresh) {
+async function editPublicProfile(parish, refresh) {
   try {
     const { version, value } = await loadProfile(parish),
       p = value.draft || {};

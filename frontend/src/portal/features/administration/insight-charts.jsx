@@ -240,13 +240,13 @@ export function Bars({ rows, empty = '' }) {
    the step before it. */
 
 /* Health as a meter: the fill carries the state, and an icon and a word always say it too. */
-export const HEALTH = [
+const HEALTH = [
   [75, 'good', 'check', 'Thriving', 'مزدهرة'],
   [50, 'warning', 'warn', 'Steady', 'مستقرّة'],
   [0, 'critical', 'warn', 'At risk', 'بحاجة إلى دعم']
 ];
 
-export const healthOf = score => HEALTH.find(([min]) => score >= min);
+const healthOf = score => HEALTH.find(([min]) => score >= min);
 
 /* One tooltip for every bar, segment and step in a region, on hover and on keyboard focus. */
 export function useChartTips(root) {

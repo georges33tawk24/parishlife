@@ -424,7 +424,7 @@ export function readSkills(el) {
 
 /* ---------- consents of a new person ---------- */
 /* [API kind, English, Arabic]. All are ticked by default (owner, 27 November 2026); the office unticks what the person refuses. */
-export const CONSENTS = [
+const CONSENTS = [
   ['Communications', 'Send parish announcements on WhatsApp', 'إرسال إعلانات الرعية على واتساب'],
   ['Directory', 'Include in the printed parish directory', 'إدراج في دليل الرعية المطبوع'],
   ['Photo', 'Photos in parish media', 'الصور في وسائل الرعية'],

@@ -55,7 +55,7 @@ export const celebrantPick = (id, value) => (
   </div>
 );
 
-export const sacramentStatus = s =>
+const sacramentStatus = s =>
   s.apiStatus === 'WaitingForSource' ? (
     <Pill label={L('Waiting for official entry', 'بانتظار قيد رسمي')} tone="warning" />
   ) : s.status === 'draft' ? (
@@ -75,10 +75,9 @@ export const sacramentStatus = s =>
 
 /* ---------------- record page: progress, the document, details ---------------- */
 /* When a step happened, from the record's own history (the newest matching entry). */
-export const stepAt = (s, ...actions) =>
-  [...(s.history || [])].reverse().find(h => actions.includes(h.action))?.at || '';
+const stepAt = (s, ...actions) => [...(s.history || [])].reverse().find(h => actions.includes(h.action))?.at || '';
 
-export const workflowStages = s =>
+const workflowStages = s =>
   s.kind === 'certificate'
     ? [
         [L('Requested', 'طُلبت'), true, ''],
@@ -107,7 +106,7 @@ export const workflowStages = s =>
       ];
 
 /* What each step says under its name: when it happened, how long the current one has waited, or when the celebration is planned. */
-export function stepWhen(s, stages, i, now) {
+function stepWhen(s, stages, i, now) {
   const [, done, at, kind] = stages[i];
   if (kind === 'celebration') {
     if (!s.date) return '';
@@ -179,7 +178,7 @@ export const progressPanel = s => {
   );
 };
 
-export const HIST = {
+const HIST = {
   open: ['Request received', 'استُلم الطلب'],
   accept: ['Accepted by the priest', 'قبله الكاهن'],
   schedule: ['Celebration date set', 'حُدّد موعد الاحتفال'],

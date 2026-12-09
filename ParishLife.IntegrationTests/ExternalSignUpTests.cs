@@ -283,12 +283,6 @@ public class ExternalSignUpTests
         return await client.GetAsync(callback.Headers.Location!.OriginalString);
     }
 
-    private sealed class ShiftedClock : TimeProvider
-    {
-        public TimeSpan Offset { get; set; } = TimeSpan.Zero;
-
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
-    }
 
     // Stands in for the user-assigned managed identity: answers only for the token-exchange audience.
     private sealed class AssertionCredential : TokenCredential

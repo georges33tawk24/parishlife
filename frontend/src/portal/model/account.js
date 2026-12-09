@@ -188,7 +188,7 @@ export async function postToProvider(path, fields = []) {
   }
 }
 /* Back from the provider, the browser may restore this page as it was (back/forward cache): a new trip may start. */
-export const providerTripEnded = () => {
+const providerTripEnded = () => {
   leaving = false;
 };
 if (typeof addEventListener === 'function')

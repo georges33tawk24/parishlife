@@ -1,5 +1,5 @@
 // Purpose: configures only colinsleiman and georgestawk through an explicit, credential-protected operator flow.
-// Main functions: IsReservedUsername, IsReservedAccountId, AccountIdFor, PrepareAsync, CompleteAsync, Ensure.
+// Main functions: IsReservedAccountId, AccountIdFor, PrepareAsync, CompleteAsync, Ensure.
 
 using System.Security.Cryptography;
 using System.Text;
@@ -13,7 +13,6 @@ public sealed class SuperAdminBootstrapService(UserManager<ParishUser> users, IU
 {
     public static IReadOnlyList<string> Usernames { get; } = Array.AsReadOnly(new[] { "colinsleiman", "georgestawk" });
 
-    public static bool IsReservedUsername(string? username) => username is not null && Usernames.Contains(username, StringComparer.OrdinalIgnoreCase);
     internal static string AccountIdFor(string username) => new Guid(SHA256.HashData(Encoding.UTF8.GetBytes("ParishLife.SuperAdmin.v1:" + username.ToLowerInvariant()))[..16]).ToString("N");
     internal static bool IsReservedAccountId(string id) => Usernames.Any(username => AccountIdFor(username) == id);
     public async Task<ParishUser> PrepareAsync(string username, string password, string verificationReference, CancellationToken ct)

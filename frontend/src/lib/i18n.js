@@ -76,7 +76,7 @@ const DAYS = [
 
 export const month = i => t(...MONTHS[i]);
 export const day = i => t(...DAYS[i]);
-export const monthShort = i => t(MONTHS[i][0].slice(0, 3), MONTHS[i][1]);
+const monthShort = i => t(MONTHS[i][0].slice(0, 3), MONTHS[i][1]);
 export const dayShort = i => t(DAYS[i][0].slice(0, 3), DAYS[i][1].replace('ال', ''));
 
 /** 4 Oct 2026 / ٤ تشرين الأول ٢٠٢٦ — digits stay Western either way. */

@@ -513,7 +513,7 @@ const regPath = (eventId, id) => `${eventPath(eventId)}/registrations/${enc(id)}
 const op = () => ({ operationId: newOperationId() });
 
 /* A field of the form as the API stores it. */
-export const apiField = f => ({
+const apiField = f => ({
   key: f.key,
   label: f.label,
   type: f.type,
@@ -730,7 +730,7 @@ export const recordIncident = (eventId, s) =>
 /* ---------- a member's own registration (for the member screens) ---------- */
 
 export const applicantForm = eventId => parishAPI(`${eventPath(eventId)}/registration/applicant-form`);
-export const ownRegistration = eventId => parishAPI(`${eventPath(eventId)}/registrations/mine`);
+const ownRegistration = eventId => parishAPI(`${eventPath(eventId)}/registrations/mine`);
 export const registerOwn = (eventId, s) =>
   parishAPI(`${eventPath(eventId)}/registrations/mine`, 'POST', {
     ...op(),

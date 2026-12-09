@@ -24,6 +24,7 @@ using ParishLife.Api.Services.Billing;
 using ParishLife.Api.Services.Ministries;
 using ParishLife.Api.Services.Organizations;
 using ParishLife.Api.Services.People;
+using ParishLife.Tests.Support;
 
 namespace ParishLife.EndToEnd;
 
@@ -39,7 +40,7 @@ public class EndToEndFixture(IServiceProvider services)
     public async Task<Dictionary<string, object>> BuildAsync(CancellationToken ct)
     {
         var accounts = new Dictionary<string, Dictionary<string, object>>();
-        var bootstrap = services.GetRequiredService<SuperAdminBootstrapService>();
+        var bootstrap = ActivatorUtilities.CreateInstance<SuperAdminBootstrapService>(services);
         var operatorIds = new List<string>();
         foreach (var name in SuperAdminBootstrapService.Usernames)
         {
@@ -247,23 +248,9 @@ public class EndToEndFixture(IServiceProvider services)
         Require(await services.GetRequiredService<CoverageActivationProcessor>().ProcessAsync("isolated-e2e", ct) == 1, "module activation");
     }
 
-    private void As(string accountId, bool mfa = true)
-    {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, accountId) };
-        if (mfa)
-            claims.Add(new Claim("amr", "mfa"));
-        services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
-        {
-            RequestServices = services,
-            User = new ClaimsPrincipal(new ClaimsIdentity(claims, "IsolatedE2EFixture"))
-        };
-    }
+    private void As(string accountId, bool mfa = true) => FixtureActor.Select(services, accountId, "IsolatedE2EFixture", mfa);
 
-    private void AsAppointment(string accountId, string appointmentId)
-    {
-        As(accountId);
-        services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Headers["X-ParishLife-Appointment"] = appointmentId;
-    }
+    private void AsAppointment(string accountId, string appointmentId) => FixtureActor.SelectAppointment(services, accountId, appointmentId, "IsolatedE2EFixture");
 
     private static void Require(bool condition, string step)
     {

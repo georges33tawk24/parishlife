@@ -47,14 +47,14 @@ const encode = encodeURIComponent;
 /* The counting session in view: the one last chosen in this browser (a convenience only), otherwise the
    newest session that is still open, has a variance or awaits posting (GET finance/sessions). */
 const memory = parish => `pl-finance-session:${parish.id}`;
-export const rememberedSession = parish => {
+const rememberedSession = parish => {
   try {
     return localStorage.getItem(memory(parish)) || '';
   } catch {
     return '';
   }
 };
-export const rememberSession = (parish, id) => {
+const rememberSession = (parish, id) => {
   try {
     if (id) localStorage.setItem(memory(parish), id);
     else localStorage.removeItem(memory(parish));
@@ -63,7 +63,7 @@ export const rememberSession = (parish, id) => {
   }
 };
 
-export const emptyBatch = () => ({
+const emptyBatch = () => ({
   id: '',
   ref: '',
   refAr: '',
@@ -84,8 +84,8 @@ export const emptyBatch = () => ({
 });
 
 /* ---------- API → view model ---------- */
-export const SESSION_STATUS = { Open: 'open', Verified: 'verified', Variance: 'variance', Posted: 'closed' };
-export const EXPENSE_STATUS = {
+const SESSION_STATUS = { Open: 'open', Verified: 'verified', Variance: 'variance', Posted: 'closed' };
+const EXPENSE_STATUS = {
   Draft: 'draft',
   Submitted: 'awaiting-approval',
   Returned: 'returned',
@@ -97,7 +97,7 @@ export const EXPENSE_STATUS = {
 
 /* A counted line: the amount in the currency it was counted in (never converted); usd and lbp are kept
    for the screens that total dollars and lira apart. */
-export const toLine = l => ({
+const toLine = l => ({
   key: l.key,
   env: l.envelopeId || null,
   p: bareId(l.personId),
@@ -113,7 +113,7 @@ export const toLine = l => ({
   ...(l.currency === 'USD' ? { usd: l.amount } : {}),
   ...(l.currency === 'LBP' ? { lbp: l.amount } : {})
 });
-export const toBatch = (versioned, id) => {
+const toBatch = (versioned, id) => {
   const s = versioned.value;
   return {
     ...emptyBatch(),
@@ -138,7 +138,7 @@ export const toBatch = (versioned, id) => {
 };
 
 /* GiftLineDto from a counted line: the amount and currency as counted. */
-export const toGiftLine = l => ({
+const toGiftLine = l => ({
   key: l.key || 'l' + crypto.randomUUID().replaceAll('-', ''),
   amount: Number(l.amount ?? l.usd ?? l.lbp),
   currency: l.currency || (l.lbp != null && l.usd == null ? 'LBP' : 'USD'),
@@ -775,7 +775,7 @@ const officeBody = e => ({
 });
 
 /* ---------- workflows the diff cannot express: each returns the API's answer; the caller reloads ---------- */
-export const sessionPath = (parish, id, tail = '') => fin(parish, `sessions/${encode(id)}${tail}`);
+const sessionPath = (parish, id, tail = '') => fin(parish, `sessions/${encode(id)}${tail}`);
 
 /* Opens a counting session for a source and date, and keeps it in view. */
 export async function openSession(parish, { source, collectedOn }) {

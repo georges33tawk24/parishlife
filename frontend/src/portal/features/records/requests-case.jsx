@@ -190,7 +190,7 @@ const contactLink = v =>
     v
   );
 
-export function RequestCase({ id, onChange }) {
+function RequestCase({ id, onChange }) {
   const [state, setState] = useState({ loading: true }),
     [round, setRound] = useState(0),
     [busy, setBusy] = useState(''),

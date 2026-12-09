@@ -18,6 +18,7 @@ using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Interfaces.Services.Organizations;
 using ParishLife.Api.Models;
 using Xunit;
+using ParishLife.Tests.Support;
 
 namespace ParishLife.UnitTests;
 
@@ -29,7 +30,7 @@ public sealed class IdentityBootstrapTests
     public async Task Two_admins_have_no_fabricated_email_and_can_create_sessions()
     {
         await using var fixture = new IdentityFixture();
-        var bootstrap = fixture.Services.GetRequiredService<SuperAdminBootstrapService>();
+        var bootstrap = ActivatorUtilities.CreateInstance<SuperAdminBootstrapService>(fixture.Services);
         var users = fixture.Services.GetRequiredService<UserManager<ParishUser>>();
         var documents = fixture.Services.GetRequiredService<PartitionDocuments>();
         var sessions = fixture.Services.GetRequiredService<AccountSessionService>();
@@ -70,7 +71,7 @@ public sealed class IdentityBootstrapTests
     public async Task Unknown_admin_is_rejected_before_any_account_is_created()
     {
         await using var fixture = new IdentityFixture();
-        var bootstrap = fixture.Services.GetRequiredService<SuperAdminBootstrapService>();
+        var bootstrap = ActivatorUtilities.CreateInstance<SuperAdminBootstrapService>(fixture.Services);
         var error = await Assert.ThrowsAsync<DomainException>(() => bootstrap.PrepareAsync("anotheradmin", FixturePassword, "fixture", default));
         Assert.Equal("bootstrap_username_forbidden", error.Code);
         var documents = fixture.Services.GetRequiredService<PartitionDocuments>();
@@ -81,7 +82,7 @@ public sealed class IdentityBootstrapTests
     public async Task Super_admin_username_does_not_confer_clergy_authority()
     {
         await using var fixture = new IdentityFixture();
-        var bootstrap = fixture.Services.GetRequiredService<SuperAdminBootstrapService>();
+        var bootstrap = ActivatorUtilities.CreateInstance<SuperAdminBootstrapService>(fixture.Services);
         var user = await bootstrap.PrepareAsync("colinsleiman", FixturePassword, "isolated fixture verification", default);
         var clergy = fixture.Services.GetRequiredService<IClergyAuthority>();
         var failure = await Assert.ThrowsAsync<DomainException>(() => clergy.RequireAsync(Guid.NewGuid().ToString("N"), user.Id, "Priest", default));
@@ -130,7 +131,7 @@ public sealed class IdentityBootstrapTests
     {
         var services = new ServiceCollection();
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Storage:Provider"] = "Local" }).Build();
-        Assert.Throws<InvalidOperationException>(() => services.AddParishLifeBackend(configuration, new TestEnvironment { EnvironmentName = Environments.Production }));
+        Assert.Throws<InvalidOperationException>(() => services.AddParishLifeBackend(configuration, new TestHostEnvironment { EnvironmentName = Environments.Production }));
         Assert.False(AzureConfiguration.IsVersionlessKeyUri("https://vault.vault.azure.net/keys/key/version"));
         Assert.False(AzureConfiguration.IsBlobUri("https://storage.blob.core.windows.net/container/key?sig=fixture"));
         Assert.True(AzureConfiguration.IsVersionlessKeyUri("https://vault.vault.azure.net/keys/key"));
@@ -175,7 +176,7 @@ public sealed class IdentityBootstrapTests
         internal IdentityFixture()
         {
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Storage:Provider"] = "Local", ["Storage:LocalPath"] = directory, ["Cosmos:Endpoint"] = "https://localhost:8081/", ["Cosmos:Database"] = "IsolatedTest" }).Build();
-            var environment = new TestEnvironment
+            var environment = new TestHostEnvironment
             {
                 EnvironmentName = Environments.Development,
                 ContentRootPath = directory
@@ -207,11 +208,4 @@ public sealed class IdentityBootstrapTests
         public string? ActingAppointmentId => null;
     }
 
-    private sealed class TestEnvironment : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = "";
-        public string ApplicationName { get; set; } = "ParishLife.Api";
-        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
 }

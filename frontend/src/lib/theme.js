@@ -3,7 +3,7 @@
    Contrast calculations select readable foreground colours. applyTheme paints light, dark or, for an account
    with no saved appearance ('system'), the device's setting, repainting when the device changes (modeOf). */
 
-export const DEFAULT_PRIMARY = '#233B32';
+const DEFAULT_PRIMARY = '#233B32';
 
 export const SCHEMES = [
   { id: 'forest', en: 'Forest', ar: 'أخضر الغابة', primary: DEFAULT_PRIMARY },
@@ -17,7 +17,7 @@ export const SCHEMES = [
 ];
 
 const HEX = /^#[0-9a-f]{6}$/i;
-export const isHex = v => HEX.test(String(v || ''));
+const isHex = v => HEX.test(String(v || ''));
 
 /* ---------- OKLCH ⇄ sRGB ---------- */
 const toLinear = c => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -104,7 +104,7 @@ export function readable(color) {
   return atLeast(Math.min(l, 0.6), c, h, 7, ['#FFFFFF']);
 }
 
-export const rgbOf = h => channels(h).join(' ');
+const rgbOf = h => channels(h).join(' ');
 const overlay = (h, alpha) =>
   '#' +
   channels(h)

@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Azure.Cosmos;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ParishLife.Api.Authorization;
 using ParishLife.Api.BackgroundJobs;
@@ -81,9 +80,7 @@ public static class ServiceCollectionExtensions
         RegisterAuthenticationCapabilities(services, configuration);
         services.AddScoped<IParishRepository, ParishRepository>();
         services.AddScoped<IBillingRepository, BillingRepository>();
-        services.AddScoped<IPlanRepository>(provider => IsLocal(provider.GetRequiredService<StorageOptions>())
-            ? new LocalPlanRepository(provider.GetRequiredService<PartitionDocuments>())
-            : new PlanRepository(provider.GetRequiredService<PlanDbContext>()));
+        services.AddScoped<IPlanRepository, PlanRepository>();
         services.AddScoped<IPeopleRepository, PeopleRepository>();
         services.AddScoped<IRecordTransactions, RecordTransactions>();
         services.AddScoped<IParishAccess, ParishAccess>();
@@ -225,7 +222,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ReservationWorkAuthorization>();
         services.AddScoped<ReservationProcessor>();
         services.AddScoped<CoverageActivationProcessor>();
-        services.AddScoped<SuperAdminBootstrapService>();
         if (!operatorWorkstation)
         {
             services.AddHostedService<BillingActivationWorker>();
@@ -239,6 +235,7 @@ public static class ServiceCollectionExtensions
         else
         {
             // W07: snapshot export/restore exists only in the private operator tool, never in the web host.
+            services.AddScoped<SuperAdminBootstrapService>(); // the private bootstrap command only; test fixtures build it explicitly
             services.AddScoped(provider =>
             {
                 var storage = provider.GetRequiredService<StorageOptions>();
@@ -282,14 +279,6 @@ public static class ServiceCollectionExtensions
                 MaxRetryWaitTimeOnRateLimitedRequests = TimeSpan.FromSeconds(10)
             };
             return environment.IsDevelopment() && !string.IsNullOrWhiteSpace(cosmos.EmulatorKey) ? new CosmosClient(cosmos.Endpoint, cosmos.EmulatorKey, options) : new CosmosClient(cosmos.Endpoint, provider.GetRequiredService<TokenCredential>(), options);
-        });
-        services.AddDbContext<PlanDbContext>((provider, builder) =>
-        {
-            var options = provider.GetRequiredService<IOptions<CosmosOptions>>().Value;
-            if (environment.IsDevelopment() && !string.IsNullOrWhiteSpace(options.EmulatorKey))
-                builder.UseCosmos(options.Endpoint, options.EmulatorKey, options.Database);
-            else
-                builder.UseCosmos(options.Endpoint, provider.GetRequiredService<TokenCredential>(), options.Database);
         });
         services.AddSingleton<IDocumentDatabase>(provider => IsLocal(provider.GetRequiredService<StorageOptions>())
             ? new LocalDocumentDatabase(StorageOptions.ResolveLocalPath(provider.GetRequiredService<StorageOptions>(), environment))

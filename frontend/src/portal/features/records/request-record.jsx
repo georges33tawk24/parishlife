@@ -32,7 +32,7 @@ const FROM_DETAILS = {
   wedding: 'Marriage',
   funeral: 'Funeral'
 };
-export const sacramentOf = details =>
+const sacramentOf = details =>
   FROM_DETAILS[String(details?.sacrament || details?.certificateOf || '').toLowerCase()] || 'Baptism';
 
 const LINKS = {

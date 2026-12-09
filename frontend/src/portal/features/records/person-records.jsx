@@ -31,7 +31,7 @@ const Waiting = ({ id }) =>
     <ListSkeleton rows={2} />
   );
 
-export async function reloadPerson(id) {
+async function reloadPerson(id) {
   opened.set(id, Date.now());
   const first = await openPerson(id);
   unread.delete(id);

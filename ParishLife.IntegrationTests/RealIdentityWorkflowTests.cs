@@ -32,7 +32,7 @@ public sealed class RealIdentityWorkflowTests
             Assert.Equal(directory, factory.Services.GetRequiredService<ParishLife.Api.Configuration.StorageOptions>().LocalPath);
             await using (var scope = factory.Services.CreateAsyncScope())
             {
-                var bootstrap = scope.ServiceProvider.GetRequiredService<SuperAdminBootstrapService>();
+                var bootstrap = ActivatorUtilities.CreateInstance<SuperAdminBootstrapService>(scope.ServiceProvider);
                 var user = await bootstrap.PrepareAsync("colinsleiman", "isolated-http-fixture-password", "isolated HTTP fixture", default);
                 await bootstrap.CompleteAsync(user, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", FixtureCode(), default);
             }

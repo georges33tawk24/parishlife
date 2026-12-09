@@ -128,7 +128,7 @@ export function CopyButton({ url, className = 'btn btn-soft', icon = 'link', lab
 }
 
 /* Share a page: WhatsApp first (how Lebanon shares), copying the link, and the phone's own sheet. */
-export function ShareRow({ url, text }) {
+function ShareRow({ url, text }) {
   const { L } = useSite(),
     wa = 'https://wa.me/?text=' + encodeURIComponent(text + '\n' + url);
   return (

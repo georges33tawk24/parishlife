@@ -35,7 +35,7 @@ const soft = (promise, fallback) => promise.catch(e => ([403, 404].includes(e.st
 export const detail = id => state.details.get(id) || null;
 
 /* ---------- person facts ---------- */
-export async function fetchFacts(id) {
+async function fetchFacts(id) {
   const row = await parishAPI(`people/${enc(id)}/facts`);
   const entry = { version: row?.version || '', value: row?.value || { personId: id, skills: [] } };
   state.facts.set(id, entry);

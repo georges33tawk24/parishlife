@@ -13,7 +13,7 @@ import { t } from '../../../lib/i18n.js';
 import { api, loadSession, session, newOperationId } from '../../model/api.js';
 import { PermissionPicker } from '../administration/permission-picker.jsx';
 
-export const ROLE_PRESETS = {
+const ROLE_PRESETS = {
   none: [],
   secretary: [
     'people.read',

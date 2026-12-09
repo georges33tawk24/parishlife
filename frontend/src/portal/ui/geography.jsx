@@ -69,7 +69,7 @@ export const GEOGRAPHY = [
 ];
 
 const place = (items, id) => items.find(x => x.id === id);
-export const geoForTown = id => {
+const geoForTown = id => {
   for (const gov of GEOGRAPHY)
     for (const district of gov.districts) {
       const town = place(district.towns, id);

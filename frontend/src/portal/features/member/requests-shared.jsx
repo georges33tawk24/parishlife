@@ -104,7 +104,7 @@ export function availability() {
   );
 }
 
-export const RELATION = {
+const RELATION = {
   Parent: ['Parent', 'أحد الوالدين'],
   Guardian: ['Guardian', 'ولي الأمر'],
   Spouse: ['Spouse', 'الزوج/الزوجة'],

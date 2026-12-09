@@ -303,8 +303,8 @@ export const Panel = ({ title, more, tight = false, none, children }) => (
    A list longer than a page shows ten at a time, with the pages beneath it. Rows a search or a
    filter hides on the page (hidden, or display none) are left out of the count, so filtering
    happens before paging. */
-export const PAGE_SIZE = 10;
-export function CollectionPages({ target, body = c => c }) {
+const PAGE_SIZE = 10;
+function CollectionPages({ target, body = c => c }) {
   const [state, setState] = useState({ page: 0, visible: 0 });
   const memory = useRef({ signature: '', page: 0, ids: new WeakMap(), sequence: 0 });
   const update = (reset = false, page = memory.current.page) => {
@@ -691,7 +691,7 @@ export function openDrawer(opts) {
   emit();
 }
 /** Widen the open drawer to the whole window, or bring it back to its own width. */
-export function toggleDrawerFull() {
+function toggleDrawerFull() {
   if (!overlay.drawer) return;
   overlay.full = !overlay.full;
   emit();

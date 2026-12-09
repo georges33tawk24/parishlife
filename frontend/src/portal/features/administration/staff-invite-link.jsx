@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, openModal } from '../../ui/ui.jsx';
 import { L } from './workspace-forms.jsx';
 
-export const staffInviteHref = result => {
+const staffInviteHref = result => {
   const link = new URL('index.html', location.href);
   const query = new URLSearchParams({ a: result.archdioceseId, ...(result.parishId ? { p: result.parishId } : {}) });
   query.set('i', result.id);

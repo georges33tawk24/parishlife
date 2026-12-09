@@ -9,7 +9,7 @@ import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, openForm } from './workspace-forms.jsx';
 
 /* Give an account its title, or clear it. account: { accountId, displayName, userName }. */
-export async function clergyTitleForm(account, done) {
+async function clergyTitleForm(account, done) {
   const [titles, current] = await Promise.all([A.listClergyTitles(), A.clergyTitleOf(account.accountId)]);
   openForm({
     title: L('Clergy title', 'اللقب الكنسي'),

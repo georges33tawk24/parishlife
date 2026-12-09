@@ -29,7 +29,7 @@ const SECTIONS = [
 ];
 
 /* The brand: an arch with a lit lamp inside. */
-export function BrandArch() {
+function BrandArch() {
   return (
     <svg viewBox="0 0 28 34" fill="none" aria-hidden="true" focusable="false">
       <path d="M4 32V14a10 10 0 0 1 20 0v18" stroke="#7A1F2E" strokeWidth="2" />

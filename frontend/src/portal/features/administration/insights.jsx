@@ -294,7 +294,7 @@ export const stageWord = key => word(STAGES, key);
 
 /* Every church, with its follow-up record when it has one: stage, next action and follow-up date. A church
    with no record shows "Not followed yet" and opens the same drawer to start one. */
-export function Crm() {
+function Crm() {
   const [stage, setStage] = useState(''),
     [dueOnly, setDueOnly] = useState(false),
     [q, setQ] = useState('');

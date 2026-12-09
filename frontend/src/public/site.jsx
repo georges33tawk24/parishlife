@@ -7,7 +7,7 @@ import { feedURL } from './api-data.js';
 export const SiteContext = createContext(null);
 export const useSite = () => useContext(SiteContext);
 
-export const REQUESTS = [
+const REQUESTS = [
   ['baptism', 'water', ['Baptism', 'المعمودية'], ['For a child or an adult', 'لطفل أو لشخص بالغ']],
   [
     'communion',
@@ -35,7 +35,7 @@ export const REQUESTS = [
     ['A copy of an entry in the parish register', 'إفادة عن قيد في سجلّ الرعية']
   ]
 ];
-export const OTHER_REQUESTS = [
+const OTHER_REQUESTS = [
   [
     'booking',
     'hall',
@@ -253,7 +253,7 @@ export function either(c, value) {
     alt = value?.[l]?.trim();
   return alt ? { text: alt, attrs: { lang: l, dir: l === 'ar' ? 'rtl' : 'ltr' } } : null;
 }
-export const paragraphList = text =>
+const paragraphList = text =>
   String(text || '')
     .split(/\n{2,}/)
     .map(p => p.trim())

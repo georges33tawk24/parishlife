@@ -673,7 +673,7 @@ function reasonDialog(gid, title, sub, call) {
 }
 
 /* A priest appoints a member as Leader or Assistant, with the appointment evidence and duties. */
-export function appointDialog(gid, pid, role) {
+function appointDialog(gid, pid, role) {
   openDrawer({
     title: role === 'Leader' ? L('Make leader', 'تعيين مسؤولاً') : L('Make assistant', 'تعيين مساعداً'),
     sub: nameOf(D.person(pid)),

@@ -29,7 +29,7 @@ const withQuery = (path, params) => {
 };
 
 /* Every page of a list that pages with size and cursor (Page<T> is { items, continuationToken }). */
-export async function listAll(path, { limit = 1000, size = 50, params = {} } = {}) {
+async function listAll(path, { limit = 1000, size = 50, params = {} } = {}) {
   const items = [];
   let cursor = '';
   do {

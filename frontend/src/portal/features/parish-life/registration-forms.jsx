@@ -79,7 +79,7 @@ export function paymentPill(row) {
   );
 }
 
-export const canCheckIn = row => row.status === 'Confirmed';
+const canCheckIn = row => row.status === 'Confirmed';
 
 export const registrationNext = row =>
   row.status === 'Submitted'
@@ -224,7 +224,7 @@ const instant = date =>
   !date || date === todayIso() ? new Date().toISOString() : new Date(`${date}T12:00:00Z`).toISOString();
 
 /* Seat decisions need a reason; an offer also needs the time it stays open (before the event). */
-export function decideDialog(row, action, form) {
+function decideDialog(row, action, form) {
   const names = {
     reserve: L('Reserve a place', 'احجز مقعداً'),
     offer: L('Offer a place', 'اعرض مقعداً'),
@@ -359,7 +359,7 @@ export function receiptDialog(row, form) {
 }
 
 /* Apply one of the policy's discounts, or remove the applied one; the API refuses a discount below money received. */
-export function discountDialog(row, form) {
+function discountDialog(row, form) {
   ask({
     title: L('Discount', 'الحسم'),
     sub: registrantName(row)?.lat || '',
@@ -391,7 +391,7 @@ export function discountDialog(row, form) {
 }
 
 /* Issue (or replace) a pickup code and show it once, or revoke it. The portal never keeps the code. */
-export function pickupCodeDialog(row) {
+function pickupCodeDialog(row) {
   ask({
     title: L('Pickup code', 'رمز الاستلام'),
     sub: registrantName(row)?.lat || '',

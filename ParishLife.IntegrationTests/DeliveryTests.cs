@@ -347,12 +347,6 @@ public class DeliveryTests
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
     });
 
-    private sealed class ShiftedClock : TimeProvider
-    {
-        public TimeSpan Offset { get; set; } = TimeSpan.Zero;
-
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
-    }
 
     // Records every outside request and answers as Resend, a push service and the WhatsApp API would.
     private sealed class StandIns

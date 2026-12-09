@@ -234,7 +234,7 @@ export function notes() {
   );
 }
 
-export function openPastoralForm(item = null, type = 'note', initialPerson = null) {
+function openPastoralForm(item = null, type = 'note', initialPerson = null) {
   if (!is('priest')) return;
   if (item && item.authorUserId !== session.user.id) return;
   const editing = !!item,

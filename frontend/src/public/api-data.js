@@ -92,7 +92,7 @@ export function toEvent(e) {
 }
 
 /* PublicMinistryDto → a ministry card */
-export const toMinistry = m => ({
+const toMinistry = m => ({
   id: m.id,
   name: m.name || '',
   nameAr: '',
@@ -113,7 +113,7 @@ const VISIT_TEXTS = [
   'sacramentNotes',
   'feastName'
 ];
-export function toProfile(dto) {
+function toProfile(dto) {
   const pr = dto?.profile || {};
   const visit = { email: pr.email || '', website: pr.website || '', feastDate: pr.feastDate || '' };
   for (const k of VISIT_TEXTS) {
@@ -139,7 +139,7 @@ export function toProfile(dto) {
 }
 
 /* AnnouncementDto (public) → a news post; translations are separate announcements, each keeps its language. */
-export const toPost = a => ({
+const toPost = a => ({
   id: a.id,
   at: a.publishedAt || '',
   title: a.title || '',
@@ -350,7 +350,7 @@ export async function loadHomeLiturgy(directory, tries = 4) {
    filed under the language the API served it in, so a block with no Arabic text leaves the Arabic slot
    empty rather than repeating the English. null when nothing is published: the page then keeps its
    built-in wording. A section the editor left out is left out here, and the page hides it. */
-export function toSite(pages) {
+function toSite(pages) {
   const site = {},
     stories = new Map();
   let any = false;

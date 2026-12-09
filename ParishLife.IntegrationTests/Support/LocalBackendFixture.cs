@@ -50,7 +50,7 @@ internal class LocalBackendFixture : IAsyncDisposable
             ["Storage:LocalPath"] = directory,
             ["BackgroundJobs:Enabled"] = "false"
         }).Build();
-        var environment = new FixtureEnvironment { ContentRootPath = directory };
+        var environment = new TestHostEnvironment { EnvironmentName = Environments.Development, ContentRootPath = directory };
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
@@ -67,7 +67,7 @@ internal class LocalBackendFixture : IAsyncDisposable
 
     public async Task InitializeAsync()
     {
-        var bootstrap = Services.GetRequiredService<SuperAdminBootstrapService>();
+        var bootstrap = ActivatorUtilities.CreateInstance<SuperAdminBootstrapService>(Services);
         foreach (var name in SuperAdminBootstrapService.Usernames)
         {
             var user = await bootstrap.PrepareAsync(name, "isolated-fixture-long-password", "isolated identity fixture", default);
@@ -111,17 +111,7 @@ internal class LocalBackendFixture : IAsyncDisposable
         return user.Id;
     }
 
-    public void As(string accountId, bool mfa = true)
-    {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, accountId) };
-        if (mfa)
-            claims.Add(new Claim("amr", "mfa"));
-        Services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
-        {
-            RequestServices = Services,
-            User = new ClaimsPrincipal(new ClaimsIdentity(claims, "IsolatedFixture"))
-        };
-    }
+    public void As(string accountId, bool mfa = true) => FixtureActor.Select(Services, accountId, "IsolatedFixture", mfa);
 
     // Leaves an operator account with its parish grants alone. A current MFA operator passes every parish check (owner decision,
     // 27 November 2026), so tests that need the registering parish owner without that bypass clear its PlatformOperator flag in this
@@ -146,11 +136,7 @@ internal class LocalBackendFixture : IAsyncDisposable
             new ClaimsIdentity([new Claim("amr", "recovery")]));
     }
 
-    public void AsAppointment(string accountId, string appointmentId)
-    {
-        As(accountId);
-        Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Headers["X-ParishLife-Appointment"] = appointmentId;
-    }
+    public void AsAppointment(string accountId, string appointmentId) => FixtureActor.SelectAppointment(Services, accountId, appointmentId, "IsolatedFixture");
 
     public async Task<string> AppointedOrganizationAsync()
     {
@@ -273,11 +259,4 @@ internal class LocalBackendFixture : IAsyncDisposable
             Directory.Delete(directory, true);
     }
 
-    private class FixtureEnvironment : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = Environments.Development;
-        public string ApplicationName { get; set; } = "ParishLife.Api";
-        public string ContentRootPath { get; set; } = string.Empty;
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
 }
