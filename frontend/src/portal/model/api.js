@@ -188,7 +188,47 @@ export const actingHeaders = path => {
   return id ? { [APPOINTMENT]: id } : {};
 };
 
-export async function api(path, method = 'GET', body, headers) {
+/* Identical reads in flight at the same moment share one request (owner, 9 December 2026: two overlapping parish loads asked
+   for every sacrament register twice, 14 reads at once). Only a plain GET (no body, no extra headers) is shared, keyed by the
+   signed-in account, the acting appointment and the path; the entry is dropped as soon as the answer arrives, so nothing is
+   cached. A caller that joins gets its own copy, taken before the first caller sees the answer, so no screen can edit
+   another screen's data. Errors reach every caller. A stuck request never holds others: only one started in the last
+   JOIN_WINDOW is joined, and a caller still unanswered after STALL sends its own. */
+const JOIN_WINDOW = 2000; // ms: overlapping loads start within moments of each other
+const STALL = 4000; // ms: after this a joined caller stops waiting on the shared request and asks again itself
+const inFlight = new Map();
+export function api(path, method = 'GET', body, headers) {
+  if (method !== 'GET' || body !== undefined || headers) return apiOnce(path, method, body, headers);
+  const key = `${session.accountUser?.id || ''}|${appointmentFor(path) || ''}|${path}`;
+  const found = inFlight.get(key);
+  if (found && Date.now() - found.started < JOIN_WINDOW) {
+    found.joined = true;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => apiOnce(path).then(resolve, reject), STALL);
+      found.pristine.then(
+        value => {
+          clearTimeout(timer);
+          resolve(value == null ? value : structuredClone(value));
+        },
+        error => {
+          clearTimeout(timer);
+          reject(error);
+        }
+      );
+    });
+  }
+  const request = apiOnce(path);
+  const entry = { joined: false, started: Date.now() };
+  // registered before the caller awaits, so these run first: the copy is untouched and the entry ends with the answer
+  entry.pristine = request.then(value => (entry.joined && value != null ? structuredClone(value) : value));
+  entry.pristine.catch(() => {});
+  const drop = () => inFlight.get(key) === entry && inFlight.delete(key);
+  request.then(drop, drop);
+  inFlight.set(key, entry);
+  return request;
+}
+
+async function apiOnce(path, method = 'GET', body, headers) {
   const id = appointmentFor(path);
   if (!id || headers?.[APPOINTMENT] !== undefined) return attempt(path, method, body, headers);
   try {
