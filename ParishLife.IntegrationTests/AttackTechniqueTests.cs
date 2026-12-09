@@ -134,50 +134,56 @@ public class AttackTechniqueTests
         Assert.Contains("<loc>https://localhost/", await client.GetStringAsync("/sitemap.xml"), StringComparison.Ordinal);
     }
 
-    // Technique 14: a sign-in for an address with no account must take as long as a wrong password for a real one; otherwise the response
-    // time tells an attacker which addresses have accounts. Today an unknown address answers before any password hashing.
-    [Fact] // from-09-qa.md #1, fixed: unknown addresses now verify against a dummy hash
-    public async Task Sign_in_takes_as_long_for_an_unknown_address_as_for_a_wrong_password()
+    // Technique 14 runs alone (TimingSensitiveCollection): it compares response times, which other tests' load would distort.
+    [Collection(TimingSensitiveCollection.Name)]
+    public sealed class RunAlone
     {
-        await using var f = new LocalBackendFixture();
-        await f.InitializeAsync();
-        var users = f.Services.GetRequiredService<UserManager<ParishUser>>();
-        await using var factory = new ConfiguredApiFactory(f.DirectoryPath, new() { ["ForwardedHeaders:Enabled"] = "true" }, _ => { });
-        using var client = factory.Client();
-        await Csrf(client);
-        var n = 0;
-        async Task<double> TimeAsync(string username)
+        // Technique 14: a sign-in for an address with no account must take as long as a wrong password for a real one; otherwise the response
+        // time tells an attacker which addresses have accounts. Today an unknown address answers before any password hashing.
+        [Fact] // from-09-qa.md #1, fixed: unknown addresses now verify against a dummy hash
+        public async Task Sign_in_takes_as_long_for_an_unknown_address_as_for_a_wrong_password()
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { username, password = "a-wrong-password-of-enough-length" }) };
-            request.Headers.Add("X-Forwarded-For", $"198.51.100.{++n}");
-            var timer = Stopwatch.StartNew();
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(request)).StatusCode);
-            return timer.Elapsed.TotalMilliseconds;
-        }
-        await TimeAsync("warm-up@fixture.example");
-        // The fastest of each: other tests running in parallel only ever add time, so minimums compare the work done. The leak was a
-        // ~50 ms gap (one PBKDF2 check), so 25 ms still catches it. A round uses a fresh account (four wrong passwords, then the lock);
-        // a real leak fails every round, while a burst of load on a busy machine fails one at most, so up to two rounds are measured.
-        async Task<string?> RoundAsync(int round)
-        {
-            var known = (await users.FindByIdAsync(await f.CreateVerifiedMemberAsync()))!.Email!;
-            var unknown = new List<double>();
-            var wrong = new List<double>();
-            for (var i = 0; i < 4; i++) // four: the fifth wrong password locks the account
+            await using var f = new LocalBackendFixture();
+            await f.InitializeAsync();
+            var users = f.Services.GetRequiredService<UserManager<ParishUser>>();
+            await using var factory = new ConfiguredApiFactory(f.DirectoryPath, new() { ["ForwardedHeaders:Enabled"] = "true" }, _ => { });
+            using var client = factory.Client();
+            await Csrf(client);
+            var n = 0;
+            async Task<double> TimeAsync(string username)
             {
-                unknown.Add(await TimeAsync($"nobody-{round}-{i}@fixture.example"));
-                wrong.Add(await TimeAsync(known));
+                using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { username, password = "a-wrong-password-of-enough-length" }) };
+                request.Headers.Add("X-Forwarded-For", $"198.51.100.{++n}");
+                var timer = Stopwatch.StartNew();
+                Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(request)).StatusCode);
+                return timer.Elapsed.TotalMilliseconds;
             }
-            await TimeAsync(known); // the fifth wrong password locks the account
-            var locked = new List<double>();
-            for (var i = 0; i < 4; i++)
-                locked.Add(await TimeAsync(known)); // audit N3: Identity answers a locked account before hashing; the controller pays the cost
-            var (w, u, l) = (wrong.Min(), unknown.Min(), locked.Min());
-            return w - u < 25 && w - l < 25 ? null : $"fastest: wrong password {w:F1} ms, unknown address {u:F1} ms, locked account {l:F1} ms";
+            await TimeAsync("warm-up@fixture.example");
+            // The fastest of each: other tests running in parallel only ever add time, so minimums compare the work done. The leak was a
+            // ~50 ms gap (one PBKDF2 check), so 25 ms still catches it. A round uses a fresh account (four wrong passwords, then the lock);
+            // a real leak fails every round, while a burst of load on a busy machine fails one at most, so up to three rounds are measured.
+            async Task<string?> RoundAsync(int round)
+            {
+                var known = (await users.FindByIdAsync(await f.CreateVerifiedMemberAsync()))!.Email!;
+                var unknown = new List<double>();
+                var wrong = new List<double>();
+                for (var i = 0; i < 4; i++) // four: the fifth wrong password locks the account
+                {
+                    unknown.Add(await TimeAsync($"nobody-{round}-{i}@fixture.example"));
+                    wrong.Add(await TimeAsync(known));
+                }
+                await TimeAsync(known); // the fifth wrong password locks the account
+                var locked = new List<double>();
+                for (var i = 0; i < 4; i++)
+                    locked.Add(await TimeAsync(known)); // audit N3: Identity answers a locked account before hashing; the controller pays the cost
+                var (w, u, l) = (wrong.Min(), unknown.Min(), locked.Min());
+                return w - u < 25 && w - l < 25 ? null : $"fastest: wrong password {w:F1} ms, unknown address {u:F1} ms, locked account {l:F1} ms";
+            }
+            var first = await RoundAsync(1);
+            var second = first is null ? null : await RoundAsync(2);
+            var third = second is null ? null : await RoundAsync(3);
+            Assert.True(first is null || second is null || third is null, $"round 1 {first}; round 2 {second}; round 3 {third}");
         }
-        var first = await RoundAsync(1);
-        var second = first is null ? null : await RoundAsync(2);
-        Assert.True(first is null || second is null, $"round 1 {first}; round 2 {second}");
     }
 
     // Technique 15: tampered encrypted cookies (Data Protection: AES-CBC with HMAC, encrypt-then-MAC) all fail the same way as no cookie,

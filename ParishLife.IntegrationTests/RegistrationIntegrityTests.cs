@@ -143,104 +143,109 @@ public class RegistrationIntegrityTests
         Assert.Equal("Reviewed question version two", Assert.Single(oldForm.Fields).Label);
     }
 
-    [Fact]
-    public async Task Assigned_checkin_and_cashier_only_accounts_use_versioned_HTTP_projections_without_sensitive_registration_access()
+    // Runs alone (TimingSensitiveCollection): a long walk-through of sign-ins, check-in and cash steps that other tests' load can stall.
+    [Collection(TimingSensitiveCollection.Name)]
+    public sealed class RunAlone
     {
-        await using var fixture = new LocalBackendFixture();
-        fixture.Clock.Now = DateTimeOffset.UtcNow;
-        await fixture.InitializeAsync();
-        var x = await CreateAsync(fixture);
-        await ConfigureAsync(x);
-        await OpenAsync(x);
-        var confirmed = await RegisterAsync(x, await PersonAsync(x, child: true), child: true);
-        x.Scheduling.Use();
-        await x.Service.ActAsync(x.Parish, x.Event.Id, confirmed.Id, new RegistrationActionDto
+        [Fact]
+        public async Task Assigned_checkin_and_cashier_only_accounts_use_versioned_HTTP_projections_without_sensitive_registration_access()
         {
-            OperationId = Guid.NewGuid(), Version = (await x.Service.GetAsync(x.Parish, x.Event.Id, confirmed.Id, default)).Version,
-            Action = "confirm", Reason = "Isolated approved participant"
-        }, default);
-        var submitted = await RegisterAsync(x, await PersonAsync(x, child: false), child: false);
-        await using var factory = new LocalApiFactory(fixture.DirectoryPath);
-        using var door = factory.Client();
-        using var unassigned = factory.Client();
-        using var cashier = factory.Client();
-        using var anonymous = factory.Client();
-        await MinistryHttpTests.LoginAsync(door, await UsernameAsync(fixture, x.DoorAccount), mfa: true);
-        await MinistryHttpTests.LoginAsync(unassigned, await UsernameAsync(fixture, x.UnassignedAccount), mfa: true);
-        await MinistryHttpTests.LoginAsync(cashier, await UsernameAsync(fixture, x.CashierAccount), mfa: true);
-        var rowPath = x.Path + "/registrations/" + confirmed.Id;
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(x.Path + "/registrations/door")).StatusCode);
-        Assert.False((await unassigned.GetAsync(x.Path + "/registrations/door")).IsSuccessStatusCode);
-        Assert.False((await unassigned.GetAsync(rowPath + "/door")).IsSuccessStatusCode);
-        Assert.False((await cashier.GetAsync(rowPath + "/door")).IsSuccessStatusCode);
-        Assert.False((await door.GetAsync(rowPath + "/cashier")).IsSuccessStatusCode);
-        foreach (var client in new[] { door, cashier })
-        {
-            Assert.False((await client.GetAsync(x.Path + "/registrations")).IsSuccessStatusCode);
-            Assert.False((await client.GetAsync(rowPath)).IsSuccessStatusCode);
-            Assert.False((await client.GetAsync(x.Path + "/registration")).IsSuccessStatusCode);
+            await using var fixture = new LocalBackendFixture();
+            fixture.Clock.Now = DateTimeOffset.UtcNow;
+            await fixture.InitializeAsync();
+            var x = await CreateAsync(fixture);
+            await ConfigureAsync(x);
+            await OpenAsync(x);
+            var confirmed = await RegisterAsync(x, await PersonAsync(x, child: true), child: true);
+            x.Scheduling.Use();
+            await x.Service.ActAsync(x.Parish, x.Event.Id, confirmed.Id, new RegistrationActionDto
+            {
+                OperationId = Guid.NewGuid(), Version = (await x.Service.GetAsync(x.Parish, x.Event.Id, confirmed.Id, default)).Version,
+                Action = "confirm", Reason = "Isolated approved participant"
+            }, default);
+            var submitted = await RegisterAsync(x, await PersonAsync(x, child: false), child: false);
+            await using var factory = new LocalApiFactory(fixture.DirectoryPath);
+            using var door = factory.Client();
+            using var unassigned = factory.Client();
+            using var cashier = factory.Client();
+            using var anonymous = factory.Client();
+            await MinistryHttpTests.LoginAsync(door, await UsernameAsync(fixture, x.DoorAccount), mfa: true);
+            await MinistryHttpTests.LoginAsync(unassigned, await UsernameAsync(fixture, x.UnassignedAccount), mfa: true);
+            await MinistryHttpTests.LoginAsync(cashier, await UsernameAsync(fixture, x.CashierAccount), mfa: true);
+            var rowPath = x.Path + "/registrations/" + confirmed.Id;
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(x.Path + "/registrations/door")).StatusCode);
+            Assert.False((await unassigned.GetAsync(x.Path + "/registrations/door")).IsSuccessStatusCode);
+            Assert.False((await unassigned.GetAsync(rowPath + "/door")).IsSuccessStatusCode);
+            Assert.False((await cashier.GetAsync(rowPath + "/door")).IsSuccessStatusCode);
+            Assert.False((await door.GetAsync(rowPath + "/cashier")).IsSuccessStatusCode);
+            foreach (var client in new[] { door, cashier })
+            {
+                Assert.False((await client.GetAsync(x.Path + "/registrations")).IsSuccessStatusCode);
+                Assert.False((await client.GetAsync(rowPath)).IsSuccessStatusCode);
+                Assert.False((await client.GetAsync(x.Path + "/registration")).IsSuccessStatusCode);
+            }
+
+            var doorResponse = await door.GetAsync(x.Path + "/registrations/door");
+            var doorJson = await doorResponse.Content.ReadAsStringAsync();
+            AssertPrivateDataAbsent(doorJson);
+            Assert.DoesNotContain("fee", doorJson);
+            Assert.DoesNotContain("received", doorJson);
+            var participant = Assert.Single((await MinistryHttpTests.ReadAsync<Page<Versioned<DoorRegistrationDto>>>(doorResponse)).Items);
+            Assert.Equal(confirmed.Id, participant.Value.Id);
+            Assert.Equal("collector-1", Assert.Single(participant.Value.Collectors).Id);
+            Assert.False(string.IsNullOrWhiteSpace(participant.Version));
+            Assert.Equal(HttpStatusCode.NotFound, (await door.GetAsync(x.Path + "/registrations/" + submitted.Id + "/door")).StatusCode);
+            door.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            Assert.Equal(HttpStatusCode.BadRequest, (await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
+            {
+                OperationId = Guid.NewGuid(), Version = participant.Version, Action = "arrive", OccurredAt = DateTimeOffset.UtcNow
+            })).StatusCode);
+            await MinistryHttpTests.CsrfAsync(door);
+            await MinistryHttpTests.ReadAsync<PresenceChangeDto>(await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
+            {
+                OperationId = Guid.NewGuid(), Version = participant.Version, Action = "arrive", OccurredAt = DateTimeOffset.UtcNow
+            }));
+            participant = await MinistryHttpTests.ReadAsync<Versioned<DoorRegistrationDto>>(await door.GetAsync(rowPath + "/door"));
+            Assert.Equal("Present", participant.Value.Presence);
+            Assert.Equal(HttpStatusCode.Forbidden, (await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
+            {
+                OperationId = Guid.NewGuid(), Version = participant.Version, Action = "checkout", OccurredAt = DateTimeOffset.UtcNow
+            })).StatusCode);
+            await MinistryHttpTests.ReadAsync<PresenceChangeDto>(await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
+            {
+                OperationId = Guid.NewGuid(), Version = participant.Version, Action = "checkout", OccurredAt = DateTimeOffset.UtcNow,
+                CollectorId = participant.Value.Collectors[0].Id, VerificationEvidence = "Isolated actual collector ID verification"
+            }));
+            Assert.Equal("Departed", (await MinistryHttpTests.ReadAsync<Versioned<DoorRegistrationDto>>(await door.GetAsync(rowPath + "/door"))).Value.Presence);
+
+            var cashierResponse = await cashier.GetAsync(x.Path + "/registrations/cashier");
+            var cashierJson = await cashierResponse.Content.ReadAsStringAsync();
+            AssertPrivateDataAbsent(cashierJson);
+            Assert.DoesNotContain("collectors", cashierJson);
+            Assert.DoesNotContain("presence", cashierJson);
+            Assert.Equal(2, (await MinistryHttpTests.ReadAsync<Page<Versioned<CashierRegistrationDto>>>(cashierResponse)).Items.Count);
+            var balance = await MinistryHttpTests.ReadAsync<Versioned<CashierRegistrationDto>>(await cashier.GetAsync(rowPath + "/cashier"));
+            Assert.Equal(10m, balance.Value.Outstanding);
+            await MinistryHttpTests.ReadAsync<RegistrationMovementDto>(await cashier.PostAsJsonAsync(rowPath + "/receipts", new RecordEventReceiptDto
+            {
+                OperationId = Guid.NewGuid(), Version = balance.Version, Amount = 4m, Currency = balance.Value.Currency,
+                OccurredAt = DateTimeOffset.UtcNow, EvidenceReference = "Isolated actual cash receipt"
+            }));
+            Assert.Equal(HttpStatusCode.Conflict, (await cashier.PostAsJsonAsync(rowPath + "/receipts", new RecordEventReceiptDto
+            {
+                OperationId = Guid.NewGuid(), Version = balance.Version, Amount = 1m, Currency = balance.Value.Currency,
+                OccurredAt = DateTimeOffset.UtcNow, EvidenceReference = "Isolated stale cash receipt"
+            })).StatusCode);
+            balance = await MinistryHttpTests.ReadAsync<Versioned<CashierRegistrationDto>>(await cashier.GetAsync(rowPath + "/cashier"));
+            Assert.Equal(4m, balance.Value.Received);
+            Assert.Equal(6m, balance.Value.Outstanding);
+            var refund = await MinistryHttpTests.ReadAsync<RegistrationRefundDto>(await cashier.PostAsJsonAsync(rowPath + "/refunds", new RequestEventRefundDto
+            {
+                OperationId = Guid.NewGuid(), Version = balance.Version, Amount = 2m, Reason = "Isolated reviewed refund request"
+            }));
+            Assert.Equal("Requested", refund.Status);
+            Assert.False((await cashier.GetAsync(rowPath + "/movements")).IsSuccessStatusCode);
         }
-
-        var doorResponse = await door.GetAsync(x.Path + "/registrations/door");
-        var doorJson = await doorResponse.Content.ReadAsStringAsync();
-        AssertPrivateDataAbsent(doorJson);
-        Assert.DoesNotContain("fee", doorJson);
-        Assert.DoesNotContain("received", doorJson);
-        var participant = Assert.Single((await MinistryHttpTests.ReadAsync<Page<Versioned<DoorRegistrationDto>>>(doorResponse)).Items);
-        Assert.Equal(confirmed.Id, participant.Value.Id);
-        Assert.Equal("collector-1", Assert.Single(participant.Value.Collectors).Id);
-        Assert.False(string.IsNullOrWhiteSpace(participant.Version));
-        Assert.Equal(HttpStatusCode.NotFound, (await door.GetAsync(x.Path + "/registrations/" + submitted.Id + "/door")).StatusCode);
-        door.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
-        Assert.Equal(HttpStatusCode.BadRequest, (await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
-        {
-            OperationId = Guid.NewGuid(), Version = participant.Version, Action = "arrive", OccurredAt = DateTimeOffset.UtcNow
-        })).StatusCode);
-        await MinistryHttpTests.CsrfAsync(door);
-        await MinistryHttpTests.ReadAsync<PresenceChangeDto>(await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
-        {
-            OperationId = Guid.NewGuid(), Version = participant.Version, Action = "arrive", OccurredAt = DateTimeOffset.UtcNow
-        }));
-        participant = await MinistryHttpTests.ReadAsync<Versioned<DoorRegistrationDto>>(await door.GetAsync(rowPath + "/door"));
-        Assert.Equal("Present", participant.Value.Presence);
-        Assert.Equal(HttpStatusCode.Forbidden, (await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
-        {
-            OperationId = Guid.NewGuid(), Version = participant.Version, Action = "checkout", OccurredAt = DateTimeOffset.UtcNow
-        })).StatusCode);
-        await MinistryHttpTests.ReadAsync<PresenceChangeDto>(await door.PostAsJsonAsync(rowPath + "/presence", new RecordPresenceDto
-        {
-            OperationId = Guid.NewGuid(), Version = participant.Version, Action = "checkout", OccurredAt = DateTimeOffset.UtcNow,
-            CollectorId = participant.Value.Collectors[0].Id, VerificationEvidence = "Isolated actual collector ID verification"
-        }));
-        Assert.Equal("Departed", (await MinistryHttpTests.ReadAsync<Versioned<DoorRegistrationDto>>(await door.GetAsync(rowPath + "/door"))).Value.Presence);
-
-        var cashierResponse = await cashier.GetAsync(x.Path + "/registrations/cashier");
-        var cashierJson = await cashierResponse.Content.ReadAsStringAsync();
-        AssertPrivateDataAbsent(cashierJson);
-        Assert.DoesNotContain("collectors", cashierJson);
-        Assert.DoesNotContain("presence", cashierJson);
-        Assert.Equal(2, (await MinistryHttpTests.ReadAsync<Page<Versioned<CashierRegistrationDto>>>(cashierResponse)).Items.Count);
-        var balance = await MinistryHttpTests.ReadAsync<Versioned<CashierRegistrationDto>>(await cashier.GetAsync(rowPath + "/cashier"));
-        Assert.Equal(10m, balance.Value.Outstanding);
-        await MinistryHttpTests.ReadAsync<RegistrationMovementDto>(await cashier.PostAsJsonAsync(rowPath + "/receipts", new RecordEventReceiptDto
-        {
-            OperationId = Guid.NewGuid(), Version = balance.Version, Amount = 4m, Currency = balance.Value.Currency,
-            OccurredAt = DateTimeOffset.UtcNow, EvidenceReference = "Isolated actual cash receipt"
-        }));
-        Assert.Equal(HttpStatusCode.Conflict, (await cashier.PostAsJsonAsync(rowPath + "/receipts", new RecordEventReceiptDto
-        {
-            OperationId = Guid.NewGuid(), Version = balance.Version, Amount = 1m, Currency = balance.Value.Currency,
-            OccurredAt = DateTimeOffset.UtcNow, EvidenceReference = "Isolated stale cash receipt"
-        })).StatusCode);
-        balance = await MinistryHttpTests.ReadAsync<Versioned<CashierRegistrationDto>>(await cashier.GetAsync(rowPath + "/cashier"));
-        Assert.Equal(4m, balance.Value.Received);
-        Assert.Equal(6m, balance.Value.Outstanding);
-        var refund = await MinistryHttpTests.ReadAsync<RegistrationRefundDto>(await cashier.PostAsJsonAsync(rowPath + "/refunds", new RequestEventRefundDto
-        {
-            OperationId = Guid.NewGuid(), Version = balance.Version, Amount = 2m, Reason = "Isolated reviewed refund request"
-        }));
-        Assert.Equal("Requested", refund.Status);
-        Assert.False((await cashier.GetAsync(rowPath + "/movements")).IsSuccessStatusCode);
     }
 
     private static void AssertPrivateDataAbsent(string json)
