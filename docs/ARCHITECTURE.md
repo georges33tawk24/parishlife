@@ -79,7 +79,7 @@ Take a parish secretary saving a new calendar event:
    - Security headers on every answer (`nosniff`, `DENY` framing, referrer and permissions policies), and `Cache-Control: no-store` on `/api`.
    - Compression, for pages and assets only, never for `/api`.
    - The static pages, which are answered here and never count against the API limits.
-   - The rate limiter: 200 requests a minute per address, and 20 a minute on sign-in and other account actions.
+   - The rate limiter (`Authorization/RequestLimits.cs`): 600 requests a minute for each signed-in session, 200 a minute per address for everyone else, and 20 a minute per address on sign-in and other account actions.
    - Cookie authentication, which **checks the server-side session on every request**: a sign-out, a password change or a suspension ends the session at once.
    - The recovery-session gate: a restricted recovery sign-in reaches only the few actions marked `[AllowRecoverySession]`.
 4. **Controller.** Every action needs a signed-in user unless it is marked anonymous (43 are). The global CSRF filter checks the anti-forgery header on every write. Input classes are validated by their attributes.

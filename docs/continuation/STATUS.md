@@ -345,7 +345,7 @@ The overall to-do list is `docs/REMAINING-WORK.md` (Georges, 12 November). This 
   - Decisions: the full-stack chat no longer asks "deploy?"; it pushes and sends the request, and the Azure chat asks the owner once. Tests: only the changed feature's specs, the full e2e suite only when shared code changed or once before a deploy. Windows reserves TCP 7363–7562, so use E2E_PORT 7311–7362.
 
   Open owner items:
-  - **Rate limit:** proposed counting signed-in staff per account at about 600 requests a minute (anonymous visitors stay at 200 per IP). The owner asked for an explanation but has not decided; nothing changed.
+  - **Rate limit:** proposed counting signed-in staff per account at about 600 requests a minute (anonymous visitors stay at 200 per IP). **Decided 11 December: yes, 600.** Done: `Authorization/RequestLimits.cs` counts each signed-in session on its own (600), everyone else per address (200); the sign-in limit (20) is unchanged. Test: `RequestLimitsTests`.
   - **Maronite eparchies:** the 10 in Lebanon (GCatholic) were given to the owner to enter by hand in Organizations: Beirut, Antelias, Tripoli and Tyre (archeparchies); Byblos/Jbeil, Batroun, Joubbé-Sarba-Jounieh, Sidon, Zahleh and Baalbek-Deir el Ahmar (eparchies). Seats for Joubbé-Sarba-Jounieh and Baalbek-Deir el Ahmar are unconfirmed. Nothing was seeded.
   - **Wadi al-Arz:** the owner can now delete "Maronite Archeparchy of Wadi al-Arz" (`f9a3f41` is live); not done by us.
   - **Colin Tawk's person record:** the delete fix is live; still to be retried by the owner (archive, then Delete).

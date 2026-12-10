@@ -103,8 +103,8 @@ builder.Services.AddRateLimiter(options =>
         SecurityEvents.Log(context.HttpContext, "security.rate_limited");
         return ValueTask.CompletedTask;
     };
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 200, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
-    options.AddPolicy("authentication", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(RequestLimits.Partition);
+    options.AddPolicy("authentication", context => RequestLimits.PerMinute(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", 20));
 });
 var app = builder.Build();
 // When App Service sets ASPNETCORE_FORWARDEDHEADERS_ENABLED the framework already runs this middleware with the same settings (cleared
