@@ -1,5 +1,5 @@
 /* Dialogs every part of the portal uses: the required-field check, asking before a consequential
-   step, switching parish, sharing a link, previewing a document, and choosing which record to
+   step, saying why something cannot be deleted, switching parish, sharing a link, previewing a document, and choosing which record to
    create. */
 import { t } from '../../lib/i18n.js';
 import { bus, go } from '../model/store.js';
@@ -208,6 +208,57 @@ export function confirmAction({ title, body, cta, danger = false, then, back = L
       });
       if (onBack) el.querySelector('#cf_back').addEventListener('click', onBack);
     }
+  });
+}
+
+/* Why something cannot be deleted, said in full (owner, 10 December 2026: a short "cannot delete" message did not say what to do).
+   reasons: [{ title, body, action: { label, fn } }]; instead: { label, fn }, what to do in place of deleting. */
+export function cannotDelete({ name, reasons, instead }) {
+  openModal({
+    title: L('This cannot be deleted yet', 'لا يمكن حذف هذا بعد'),
+    sub: name,
+    body: (
+      <div className="stack" data-cannot-delete="">
+        {reasons.map(({ title, body, action }, i) => (
+          <div key={i} className="listrow u-px-0">
+            <span className="grow">
+              {title ? <b>{title}</b> : null}
+              <span className={title ? 'help u-block' : 'u-block'}>{body}</span>
+            </span>
+            {action ? (
+              <button
+                className="btn btn-secondary btn-dense"
+                onClick={() => {
+                  closeOverlays();
+                  action.fn();
+                }}
+              >
+                {action.label}
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    ),
+    foot: (
+      <>
+        <button className="btn btn-secondary" data-close="">
+          {L('Close', 'إغلاق')}
+        </button>
+        {instead ? (
+          <button
+            className="btn btn-primary u-push"
+            id="cd_instead"
+            onClick={() => {
+              closeOverlays();
+              instead.fn();
+            }}
+          >
+            {instead.label}
+          </button>
+        ) : null}
+      </>
+    )
   });
 }
 

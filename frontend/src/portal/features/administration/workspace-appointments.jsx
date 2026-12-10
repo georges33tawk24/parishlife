@@ -547,7 +547,11 @@ export function Appointments({ data, parishId: routeParish = '' }) {
             )}
           </Section>
         ) : null}
-        <OfficeAccess parishes={parishes} parishId={parishId} />
+        <OfficeAccess
+          parishes={parishes}
+          parishId={parishId}
+          search={data.scopes.operator ? {} : archId && canInvite(archId) ? { archdioceseId: archId } : null}
+        />
         {archId ? (
           <Section title={L('Archdiocese staff', 'موظفو الأبرشية')}>
             <List key={archId} archdioceseId={archId} canInvite={canInvite(archId)} />

@@ -2,7 +2,7 @@
 // no longer have to work by pasted reference. Every read is recorded in the operator's own platform audit partition.
 // Main functions: ParishesAsync, ArchdiocesesAsync, AccountsAsync (super admins first) and AccountAsync filter, order and page bounded
 // reads; Project returns the safe account view (no credentials, recovery data or key material) with its verification and authenticator
-// dates (WithDatesAsync fills them for older accounts); StatusOf names an account's Active/Suspended/Pending state.
+// dates (WithDatesAsync fills them for older accounts); StatusOf names an account's Active/Suspended/Pending/Closed state.
 
 using System.Globalization;
 using ParishLife.Api.DTOs.Administration;
@@ -21,7 +21,7 @@ namespace ParishLife.Api.Services.Administration;
 public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirectory parishes, IPlatformAccess platform, MfaAccountAccess proof,
     ICurrentActor actor, IRecordTransactions records, TimeProvider clock)
 {
-    internal static readonly string[] AccountStatuses = ["Active", "Suspended", "Pending"];
+    internal static readonly string[] AccountStatuses = ["Active", "Suspended", "Pending", "Closed"];
 
     public async Task<Page<ParishDto>> ParishesAsync(string? q, string? status, int size, string? cursor, CancellationToken ct)
     {
@@ -58,7 +58,7 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
         await RequireAsync(ct);
         var wanted = string.IsNullOrWhiteSpace(status) ? null
             : AccountStatuses.FirstOrDefault(s => s == status.Trim())
-              ?? throw new DomainException("invalid_input", "Use Active, Suspended or Pending as the account status.");
+              ?? throw new DomainException("invalid_input", "Use Active, Suspended, Pending or Closed as the account status.");
         var text = Search(q);
         var rows = (await directory.AccountsAsync(ct))
             .Where(r => !string.IsNullOrEmpty(r.Value.Id))
@@ -103,7 +103,7 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
             : throw DomainException.NotFound("account");
     }
 
-    internal static string StatusOf(ParishUser user) => user.Suspended ? "Suspended" : user.Active ? "Active" : "Pending";
+    internal static string StatusOf(ParishUser user) => user.ClosedAt is not null ? "Closed" : user.Suspended ? "Suspended" : user.Active ? "Active" : "Pending";
 
     internal static PlatformAccountDto Project(ParishUser user) => new()
     {

@@ -104,6 +104,7 @@ const ready = routes =>
 
 export async function hydrate({ progressive = false, route = '' } = {}) {
   const gen = ++generation;
+  behind = null; // everything is read again here
   const parish = session.parishes.find(p => p.id === session.parishId);
   const d = emptyParish(parish);
   loadFailures.clear();
@@ -205,14 +206,29 @@ const saving = busy =>
 /* After a save only the modules whose collections changed are read again, with the modules that need a changed one; the
    rest of the parish stays as loaded (owner, 30 November 2026: every save reloaded every module, about 70 requests, so a third
    save within a minute reached the API's 200-a-minute limit and the form hung). A change no module owns reloads everything. */
-export async function reload(changed, scope) {
+/* A people save frees the form after the people and households alone are read again; the slow parts (the duplicate check, every
+   person's facts, the photos, the groups that show people's names) follow in the background (I-05: each took one to three seconds
+   and the form waited for all of them). What a background read brings is dropped when something else was loaded or is being
+   edited meanwhile, and read again after the next save. */
+const QUICK = ['PEOPLE', 'ARCHIVED', 'PERSON_EXTRA', 'HOUSEHOLDS'];
+let behind = null; // the collections still to be read again in full
+async function catchUp() {
+  if (!behind || running) return;
+  const keys = behind;
+  if ((await reload(keys, undefined, true)) && behind === keys) behind = null;
+}
+
+export async function reload(changed, scope, background = false) {
   const parish = session.parishes.find(p => p.id === session.parishId);
   const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));
   if (!parish || !touched.length || changed.some(k => !owned().has(k))) return hydrate();
-  const mods = MODULES.filter(m => touched.includes(m) || m.needs?.some(k => changed.includes(k))); // a household role leaves PEOPLE as it was
+  const mods = scope?.quick
+    ? touched
+    : MODULES.filter(m => touched.includes(m) || m.needs?.some(k => changed.includes(k))); // a household role leaves PEOPLE as it was
   const gen = ++generation;
   const d = emptyParish(parish);
   for (const k of KEYS) if (!mods.some(m => m.keys.includes(k))) d[k] = clone(D[k]); // what is not read again stays
+  if (scope?.quick) for (const k of ['DUPLICATES', 'ACCOUNTS']) d[k] = clone(D[k]);
   const load = async (m, ready) => {
     try {
       await m.load(parish, d, ready, scope); // scope: what a module may read again alone (ministries: one group)
@@ -228,12 +244,14 @@ export async function reload(changed, scope) {
     people,
     ...mods.filter(m => !first.includes(m)).map(m => load(m, m.needs?.includes('PEOPLE') ? { people } : {}))
   ]);
-  if (gen !== generation) return true; // a newer load has taken over
+  if (gen !== generation) return !background; // a newer load has taken over
+  if (background && (running || KEYS.some(k => JSON.stringify(D[k]) !== JSON.stringify(baseline[k])))) return false;
   for (const k of [...new Set([...mods.flatMap(m => m.keys), ...DERIVED])])
     if (KEYS.includes(k)) {
       applyKey(k, d[k]);
       baseline[k] = clone(D[k]);
     }
+  if (background) ready(mods.flatMap(m => m.routes));
   return true;
 }
 
@@ -283,7 +301,10 @@ export function persist() {
             })
           );
         }
-        await reload(changed); // the screens show what the API stored, and nothing it did not
+        if (changed.every(k => QUICK.includes(k) || DERIVED.includes(k))) {
+          await reload(changed, { quick: true });
+          behind = [...new Set([...(behind || []), ...changed])];
+        } else await reload(changed); // the screens show what the API stored, and nothing it did not
         if (saved) lastSaved = new Date().toISOString();
       }
       saveFailed = !ok;
@@ -305,6 +326,7 @@ export function persist() {
     } finally {
       running = null;
       saving(false);
+      catchUp().catch(() => {}); // a signed-out session (401) is handled by the next request and the live updates
     }
   });
   return running;

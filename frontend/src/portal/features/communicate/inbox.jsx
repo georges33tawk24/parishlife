@@ -1463,7 +1463,7 @@ export function InboxPage({ params = [] }) {
             {folders.map(([v, label, n]) => (
               <button key={v} type="button" aria-pressed={filters.box === v} onClick={() => set({ box: v })}>
                 {label}
-                {n ? <span className="mail-count">{n}</span> : null}
+                {n ? <span className="badge badge-strong">{n}</span> : null}
               </button>
             ))}
           </div>

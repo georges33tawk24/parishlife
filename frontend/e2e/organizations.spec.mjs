@@ -66,6 +66,7 @@ test('a super admin moves a church out of a duplicate archdiocese, then deletes 
   await more(names.duplicate).click();
   await pick('Delete archdiocese').click();
   await expect(page.getByText('Move its churches first')).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
 
   // the church moves to the original, confirmed with the password and a fresh authenticator code
   await more(names.church).click();

@@ -5,23 +5,25 @@
    column, super admins first on a light green row, the verification and authenticator with their dates, the reference kept, and a
    red Suspend button at the end of the row. Reasons are optional and a suspension asks "Are you sure…?" first.
    Every list read is audited by the API. Suspending an account keeps all its records; it ends the account's sessions and stops
-   sign-in until it is reinstated. Operator accounts, and your own, are not suspended or deleted here. A verified account is never
-   deleted: the person closes it themselves in My account.
+   sign-in until it is reinstated. Operator accounts, and your own, are not suspended, closed or deleted here. A verified account is never
+   deleted: it is closed, by the person in My account or by a super admin here (owner, 10 December 2026).
    Main members: Platform (the tab), accountStatus (the suspend/reinstate form, also used by the people list), superAdmin,
-   deleteAccount and PlatformAccounts. */
+   closeAccount, deleteAccount and PlatformAccounts. */
 import { useState } from 'react';
 import { Pill, openDrawer, toast, ListSkeleton, Table } from '../../ui/ui.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { Select } from '../../ui/components.jsx';
 import { session } from '../../model/api.js';
 import * as A from '../../model/modules/administration-api.js';
+import { proofFields } from '../../ui/proof-box.jsx';
 import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, openForm, shortDay } from './workspace-forms.jsx';
 
 const ACCOUNT_STATUS = {
   Active: [L('Active', 'فعّال'), 'success'],
   Suspended: [L('Suspended', 'معلّق'), 'danger'],
-  Pending: [L('Registration not finished', 'التسجيل غير مكتمل'), 'warning']
+  Pending: [L('Registration not finished', 'التسجيل غير مكتمل'), 'warning'],
+  Closed: [L('Closed', 'مغلق'), '']
 };
 
 const Loading = ({ state }) =>
@@ -65,7 +67,13 @@ export async function accountStatus(accountId, done) {
         ? A.suspendAccount(accountId, version, v.reason)
         : account.status === 'Suspended'
           ? A.reinstateAccount(accountId, version, v.reason)
-          : Promise.reject(new Error(L('This account has not finished registering.', 'لم يُكمل هذا الحساب التسجيل.'))),
+          : Promise.reject(
+              new Error(
+                account.status === 'Closed'
+                  ? L('This account is closed for good.', 'هذا الحساب مغلق نهائياً.')
+                  : L('This account has not finished registering.', 'لم يُكمل هذا الحساب التسجيل.')
+              )
+            ),
     done
   });
 }
@@ -90,6 +98,36 @@ async function superAdmin(accountId, done) {
     fields: [],
     label: grant ? L('Make super admin', 'تعيين مشرفاً عاماً') : L('Remove super admin', 'إزالة المشرف العام'),
     save: () => (grant ? A.makeSuperAdmin(accountId, version) : A.removeSuperAdmin(accountId, version)),
+    done
+  });
+}
+
+/* Close a verified account for good, as its owner could in My account. The API refuses one that still holds a church, a ministry
+   or an appointment, and says which. */
+async function closeAccount(accountId, done) {
+  const { value: account, version } = await A.platformAccount(accountId);
+  openForm({
+    title: L('Close the account', 'إغلاق الحساب'),
+    sub: account.displayName || account.userName,
+    intro: L(
+      'Closing is for good: they are signed out, can no longer sign in, and their name, email and private notes are erased. What parishes recorded about them stays with those parishes. To stop sign-in for a while, suspend instead.',
+      'الإغلاق نهائي: يُسجَّل خروج صاحب الحساب ولا يمكنه الدخول بعدها، ويُمحى اسمه وبريده وملاحظاته الخاصة. ويبقى عند الرعايا ما سجّلته عنه. لوقف الدخول مؤقتاً، علّق الحساب بدلاً من ذلك.'
+    ),
+    fields: [reasonField, ...proofFields()],
+    label: L('Close the account', 'إغلاق الحساب'),
+    saved: L('Account closed', 'أُغلق الحساب'),
+    confirm: () => ({
+      question: L(
+        'Are you sure you want to close this account? This cannot be undone.',
+        'هل أنت متأكد أنك تريد إغلاق هذا الحساب؟ لا يمكن التراجع عن ذلك.'
+      ),
+      yes: L('Yes, close it', 'نعم، أغلقه')
+    }),
+    save: v =>
+      A.closeAccount(accountId, version, v.reason, {
+        currentPassword: v.currentPassword || null,
+        currentCode: v.currentCode
+      }),
     done
   });
 }
@@ -124,6 +162,7 @@ const ACTIONS = {
   RemovedSuperAdmin: ['Super admin removed', 'أُزيل المشرف العام'],
   Suspended: ['Suspended', 'عُلّق'],
   Reinstated: ['Reinstated', 'أُعيد تفعيله'],
+  Closed: ['Closed', 'أُغلق'],
   Deleted: ['Deleted', 'حُذف']
 };
 
@@ -211,8 +250,9 @@ function PlatformAccounts() {
           rows={rows.map(a => {
             const [label, tone] = ACCOUNT_STATUS[a.status] || [a.status, ''];
             const mine = a.accountId === me;
-            const changeable = !a.platformOperator && !mine && a.status !== 'Pending';
-            const deletable = !a.platformOperator && !mine && !verified(a);
+            const changeable = !a.platformOperator && !mine && ['Active', 'Suspended'].includes(a.status);
+            const closable = changeable && verified(a);
+            const deletable = !a.platformOperator && !mine && !verified(a) && a.status !== 'Closed';
             return {
               key: a.accountId,
               cls: a.platformOperator ? 'is-operator' : '',
@@ -263,6 +303,15 @@ function PlatformAccounts() {
                       {L('Delete', 'حذف')}
                     </button>
                   ) : null}
+                  {closable ? (
+                    <button
+                      className="btn btn-secondary btn-dense"
+                      data-account-close={a.accountId}
+                      onClick={() => closeAccount(a.accountId, state.reload).catch(fail)}
+                    >
+                      {L('Close', 'إغلاق')}
+                    </button>
+                  ) : null}
                   {changeable ? (
                     <button
                       className={'btn btn-dense ' + (a.status === 'Active' ? 'btn-danger' : 'btn-secondary')}
@@ -280,8 +329,8 @@ function PlatformAccounts() {
       ) : null}
       <p className="help acct-note">
         {L(
-          'Only an account that never verified its email can be deleted. A verified account is suspended instead; the person can close it themselves in My account.',
-          'لا يُحذف إلا حساب لم يوثّق بريده قط. أما الحساب الموثّق فيُعلَّق؛ ويمكن لصاحبه إغلاقه بنفسه من حسابي.'
+          'Only an account that never verified its email can be deleted. A verified account is suspended (for a while) or closed (for good).',
+          'لا يُحذف إلا حساب لم يوثّق بريده قط. أما الحساب الموثّق فيُعلَّق (مؤقتاً) أو يُغلق (نهائياً).'
         )}
       </p>
     </Section>

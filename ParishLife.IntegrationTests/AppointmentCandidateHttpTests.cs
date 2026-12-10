@@ -1,5 +1,6 @@
 // Purpose: the owner's 2 December 2026 appointment routes over real HTTP with Identity cookies, MFA and CSRF on isolated local storage:
-// account search by name (super admin allowed, ordinary account refused, 2-character minimum), a multipart evidence upload and its private
+// account search by name (super admin allowed, with or without an archdiocese; any order of words, accents or a leading @; ordinary
+// account refused, 2-character minimum), a multipart evidence upload and its private
 // download, a bishop proposal with no dates or typed reference, and the bishop-appointment list with the nominee's name.
 // Main test: Search_upload_propose_and_list_work_over_http_for_a_super_admin_only. Helpers: Client, SignInAsync, CsrfAsync, ReadAsync, BackendFactory.
 
@@ -43,6 +44,13 @@ public class AppointmentCandidateHttpTests
         Assert.Equal((fixture.Nominee, "n***@fixture.example"), (nominee.AccountId, nominee.MaskedEmail));
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(root + "/appointment-candidates?q=n")).StatusCode);
         Assert.False((await other.GetAsync(root + "/appointment-candidates?q=nominee")).IsSuccessStatusCode);
+
+        // every account, for super admins alone: words in any order, accents and a leading @ ignored (owner, 10 December 2026)
+        const string everyone = "/api/administration/account-candidates?size=20&q=";
+        foreach (var typed in new[] { "nominee", "@nominee", "NOMINEE@FIXTURE.example", "%20nominee%20", "account%20nominee", "nominee%20%C3%ADsolated" })
+            Assert.Contains((await ReadAsync<Page<AppointmentCandidateDto>>(await admin.GetAsync(everyone + typed))).Items, a => a.AccountId == fixture.Nominee);
+        Assert.Empty((await ReadAsync<Page<AppointmentCandidateDto>>(await admin.GetAsync(everyone + "nominee%20nobodyatall"))).Items);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(everyone + "nominee")).StatusCode);
 
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(Guid.NewGuid().ToString()), "operationId");

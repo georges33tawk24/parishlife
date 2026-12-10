@@ -217,21 +217,24 @@ async function loadParishWide(parish) {
   state.directory = consents ? directoryFields(consents) : null;
 }
 
-export async function load(parish, d) {
+/* scope.quick: right after a save, only the people and households (model/persist.js reads the rest again in the background). */
+export async function load(parish, d, ready, scope) {
+  const quick = !!scope?.quick;
   if (!canRead(parish)) return;
   forParish(parish.id);
   // the five reads are independent, so they go out together; only the joining below needs them all
   const [, rows, households, duplicates, links] = await Promise.all([
-    loadParishWide(parish),
+    quick ? null : loadParishWide(parish),
     allPages(`parishes/${enc(parish.id)}/people?pageSize=100`).catch(e => (e.status === 403 ? [] : Promise.reject(e))),
     soft(cursorPages(`parishes/${enc(parish.id)}/households`), []),
-    soft(parishAPI('people/duplicates'), []),
+    quick ? null : soft(parishAPI('people/duplicates'), []),
     // which records are linked to a sign-in account (office only): drives Invite, Unlink and the Online account panel
-    api(`parishes/${enc(parish.id)}/people/account-links`).catch(() => [])
+    quick ? null : api(`parishes/${enc(parish.id)}/people/account-links`).catch(() => [])
   ]);
-  d.ACCOUNTS = Object.fromEntries(
-    (links || []).map(l => [l.personId, { id: l.accountId, name: l.displayName, inactive: false }])
-  );
+  if (!quick)
+    d.ACCOUNTS = Object.fromEntries(
+      (links || []).map(l => [l.personId, { id: l.accountId, name: l.displayName, inactive: false }])
+    );
   const people = rows.map(p => [p, toPerson(p, state.facts.get(p.id)?.value)]);
   d.PEOPLE = people.filter(([p]) => !p.archived).map(([, x]) => x);
   d.ARCHIVED = people.filter(([p]) => p.archived).map(([, x]) => ({ ...x, archived: '' }));
@@ -241,6 +244,7 @@ export async function load(parish, d) {
     if (extra) d.PERSON_EXTRA[p.id] = extra;
   }
   showHouseholds(households, d);
+  if (quick) return;
   showDuplicates(duplicates, d);
   // the photos of these people, a hundred at a time; photos never stop People loading
   const ids = [...d.PEOPLE, ...d.ARCHIVED].map(p => p.id);
@@ -533,6 +537,17 @@ export async function save(before, now, parish) {
   }
   for (const [action, id, person] of apply.filter(([action]) => action === 'add'))
     await householdStep(id, { action, personId: person });
+  // the roles chosen in the household form, all in one save (I-08); a household has one head, so a new head comes last
+  const roleChanges = [...hIs.values()]
+    .filter(h => hWas.has(h.id))
+    .flatMap(h =>
+      members(h)
+        .map(m => [h.id, m, h.roles?.[m] || '', hWas.get(h.id).roles?.[m] || ''])
+        .filter(([, , role, old]) => role !== old)
+    )
+    .sort((a, b) => Number(a[2] === 'head') - Number(b[2] === 'head'));
+  for (const [id, personId, role] of roleChanges)
+    await householdStep(id, { action: 'set-role', personId, role: ROLE_OUT[role] || null });
   for (const h of hIs.values()) {
     if (!hWas.has(h.id)) continue; // a new household got its contact when it was created
     const id = real(h.id),
@@ -556,7 +571,8 @@ export async function save(before, now, parish) {
       edits.length +
       hMakes.length +
       hEdits.length +
-      apply.length >
+      apply.length +
+      roleChanges.length >
     0;
   return { unsupported: false, saved };
 }

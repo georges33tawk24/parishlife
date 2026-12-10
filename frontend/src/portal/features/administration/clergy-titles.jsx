@@ -1,10 +1,10 @@
 /* Purpose: the operator-kept list of clergy titles and the title given to an account, shown where clergy are appointed (owner,
    2 December 2026: moved out of Platform, next to Appointments). The list starts empty: only titles a super admin types in exist. A
-   title is shown with the name and gives no authority. A title is given by the person's username or email (looked up in the
-   platform's account list), so there is no account list to scroll.
+   title is shown with the name and gives no authority. The person is found by typing a name, username or email.
    Main members: ClergyTitles (the section, for super admins) and clergyTitleForm (give or clear one account's title). */
 import * as A from '../../model/modules/administration-api.js';
 import { ListSkeleton, toast } from '../../ui/ui.jsx';
+import { AccountSearch, pickedAccount } from './appointment-fields.jsx';
 import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, openForm } from './workspace-forms.jsx';
 
@@ -35,15 +35,6 @@ async function clergyTitleForm(account, done) {
   });
 }
 
-/* The account named by its exact username or email, from the platform list (super admins only). */
-async function findAccount(text) {
-  const wanted = text.trim().toLowerCase();
-  const rows = await A.platformAccounts({ q: wanted });
-  const hit = rows.find(({ value: a }) => a.userName?.toLowerCase() === wanted || a.email?.toLowerCase() === wanted);
-  if (!hit) throw new Error(L('No account has that username or email.', 'لا حساب بهذا الاسم أو البريد.'));
-  return hit.value;
-}
-
 export function ClergyTitles() {
   const state = useLoad(() => A.listClergyTitles(true), []);
   const edit = row =>
@@ -64,24 +55,26 @@ export function ClergyTitles() {
       },
       done: state.reload
     });
-  const give = () =>
+  const give = () => {
+    let account = null; // the person picked in the search
     openForm({
       title: L('Give a clergy title', 'منح لقب كنسي'),
       intro: L(
-        'Name the priest or bishop by their username or email.',
-        'سمِّ الكاهن أو المطران باسم المستخدم أو البريد.'
+        'Find the priest or bishop by name, username or email.',
+        'ابحث عن الكاهن أو المطران بالاسم أو اسم المستخدم أو البريد.'
       ),
-      fields: [{ name: 'account', label: L('Username or email', 'اسم المستخدم أو البريد') }],
+      fields: [{ name: 'accountId', type: 'node', node: <AccountSearch onPick={a => (account = a)} /> }],
       label: L('Next', 'التالي'),
       saved: '',
       save: async v => {
-        const account = await findAccount(v.account);
+        pickedAccount(v);
         // the title form opens once this one has closed
         setTimeout(() =>
           clergyTitleForm(account).catch(err => toast(L('Could not open', 'تعذّر الفتح'), err.message, 'danger'))
         );
       }
     });
+  };
   return (
     <Section
       title={L('Clergy titles', 'الألقاب الكنسية')}

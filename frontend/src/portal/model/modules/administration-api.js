@@ -98,8 +98,9 @@ export const registerParish = ({ name, locality, contact, declaredArchdiocese, a
     })
   );
 /* Hands the parish's control to its appointed priest (username or email). */
-export const handOverControl = (parishId, version, account) =>
-  api(`parishes/${e(parishId)}/control`, 'POST', op({ version, account }));
+/* who: { accountId } picked in the search, or { account } typed (username or email). */
+export const handOverControl = (parishId, version, who) =>
+  api(`parishes/${e(parishId)}/control`, 'POST', op({ version, ...who }));
 /* Verification needs the version the operator inspected (GET /api/administration/...-verifications/{id}). */
 export const inspectParishVerification = id => api(`administration/parish-verifications/${e(id)}`);
 export const inspectArchdioceseVerification = id => api(`administration/archdiocese-verifications/${e(id)}`);
@@ -166,6 +167,9 @@ export const endHead = (a, p, id, body) => api(`${staffBase(a, p)}/${e(id)}/head
    bishop or a super admin may search; the email comes back masked (owner, 2 December 2026: no account references). */
 export const searchCandidates = (a, q, size = 8) =>
   api(withQuery(`archdioceses/${e(a)}/appointment-candidates`, { q: String(q || '').trim(), size }));
+/* The same search over every account, for super admins (office access, parish control, clergy titles). */
+export const searchAccounts = (q, size = 8) =>
+  api(withQuery('administration/account-candidates', { q: String(q || '').trim(), size }));
 /* The appointment document (PDF, JPEG or PNG, up to 10 MB), uploaded before the appointment that names it; private. */
 export const uploadAppointmentEvidence = (a, file) => multipart(`/api/archdioceses/${e(a)}/appointment-evidence`, file);
 export const appointmentEvidenceURL = (a, id) => `/api/archdioceses/${e(a)}/appointment-evidence/${e(id)}`;
@@ -275,7 +279,14 @@ export const suspendAccount = (accountId, version, reason) =>
   api(`administration/accounts/${e(accountId)}/suspend`, 'POST', op({ version, reason: why(reason) }));
 export const reinstateAccount = (accountId, version, reason) =>
   api(`administration/accounts/${e(accountId)}/reinstate`, 'POST', op({ version, reason: why(reason) }));
-/* Only an account that never verified is deleted (nothing in a parish can refer to it); a verified one is suspended instead. */
+/* Closes a verified account for good; proof: { currentPassword, currentCode }, the super admin's own. */
+export const closeAccount = (accountId, version, reason, proof) =>
+  api(
+    `administration/accounts/${e(accountId)}/close`,
+    'POST',
+    op({ version, reason: why(reason), confirmation: 'CLOSE', ...proof })
+  );
+/* Only an account that never verified is deleted (nothing in a parish can refer to it); a verified one is suspended or closed. */
 export const deleteAccount = (accountId, version, reason) =>
   api(`administration/accounts/${e(accountId)}/delete`, 'POST', op({ version, reason: why(reason) }));
 export const accountStatusHistory = accountId =>

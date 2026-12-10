@@ -13,6 +13,7 @@ import { toast, openModal, closeOverlays } from '../../ui/ui.jsx';
 import { bus } from '../../model/store.js';
 import { session } from '../../model/api.js';
 import { hydrate } from '../../model/persist.js';
+import { fundReady } from '../../shared/record-editor.jsx';
 import * as D from '../../model/data.js';
 import * as F from '../../model/modules/finance.js';
 import { fmt, fundName } from './money-shared.jsx';
@@ -605,6 +606,7 @@ export const frequencyLabel = f => (FREQUENCIES().find(([k]) => k === f) || [f, 
 
 /* A standing intention to give, for a person or a household. Saving it charges no one. */
 export function recurringDialog(id) {
+  if (!id && !fundReady()) return;
   const gift = id ? D.RECURRING.find(r => r.id === id) : null;
   const people = (D.PEOPLE || []).map(p => [p.id, L(p.lat || p.id, p.ar || p.lat || p.id)]);
   const households = (D.HOUSEHOLDS || []).map(h => [h.id, L(h.name, h.ar || h.name)]);

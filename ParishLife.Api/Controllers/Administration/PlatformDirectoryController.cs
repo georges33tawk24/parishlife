@@ -1,6 +1,7 @@
 // Purpose: platform-operator lists of parishes, archdioceses and sign-in accounts, plus one account's safe view and status changes.
-// Main functions: Parishes, Archdioceses, Accounts, Account, Suspend, Reinstate, MakeSuperAdmin, RemoveSuperAdmin, DeleteUnverified (POST
-// accounts/{id}/delete: only an account never verified) and StatusHistory delegate MFA operator authority,
+// Main functions: Parishes, Archdioceses, Accounts, Account, Suspend, Reinstate, MakeSuperAdmin, RemoveSuperAdmin, Close (POST
+// accounts/{id}/close: a verified account, for good), DeleteUnverified (POST accounts/{id}/delete: only an account never verified),
+// StatusHistory and AccountCandidates (search by name for the forms that name a person) delegate MFA operator authority,
 // audit, versions and the no-credential projections to PlatformDirectoryService and AccountStatusService. Recovery sessions are refused.
 
 using Microsoft.AspNetCore.Authorization;
@@ -9,11 +10,12 @@ using ParishLife.Api.DTOs.Administration;
 using ParishLife.Api.DTOs.Organizations;
 using ParishLife.Api.Models;
 using ParishLife.Api.Services.Administration;
+using ParishLife.Api.Services.Organizations;
 
 namespace ParishLife.Api.Controllers.Administration;
 
 [Authorize, ApiController, Route("api/administration")]
-public class PlatformDirectoryController(PlatformDirectoryService directory, AccountStatusService status) : ControllerBase
+public class PlatformDirectoryController(PlatformDirectoryService directory, AccountStatusService status, AppointmentCandidateService candidates) : ControllerBase
 {
     [HttpGet("parishes")]
     public async Task<ActionResult<Page<ParishDto>>> Parishes(CancellationToken ct, string? q = null, string? status = null, int size = 50, string? cursor = null)
@@ -46,6 +48,14 @@ public class PlatformDirectoryController(PlatformDirectoryService directory, Acc
     [HttpPost("accounts/{accountId:guid}/super-admin/remove")]
     public async Task<ActionResult<AccountStatusChangeDto>> RemoveSuperAdmin(Guid accountId, AccountStatusActionDto request, CancellationToken ct)
         => Ok(await status.RemoveOperatorAsync(Guard.Id(accountId), request, ct));
+
+    [HttpGet("account-candidates")]
+    public async Task<ActionResult<Page<AppointmentCandidateDto>>> AccountCandidates(CancellationToken ct, string? q = null, int size = 10, string? cursor = null)
+        => Ok(await candidates.SearchAllAsync(q, size, cursor, ct));
+
+    [HttpPost("accounts/{accountId:guid}/close")]
+    public async Task<ActionResult<AccountStatusChangeDto>> Close(Guid accountId, OperatorCloseAccountDto request, CancellationToken ct)
+        => Ok(await status.CloseAsync(Guard.Id(accountId), request, ct));
 
     [HttpPost("accounts/{accountId:guid}/delete")]
     public async Task<ActionResult<AccountStatusChangeDto>> DeleteUnverified(Guid accountId, AccountStatusActionDto request, CancellationToken ct)

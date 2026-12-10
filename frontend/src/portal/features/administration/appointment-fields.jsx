@@ -1,6 +1,6 @@
 /* Purpose: form parts of the appointment drawers (owner, 2 December 2026: no account or evidence references). AccountSearch
-   finds the person by typing part of a name, username or email (at least 2 characters; only the archdiocese's bishop or a
-   super admin may search) and keeps the picked account in a hidden field. EvidenceField asks how the appointment was made
+   finds the person by typing part of a name, username or email (at least 2 characters; the archdiocese's bishop searches with
+   his archdioceseId, a super admin with or without one) and keeps the picked account in a hidden field. EvidenceField asks how the appointment was made
    (verbally, by a document, or both) and takes the document file; evidenceBody uploads it and returns what the API wants.
    The password-and-code confirmation and the duty tick boxes come from the shared ui/proof-box.jsx and ui/check-list.jsx.
    With byEmail (owner, 8 December 2026), a person not on ParishLife yet is named with their email instead: the API keeps the invitation
@@ -19,7 +19,19 @@ export const pickedAccount = v => {
   throw new Error(L('Choose the person from the matches first.', 'اختر الشخص من النتائج أولاً.'));
 };
 
-export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Person', 'الشخص'), byEmail = false }) {
+/* The username beside the name. Someone who signed up themselves has their email as username (the API masks it for a bishop), so
+   it is shown once, without an @ before it. */
+const handleOf = c =>
+  c.userName?.includes('@') ? c.userName : [c.userName && '@' + c.userName, c.maskedEmail].filter(Boolean).join(' · ');
+
+/* onPick(account or null), for a form that shows more about the picked person. */
+export function AccountSearch({
+  archdioceseId = '',
+  name = 'accountId',
+  label = L('Person', 'الشخص'),
+  byEmail = false,
+  onPick
+}) {
   const [email, setEmail] = useState(false);
   const [q, setQ] = useState(''),
     [matches, setMatches] = useState([]),
@@ -35,12 +47,19 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
     let live = true;
     setStatus(L('Searching…', 'جارٍ البحث…'));
     const timer = setTimeout(() => {
-      A.searchCandidates(archdioceseId, text).then(
+      (archdioceseId ? A.searchCandidates(archdioceseId, text) : A.searchAccounts(text)).then(
         page => {
           if (!live) return;
           const items = page?.items || [];
           setMatches(items);
-          setStatus(items.length ? '' : L('No matching account.', 'لا حساب مطابق.'));
+          setStatus(
+            items.length
+              ? ''
+              : L(
+                  'No matching account. They need an account with a verified email first.',
+                  'لا حساب مطابق. يلزمه أولاً حساب ببريد موثّق.'
+                )
+          );
         },
         error => live && setStatus(error.message)
       );
@@ -50,6 +69,10 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
       clearTimeout(timer);
     };
   }, [q, picked, email, archdioceseId]);
+  const pick = c => {
+    setPicked(c);
+    onPick?.(c);
+  };
   const nameOf = c => c.displayName || c.userName;
   return (
     <div className="formrow" data-account-search="">
@@ -86,13 +109,9 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
       ) : picked ? (
         <div className="toolbar">
           <span data-account-picked="">
-            <b>{nameOf(picked)}</b>{' '}
-            <small className="dim">
-              @{picked.userName}
-              {picked.maskedEmail ? ' · ' + picked.maskedEmail : ''}
-            </small>
+            <b>{nameOf(picked)}</b> <small className="dim">{handleOf(picked)}</small>
           </span>
-          <button type="button" className="btn btn-secondary btn-dense" onClick={() => setPicked(null)}>
+          <button type="button" className="btn btn-secondary btn-dense" onClick={() => pick(null)}>
             {L('Change', 'تغيير')}
           </button>
         </div>
@@ -103,6 +122,12 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
             type="search"
             value={q}
             onChange={e => setQ(e.target.value)}
+            onKeyDown={e => {
+              // Enter takes the only match instead of sending the form with nobody picked
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              if (matches.length === 1) pick(matches[0]);
+            }}
             placeholder={L('Type a name, username or email', 'اكتب اسماً أو اسم مستخدم أو بريداً')}
             aria-label={label}
             autoComplete="off"
@@ -122,12 +147,8 @@ export function AccountSearch({ archdioceseId, name = 'accountId', label = L('Pe
             <ul className="plain-list" data-account-matches="">
               {matches.map(c => (
                 <li key={c.accountId}>
-                  <button type="button" className="btn btn-ghost btn-dense" onClick={() => setPicked(c)}>
-                    <b>{nameOf(c)}</b>{' '}
-                    <small className="dim">
-                      @{c.userName}
-                      {c.maskedEmail ? ' · ' + c.maskedEmail : ''}
-                    </small>
+                  <button type="button" className="btn btn-ghost btn-dense" onClick={() => pick(c)}>
+                    <b>{nameOf(c)}</b> <small className="dim">{handleOf(c)}</small>
                   </button>
                 </li>
               ))}

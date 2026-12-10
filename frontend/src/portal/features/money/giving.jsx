@@ -721,109 +721,112 @@ giving.mount = host => {
       else if (what === 'statement') (await import('./money-dialogs.jsx')).statementFromPage(host);
     })
   );
-  host.querySelector('#addenv')?.addEventListener('click', () =>
-    openDrawer({
-      title: L('New gift', 'عطاء جديد'),
-      sub: BATCH.ref,
-      body: (
-        <>
-          <div className="formgrid">
-            <div className="formrow">
-              <label className="label" htmlFor="envfund">
-                {L('Fund', 'الصندوق')}
-              </label>{' '}
-              <Select id="envfund">
-                {FUNDS.map((f, i) => (
-                  <option key={i} value={f.id}>
-                    {L(f.name, f.ar)}
-                  </option>
-                ))}
-              </Select>
+  host.querySelector('#addenv')?.addEventListener(
+    'click',
+    () =>
+      CR.fundReady() &&
+      openDrawer({
+        title: L('New gift', 'عطاء جديد'),
+        sub: BATCH.ref,
+        body: (
+          <>
+            <div className="formgrid">
+              <div className="formrow">
+                <label className="label" htmlFor="envfund">
+                  {L('Fund', 'الصندوق')}
+                </label>{' '}
+                <Select id="envfund">
+                  {FUNDS.map((f, i) => (
+                    <option key={i} value={f.id}>
+                      {L(f.name, f.ar)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>{' '}
+            <C.PersonPicker label={L('Given by (optional)', 'المتبرّع (اختياري)')} id="givep" />{' '}
+            <div className="formgrid">
+              <C.Field label={L('Amount', 'المبلغ')} type="number" id="giveamt" ph="0" />
+              <div className="formrow">
+                <label className="label" htmlFor="givecur">
+                  {L('Currency', 'العملة')}
+                </label>
+                <Select id="givecur">
+                  <option value="USD">USD</option>
+                  <option value="LBP">LBP</option>
+                  <option value="EUR">EUR</option>
+                </Select>
+              </div>
+            </div>{' '}
+            <div className="formgrid">
+              <div className="formrow">
+                <label className="label" htmlFor="givemethod">
+                  {L('Method', 'الطريقة')}
+                </label>
+                <Select id="givemethod">
+                  <option value="Cash">{L('Cash', 'نقداً')}</option>
+                  <option value="Cheque">{L('Cheque', 'شيك')}</option>
+                  <option value="Bank">{L('Bank transfer', 'تحويل مصرفي')}</option>
+                  <option value="Card">{L('Card', 'بطاقة')}</option>
+                  <option value="Other">{L('Other', 'أخرى')}</option>
+                </Select>
+              </div>
+              <C.Field
+                label={L('Note (optional)', 'ملاحظة (اختياري)')}
+                id="giveref"
+                ph={L('Loose cash', 'نقد غير مسمّى')}
+              />
+            </div>{' '}
+            <div className="stack u-gap-12">
+              <C.CheckRow
+                id="envanon"
+                label={L('Anonymous — record the amount, not the giver', 'مجهول — سجّل المبلغ لا المتبرّع')}
+              />
             </div>
-          </div>{' '}
-          <C.PersonPicker label={L('Given by (optional)', 'المتبرّع (اختياري)')} id="givep" />{' '}
-          <div className="formgrid">
-            <C.Field label={L('Amount', 'المبلغ')} type="number" id="giveamt" ph="0" />
-            <div className="formrow">
-              <label className="label" htmlFor="givecur">
-                {L('Currency', 'العملة')}
-              </label>
-              <Select id="givecur">
-                <option value="USD">USD</option>
-                <option value="LBP">LBP</option>
-                <option value="EUR">EUR</option>
-              </Select>
-            </div>
-          </div>{' '}
-          <div className="formgrid">
-            <div className="formrow">
-              <label className="label" htmlFor="givemethod">
-                {L('Method', 'الطريقة')}
-              </label>
-              <Select id="givemethod">
-                <option value="Cash">{L('Cash', 'نقداً')}</option>
-                <option value="Cheque">{L('Cheque', 'شيك')}</option>
-                <option value="Bank">{L('Bank transfer', 'تحويل مصرفي')}</option>
-                <option value="Card">{L('Card', 'بطاقة')}</option>
-                <option value="Other">{L('Other', 'أخرى')}</option>
-              </Select>
-            </div>
-            <C.Field
-              label={L('Note (optional)', 'ملاحظة (اختياري)')}
-              id="giveref"
-              ph={L('Loose cash', 'نقد غير مسمّى')}
-            />
-          </div>{' '}
-          <div className="stack u-gap-12">
-            <C.CheckRow
-              id="envanon"
-              label={L('Anonymous — record the amount, not the giver', 'مجهول — سجّل المبلغ لا المتبرّع')}
-            />
-          </div>
-        </>
-      ),
-      foot: (
-        <>
-          <button className="btn btn-secondary" data-close="">
-            {L('Close', 'إغلاق')}
-          </button>{' '}
-          <button className="btn btn-primary u-push" id="env-save">
-            {L('Save & add next', 'حفظ وإضافة التالي')}
-          </button>
-        </>
-      ),
-      onMount(el) {
-        el.querySelector('#env-save').addEventListener('click', () => {
-          const value = id => el.querySelector('#' + id)?.value.trim() || '';
-          const amount = Math.round(parseFloat(value('giveamt').replace(/,/g, '')) * 100) / 100;
-          if (!(amount > 0)) return el.querySelector('#giveamt').focus();
-          const currency = value('givecur') || 'USD';
-          const anonymous = !!el.querySelector('#envanon')?.checked;
-          BATCH.lines.push({
-            key: newKey(),
-            env: anonymous ? null : value('envno') || null,
-            p: anonymous ? null : el.querySelector('#givep')?.dataset.pid || null,
-            fund: value('envfund') || FUNDS[0]?.id,
-            campaign: null,
-            amount,
-            currency,
-            method: value('givemethod') || 'Cash',
-            anonymous,
-            ref: value('giveref'),
-            ...(currency === 'USD' ? { usd: amount } : {}),
-            ...(currency === 'LBP' ? { lbp: amount } : {})
-          });
-          bus.refresh(); // saves the lines and shows what the API stored
-          for (const id of ['envno', 'giveamt', 'giveref', 'givep']) {
-            const input = el.querySelector('#' + id);
-            if (input) {
-              input.value = '';
-              delete input.dataset.pid;
+          </>
+        ),
+        foot: (
+          <>
+            <button className="btn btn-secondary" data-close="">
+              {L('Close', 'إغلاق')}
+            </button>{' '}
+            <button className="btn btn-primary u-push" id="env-save">
+              {L('Save & add next', 'حفظ وإضافة التالي')}
+            </button>
+          </>
+        ),
+        onMount(el) {
+          el.querySelector('#env-save').addEventListener('click', () => {
+            const value = id => el.querySelector('#' + id)?.value.trim() || '';
+            const amount = Math.round(parseFloat(value('giveamt').replace(/,/g, '')) * 100) / 100;
+            if (!(amount > 0)) return el.querySelector('#giveamt').focus();
+            const currency = value('givecur') || 'USD';
+            const anonymous = !!el.querySelector('#envanon')?.checked;
+            BATCH.lines.push({
+              key: newKey(),
+              env: anonymous ? null : value('envno') || null,
+              p: anonymous ? null : el.querySelector('#givep')?.dataset.pid || null,
+              fund: value('envfund') || FUNDS[0]?.id,
+              campaign: null,
+              amount,
+              currency,
+              method: value('givemethod') || 'Cash',
+              anonymous,
+              ref: value('giveref'),
+              ...(currency === 'USD' ? { usd: amount } : {}),
+              ...(currency === 'LBP' ? { lbp: amount } : {})
+            });
+            bus.refresh(); // saves the lines and shows what the API stored
+            for (const id of ['envno', 'giveamt', 'giveref', 'givep']) {
+              const input = el.querySelector('#' + id);
+              if (input) {
+                input.value = '';
+                delete input.dataset.pid;
+              }
             }
-          }
-          el.querySelector('#giveamt')?.focus();
-        });
-      }
-    })
+            el.querySelector('#giveamt')?.focus();
+          });
+        }
+      })
   );
 };

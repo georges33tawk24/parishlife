@@ -1,5 +1,7 @@
 /* Purpose: office access (grants) for a parish's secretary, treasurer or other helper, now a section of the Appointments tab
-   (owner, 2 December 2026: it moved out of Access and billing). The person is named by username or email; what they may do is
+   (owner, 2 December 2026: it moved out of Access and billing). A super admin or the archdiocese's bishop finds the person by typing a
+   name, username or email (owner, 10 December 2026: an exact username was asked and nobody showed while typing); a priest, who
+   may not search every account, types the username or email. What they may do is
    ticked in grouped boxes, and what is refused even if a role allows it is ticked in a second group shown openly (no "Advanced",
    nothing comma separated). Holders are listed by name, each with its own Revoke action.
    Routes: GET parishes/{id}/office/coverage, PUT parishes/{id}/grants, POST parishes/{id}/grants/revoke.
@@ -8,12 +10,13 @@ import { openDrawer } from '../../ui/ui.jsx';
 import { DrawerForm } from '../../ui/forms.jsx';
 import { loadNames, nameOf } from '../../model/names.js';
 import * as A from '../../model/modules/administration-api.js';
+import { AccountSearch, pickedAccount } from './appointment-fields.jsx';
 import { PermissionPicker, PERMISSION_GROUPS } from './permission-picker.jsx';
 import { useLoad } from './use-load.js';
 import { L, Row, Rows, Section, Fields, openForm, startOfDay, shortDay } from './workspace-forms.jsx';
 import { todayIso } from '../../../lib/dates.js';
 
-function Holders({ parish }) {
+function Holders({ parish, search }) {
   const { data, error, reload } = useLoad(async () => {
     const coverage = await A.orEmpty(A.parishOfficeCoverage(parish.id), null);
     if (coverage?.holders?.length)
@@ -36,7 +39,7 @@ function Holders({ parish }) {
             if (!allows.length) throw new Error(L('Tick at least one permission.', 'اختر صلاحية واحدة على الأقل.'));
             return A.grantAccess(parish.id, {
               version: (await A.getParish(parish.id)).version,
-              account: v.account.trim(),
+              ...(search ? { accountId: pickedAccount(v) } : { account: v.account.trim() }),
               allows,
               denies: fd.getAll('deny'),
               startsAt: startOfDay(v.startsAt),
@@ -45,18 +48,22 @@ function Holders({ parish }) {
           }}
           done={reload}
         >
-          <Fields
-            fields={[
-              {
-                name: 'account',
-                label: L('Username or email', 'اسم المستخدم أو البريد'),
-                help: L(
-                  'The person must already have a verified ParishLife account.',
-                  'يجب أن يكون لدى الشخص حساب ParishLife موثّق.'
-                )
-              }
-            ]}
-          />
+          {search ? (
+            <AccountSearch archdioceseId={search.archdioceseId} />
+          ) : (
+            <Fields
+              fields={[
+                {
+                  name: 'account',
+                  label: L('Username or email', 'اسم المستخدم أو البريد'),
+                  help: L(
+                    'The person must already have a verified ParishLife account.',
+                    'يجب أن يكون لدى الشخص حساب ParishLife موثّق.'
+                  )
+                }
+              ]}
+            />
+          )}
           <PermissionPicker />
           <Fields
             fields={[
@@ -134,12 +141,17 @@ function Holders({ parish }) {
   );
 }
 
-/* The office access of the church chosen on the Appointments page (its parish list). */
-export function OfficeAccess({ parishes, parishId = '' }) {
+/* The office access of the church chosen on the Appointments page (its parish list). search: { archdioceseId? } for an account
+   that may search people by name (a super admin needs no archdiocese), else null. */
+export function OfficeAccess({ parishes, parishId = '', search = null }) {
   const parish = parishes.find(p => p.id === parishId);
   return (
     <Section title={L('Office access', 'صلاحيات المكتب')}>
-      {parish ? <Holders key={parish.id} parish={parish} /> : <p>{L('No parish in reach.', 'لا رعية في النطاق.')}</p>}
+      {parish ? (
+        <Holders key={parish.id} parish={parish} search={search} />
+      ) : (
+        <p>{L('No parish in reach.', 'لا رعية في النطاق.')}</p>
+      )}
     </Section>
   );
 }

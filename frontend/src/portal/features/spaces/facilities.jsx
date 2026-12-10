@@ -761,7 +761,7 @@ export function facilities(tab = '') {
               {FILTERS.map(([k, lab, test], i) => (
                 <button key={i} type="button" aria-pressed={f === k} data-act={`eq-filter:${k}`}>
                   {lab}
-                  <span className="segn">{EQUIPMENT.filter(test).length}</span>
+                  <span className="badge">{EQUIPMENT.filter(test).length}</span>
                 </button>
               ))}
             </span>

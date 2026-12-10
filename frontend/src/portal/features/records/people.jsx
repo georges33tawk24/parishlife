@@ -25,7 +25,8 @@ import {
 } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as CR from '../../shared/record-editor.jsx';
-import { personEdit } from './people-dialogs.jsx';
+import { archivePeople, personEdit } from './people-dialogs.jsx';
+import { cannotDelete } from '../../shared/dialogs.jsx';
 import { compose } from '../communicate/messaging-dialogs.jsx';
 import { download } from '../../shell/actions.jsx';
 import { persist, hydrate } from '../../model/persist.js';
@@ -458,61 +459,81 @@ function accountAccess(p) {
 /** Typed confirmation before a permanent delete. dry: the style-guide specimen, which
     shows the whole flow but leaves the register untouched. */
 export function deleteGuard(p, { dry = false } = {}) {
-  const links = [
+  const person = { label: t('Open the record', 'فتح السجل'), fn: () => go('person/' + p.id) };
+  const households = HOUSEHOLDS.filter(h => h.members.includes(p.id));
+  const groups = Object.entries(GROUP_DETAIL).filter(([, d]) => d.roster?.some(r => r.p === p.id));
+  const count = (title, n, body, action) =>
+    n ? [{ title: n > 1 ? `${title} (${num(n)})` : title, body, action }] : [];
+  // what the record is linked to: why each keeps it, and where to undo it
+  const reasons = [
     // registered sacraments only, as the API counts them: a certificate request, cancelled or not, keeps nothing (owner, 10 December
     // 2026: a record stayed undeletable after its request was cancelled)
-    [
+    ...count(
       t('Sacrament records', 'سجلات الأسرار'),
-      SACRAMENTS.filter(s => s.person === p.id && s.kind !== 'certificate').length
-    ],
-    [t('Households', 'العائلات'), HOUSEHOLDS.filter(h => h.members.includes(p.id)).length],
-    [
+      SACRAMENTS.filter(s => s.person === p.id && s.kind !== 'certificate').length,
+      t(
+        'The sacrament register is kept for good, so this person can only be archived.',
+        'سجل الأسرار محفوظ دائماً، فلا يمكن إلا أرشفة هذا الشخص.'
+      )
+    ),
+    ...count(
+      t('Households', 'العائلات'),
+      households.length,
+      t(
+        `Remove this person from ${households[0]?.name} first.`,
+        `أزل هذا الشخص من ${households[0]?.ar || households[0]?.name} أولاً.`
+      ),
+      { label: t('Open the household', 'فتح العائلة'), fn: () => go('household/' + households[0].id) }
+    ),
+    ...count(
       t('Group memberships', 'عضويات المجموعات'),
-      Object.values(GROUP_DETAIL).filter(d => d.roster?.some(r => r.p === p.id)).length
-    ],
-    [t('Pastoral items', 'بنود رعوية'), NOTES.filter(n => n.p === p.id).length],
-    [
+      groups.length,
+      t('End the membership in the group first.', 'أنهِ العضوية في المجموعة أولاً.'),
+      { label: t('Open the group', 'فتح المجموعة'), fn: () => go('groups/' + groups[0][0]) }
+    ),
+    ...count(
+      t('Pastoral items', 'بنود رعوية'),
+      NOTES.filter(n => n.p === p.id).length,
+      t('Pastoral notes are kept with the person.', 'الملاحظات الرعوية محفوظة مع الشخص.'),
+      person
+    ),
+    ...count(
       t('Offering and pledge records', 'سجلات العطاء والتعهد'),
-      PLEDGES.filter(x => x.p === p.id).length + BATCH.lines.filter(x => x.p === p.id).length
-    ],
-    [t('Linked sign-in account', 'حساب دخول مرتبط'), p.accountLinked ? 1 : 0]
+      PLEDGES.filter(x => x.p === p.id).length + BATCH.lines.filter(x => x.p === p.id).length,
+      t(
+        'Money records are kept for the accounts, so this person can only be archived.',
+        'تُحفظ سجلات المال للحسابات، فلا يمكن إلا أرشفة هذا الشخص.'
+      )
+    ),
+    ...count(
+      t('Linked sign-in account', 'حساب دخول مرتبط'),
+      p.accountLinked ? 1 : 0,
+      t('Unlink the account first. The account itself is kept.', 'افصل الحساب أولاً. يبقى الحساب نفسه.'),
+      { label: t('Unlink account', 'فكّ ربط الحساب'), fn: () => unlinkAccount(p) }
+    )
   ];
-  const blocked = !dry && links.some(([, count]) => count);
+  if (!dry && reasons.length)
+    return cannotDelete({
+      name: isAr() ? p.ar || p.lat : p.lat,
+      reasons,
+      instead: p.archived
+        ? null
+        : { label: t('Archive instead', 'الأرشفة بدلاً من ذلك'), fn: () => archivePeople([p.id]) }
+    });
   openModal({
-    title: blocked
-      ? t('Cannot permanently delete this linked record', 'لا يمكن حذف هذا السجل المرتبط نهائياً')
-      : t('Permanently delete this record?', 'حذف هذا السجل نهائياً؟'),
-    sub: blocked
-      ? t(
-          'Archive it to remove it from active lists while preserving its history.',
-          'أرشفه لإزالته من اللوائح النشطة مع الحفاظ على تاريخه.'
-        )
-      : t('This cannot be undone. Review the record before deleting.', 'لا يمكن التراجع. راجع السجل قبل حذفه.'),
+    title: t('Permanently delete this record?', 'حذف هذا السجل نهائياً؟'),
+    sub: t('This cannot be undone. Review the record before deleting.', 'لا يمكن التراجع. راجع السجل قبل حذفه.'),
     body: (
       <>
-        <div className="stack">
-          {links.map(([a, b], i) => (
-            <div key={i} className="listrow u-px-0">
-              <span className="grow">{a}</span>
-              <b className="mono">{b}</b>
-            </div>
-          ))}
+        <div className="formrow">
+          <label htmlFor="dg_in" className="label">
+            {t('Type', 'اكتب')} <b>{p.lat}</b> {t('to confirm', 'للتأكيد')}
+          </label>{' '}
+          <input className="input" id="dg_in" autoComplete="off" />
         </div>{' '}
-        {blocked ? (
-          ''
-        ) : (
-          <>
-            <div className="formrow u-mt-16">
-              <label htmlFor="dg_in" className="label">
-                {t('Type', 'اكتب')} <b>{p.lat}</b> {t('to confirm', 'للتأكيد')}
-              </label>{' '}
-              <input className="input" id="dg_in" autoComplete="off" />
-            </div>{' '}
-            <span className="help help-error" id="dg_help">
-              {t('The name does not match yet.', 'الاسم لا يطابق بعد.')}
-            </span>
-          </>
-        )}
+        <span className="help help-error" id="dg_help">
+          {t('The name does not match yet.', 'الاسم لا يطابق بعد.')}
+        </span>
       </>
     ),
     foot: (
@@ -520,17 +541,12 @@ export function deleteGuard(p, { dry = false } = {}) {
         <button className="btn btn-secondary" data-close="">
           {t('Keep record', 'الاحتفاظ بالسجل')}
         </button>{' '}
-        {blocked ? (
-          ''
-        ) : (
-          <button className="btn btn-danger u-push" id="dg_go" disabled>
-            {t('Delete permanently', 'حذف نهائي')}
-          </button>
-        )}
+        <button className="btn btn-danger u-push" id="dg_go" disabled>
+          {t('Delete permanently', 'حذف نهائي')}
+        </button>
       </>
     ),
     onMount(el) {
-      if (blocked) return;
       const inp = el.querySelector('#dg_in'),
         b = el.querySelector('#dg_go'),
         h = el.querySelector('#dg_help');
@@ -563,7 +579,7 @@ export function deleteGuard(p, { dry = false } = {}) {
         await hydrate().catch(() => {}); // read the register again: the record is gone there
         if (S.route === 'person') go('people');
         else bus.refresh();
-        toast(t('Record deleted', 'حُذف السجل'), p.lat, 'danger');
+        toast(t('Record deleted', 'حُذف السجل'), p.lat, 'success');
       });
     }
   });

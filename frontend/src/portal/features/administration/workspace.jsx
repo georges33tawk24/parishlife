@@ -22,7 +22,9 @@ import { Appointments } from './workspace-appointments.jsx';
 import { AccessAndBilling } from './workspace-billing.jsx';
 import { Platform } from './workspace-platform.jsx';
 import { PlatformOverview } from './workspace-overview.jsx';
+import { cannotDelete } from '../../shared/dialogs.jsx';
 import { openRegisterParish } from './register-parish.jsx';
+import { AccountSearch, pickedAccount } from './appointment-fields.jsx';
 import { SearchPick } from './search-pick.jsx';
 import { openCrm, stageWord } from './insights.jsx';
 import { todayIso } from '../../../lib/dates.js';
@@ -247,7 +249,7 @@ function SetupChecklist({ parish, actions, state }) {
   const shown = steps.filter(s => show === 'all' || (show === 'done' ? s.done === true : s.done !== true));
   return (
     <div className="setup-checklist" data-setup-checklist="">
-      <div className="seg seg-counts setup-filter" role="group" aria-label={L('Show', 'إظهار')}>
+      <div className="seg setup-filter" role="group" aria-label={L('Show', 'إظهار')}>
         {[
           ['all', L('All', 'الكل')],
           ['done', L('Done', 'تمّ')],
@@ -261,7 +263,7 @@ function SetupChecklist({ parish, actions, state }) {
             onClick={() => setShow(key)}
           >
             {label}
-            <span className="seg-n">{state ? counts[key] : '…'}</span>
+            <span className="badge">{state ? counts[key] : '…'}</span>
           </button>
         ))}
       </div>
@@ -428,14 +430,18 @@ function Organizations({ data, reload, mode = 'lists' }) {
           ).length
         : 0;
     if (churches)
-      return toast(
-        L('Move its churches first', 'انقل كنائسها أولاً'),
-        L(
-          `${churches === 1 ? 'A church is' : churches + ' churches are'} under or billed to ${org.name}. Use “Move to another archdiocese” on ${churches === 1 ? 'it' : 'each'}, then delete.`,
-          `${churches === 1 ? 'كنيسة تابعة' : churches + ' كنائس تابعة'} لـ${org.name} أو مفوترة عليها. استعمل «نقل إلى أبرشية أخرى» ثم احذف.`
-        ),
-        'warning'
-      );
+      return cannotDelete({
+        name: org.name,
+        reasons: [
+          {
+            title: L('Move its churches first', 'انقل كنائسها أولاً'),
+            body: L(
+              `${churches === 1 ? 'A church is' : churches + ' churches are'} under or billed to ${org.name}. Use “Move to another archdiocese” on ${churches === 1 ? 'it' : 'each'}, then delete.`,
+              `${churches === 1 ? 'كنيسة تابعة' : churches + ' كنائس تابعة'} لـ${org.name} أو مفوترة عليها. استعمل «نقل إلى أبرشية أخرى» ثم احذف.`
+            )
+          }
+        ]
+      });
     return openForm({
       title:
         (kind === 'archdiocese' && org.verified
@@ -593,8 +599,24 @@ function Organizations({ data, reload, mode = 'lists' }) {
         'The priest must already be appointed to this parish. Your own access to the parish ends.',
         'يجب أن يكون الكاهن معيّناً في هذه الرعية. ينتهي وصولك أنت إلى الرعية.'
       ),
-      fields: [{ name: 'account', label: L("Priest's username or email", 'اسم مستخدم الكاهن أو بريده') }],
-      save: async v => A.handOverControl(p.id, (await A.getParish(p.id)).version, v.account.trim()),
+      fields: [
+        scopes.operator || p.jurisdictionArchdioceseId
+          ? {
+              name: 'accountId',
+              type: 'node',
+              node: (
+                <AccountSearch
+                  archdioceseId={scopes.operator ? '' : p.jurisdictionArchdioceseId}
+                  label={L('The priest', 'الكاهن')}
+                />
+              )
+            }
+          : { name: 'account', label: L("Priest's username or email", 'اسم مستخدم الكاهن أو بريده') }
+      ],
+      save: async v => {
+        const who = v.account ? { account: v.account.trim() } : { accountId: pickedAccount(v) };
+        return A.handOverControl(p.id, (await A.getParish(p.id)).version, who);
+      },
       done: reload
     });
   const open = (kind, id) => {
@@ -877,7 +899,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
         title={closedShown ? L('Closed parishes', 'الرعايا المغلقة') : L('Parishes', 'الرعايا')}
         actions={
           closedCount || closedShown ? (
-            <div className="seg seg-counts" role="group" aria-label={L('Show', 'إظهار')}>
+            <div className="seg" role="group" aria-label={L('Show', 'إظهار')}>
               {[
                 [false, L('Open', 'المفتوحة'), data.parishes.length - closedCount],
                 [true, L('Closed', 'المغلقة'), closedCount]
@@ -890,7 +912,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
                   onClick={() => setClosedShown(closed)}
                 >
                   {label}
-                  <span className="seg-n">{n}</span>
+                  <span className="badge">{n}</span>
                 </button>
               ))}
             </div>

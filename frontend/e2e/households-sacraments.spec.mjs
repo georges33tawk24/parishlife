@@ -112,6 +112,10 @@ test('households: wide drawer, digit-free name, server member search, contact be
   await page.locator('#cf_town').fill('Achrafieh'); // typed: not one of six fixed towns (I-07)
   await choose(page, 'cf_head', `Rana ${name}`);
   await expect(page.locator('#cf_save')).toBeEnabled();
+  // every member's role in the same form, saved once (I-08)
+  await choose(page, `cf_role-${rana.id}`, 'Mother');
+  await choose(page, `cf_role-${elie.id}`, 'Son');
+  await page.screenshot({ path: 'test-results/look/household.png' });
   await page.locator('#cf_save').click();
   await expect(page.getByText('Household created')).toBeVisible();
   await settle(page, state);
@@ -121,6 +125,11 @@ test('households: wide drawer, digit-free name, server member search, contact be
   expect(made.contactPersonId).toBe(rana.id);
   expect(made.town).toBe('Achrafieh');
   expect(made.members.map(m => m.personId).sort()).toEqual([rana.id, elie.id].sort());
+
+  expect(Object.fromEntries(made.members.map(m => [m.personId, m.role]))).toEqual({
+    [rana.id]: 'Mother',
+    [elie.id]: 'Son'
+  });
 
   await open(page, state, `#/household/${made.id}`);
   await choose(page, `hh-role-${elie.id}`, 'Spouse');

@@ -392,7 +392,7 @@ export function sacraments(tab = '', below = null) {
         <div className="tabbody">
           {/* the counts sit on the filters themselves (owner, 28 November 2026: no board above, All first) */}
           <div className="toolbar u-mb-8 u-wrap">
-            <span className="seg seg-counts" role="group" aria-label={L('Show', 'عرض')}>
+            <span className="seg" role="group" aria-label={L('Show', 'عرض')}>
               {[
                 ['all', 'All', 'الكل', items.length],
                 [
@@ -418,7 +418,8 @@ export function sacraments(tab = '', below = null) {
                 ]
               ].map(([v, en, ar, n, tip], i) => (
                 <button key={i} aria-pressed={f === v} data-act={`request-filter:${v}`} title={tip}>
-                  {L(en, ar)} <span className="seg-n">{n}</span>
+                  {L(en, ar)}
+                  <span className="badge">{n}</span>
                 </button>
               ))}
             </span>{' '}

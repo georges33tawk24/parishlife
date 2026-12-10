@@ -14,7 +14,7 @@
 .cms-page .tabs{border-color:var(--cms-line)}
 .cms-page .tabs [aria-selected=true]{color:var(--cms-forest);border-color:var(--primary)}
 .cms-page .tabs [aria-selected=true]::after{background:var(--primary)}
-.cms-page .tabs .n{background:var(--muted);color:var(--cms-forest)}
+.cms-page .tabs .badge{background:var(--muted);color:var(--cms-forest)}
 .cms-page .tabs button{font-size:16px;line-height:22px}
 .cms-content{display:grid;gap:32px;padding-top:30px}
 .cms-overview{display:flex;align-items:center;justify-content:space-between;gap:40px;background:var(--cms-paper);border:1px solid var(--cms-line);padding:32px 36px}

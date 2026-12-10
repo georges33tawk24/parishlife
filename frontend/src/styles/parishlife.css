@@ -584,11 +584,18 @@ tr.flash > td,.listrow.flash{animation:pl-flash-bg 1.6s var(--ease)}
 .empty .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
 
 /* ---------- misc ---------- */
+/* the one count badge, wherever a number sits beside a label: tabs, filters, folders, panel heads */
 .badge{
-  display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;
+  display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:22px;height:20px;padding:0 7px;
   border-radius:999px;background:var(--selection);color:var(--text);
   font:500 12px/1 var(--sans);font-variant-numeric:tabular-nums
 }
+.badge-strong{background:var(--primary);color:var(--on-primary)}
+:is(.seg,.tabs) button:has(>.badge){display:inline-flex;align-items:center;gap:8px}
+.seg button:has(>.badge){padding-inline-end:8px}
+:is(.seg,.tabs) .badge{background:color-mix(in srgb,var(--text) 9%,transparent);color:inherit}
+.seg button[aria-pressed=true] .badge{background:var(--surface)}
+.tabs button[aria-selected=true] .badge{background:var(--selection);color:var(--text)}
 .badge-quiet{background:var(--muted);color:var(--text-2)}
 .kbd{
   font:400 12px/1 var(--mono);border:1px solid var(--border);border-radius:4px;
@@ -878,13 +885,6 @@ tr.flash > td,.listrow.flash{animation:pl-flash-bg 1.6s var(--ease)}
   border:0;background:none;padding:0;cursor:pointer;font:500 13px/18px var(--sans);
   color:var(--primary);text-decoration:underline
 }
-
-/* ---------- tabs with counts ---------- */
-.tabs .n{
-  display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-inline-start:6px;
-  border-radius:999px;background:var(--muted);color:var(--text-2);font:500 12px/1 var(--sans)
-}
-.tabs button[aria-selected=true] .n{background:var(--selection);color:var(--text)}
 
 /* ---------- KPI, sparkline, bar, donut ---------- */
 .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:18px 20px;box-shadow:var(--e1)}

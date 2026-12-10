@@ -180,10 +180,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      # Google Chrome comes with the runner image, so no browser or system packages are downloaded here.
+      # Google Chrome comes with the runner image. Only Firefox is downloaded (Playwright's own pinned build), for the one Firefox test:
+      # the owner's PC cannot run it (10 December 2026), and the portal's offline page waits for that test.
       - name: Install dependencies
         working-directory: frontend
         run: npm ci
+      - name: Firefox for the Firefox test
+        working-directory: frontend
+        run: npx playwright install --with-deps firefox
       - name: Development HTTPS certificate for the test-only host
         run: dotnet dev-certs https
       - name: Run the end-to-end tests (test-only host, temporary storage, fixture accounts)

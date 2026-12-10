@@ -34,7 +34,15 @@ import { M, loadMember } from '../model/member-data.js';
 import { applyTheme } from '../../lib/theme.js';
 import { confirmPlanNavigation, planDirty } from '../model/planning.js';
 import { refresh, useVersion } from './version.js';
-import { startLive, stopLive, live, subscribe as liveSubscribe, snapshot as liveSnapshot } from '../model/live.js';
+import {
+  startLive,
+  stopLive,
+  live,
+  markRead,
+  subscribe as liveSubscribe,
+  snapshot as liveSnapshot
+} from '../model/live.js';
+import { toBell } from '../model/modules/communications.js';
 import { CallLayer } from '../features/communicate/calls.jsx';
 import { Auth, externalMessage } from './Auth.jsx';
 import { takeExternalStatus } from '../model/account.js';
@@ -490,45 +498,58 @@ function Palette({ open, onClose }) {
 }
 
 /* ---------------- notifications ---------------- */
-/* The bell's mark: unread notices or unread conversations, as the live updates last found them (model/live.js);
-   before the first answer, what the page loaded. */
+/* What the bell lists: the account's newest notices as the live updates last found them, from every church (with the church's
+   name when it is not the open one); before the first answer, what the page loaded. The red mark reads the same list, so it
+   never shows over an empty one (owner, 10 December 2026: a super admin in Administration saw the mark and an empty list,
+   because the mark counted every church and the list only the open one). */
+function bellItems() {
+  if (!live.round) return D.NOTIFICATIONS.map(note => ({ id: note[5], note }));
+  return live.feed.map(n => {
+    const church = n.parishId ? session.parishes.find(p => p.id === n.parishId) : null;
+    return { id: n.id, church, elsewhere: !!church && church.id !== session.parishId, note: toBell(n, church) };
+  });
+}
+/* Unread conversations of the open church, where this account has an inbox page to read them. */
+const inboxUnread = () => (canSee('inbox') ? live.conversations : 0);
 function LiveDot() {
   useSyncExternalStore(liveSubscribe, liveSnapshot);
-  const unread = live.round
-    ? live.notices + live.conversations > 0
-    : S.role === 'member'
-      ? M.notifications.some(n => !n.read)
-      : D.NOTIFICATIONS.some(n => n[4]);
+  const unread =
+    S.role === 'member'
+      ? live.round
+        ? live.notices + live.conversations > 0
+        : M.notifications.some(n => !n.read)
+      : inboxUnread() > 0 || bellItems().some(({ note }) => note[4]);
   return unread ? <span className="dotmark" data-live-dot=""></span> : null;
 }
 function Notifications() {
   useVersion();
   useSyncExternalStore(liveSubscribe, liveSnapshot);
-  const visible = D.NOTIFICATIONS.map((note, index) => ({ note, index })).filter(
-    ({ note }) =>
-      !note[3] || (note[3] === 'rate' ? canSee('settings') : allowed(String(note[3]).replace(/^#\//, '').split('/')[0]))
-  );
+  const items = bellItems(),
+    conversations = inboxUnread();
+  const read = ids => markRead(ids).catch(error => toast(t('Not done', 'لم يتم'), error.message, 'danger'));
+  const open = async ({ id, church, elsewhere, note: [, , , href, unread] }) => {
+    closeMenu();
+    if (unread) read([id]);
+    if (!href) return;
+    if (elsewhere && !(await bus.switchParish(church.id))) return; // its page is in that church
+    if (allowed(href.replace(/^#\//, '').split('/')[0])) location.hash = href;
+  };
   return (
     <>
       <div className="pop-h">
         <b>{t('Notifications', 'الإشعارات')}</b>
-        <button
-          className="btn btn-ghost btn-dense u-push"
-          id="markread"
-          onClick={() => {
-            D.NOTIFICATIONS.forEach(n => {
-              n[4] = false;
-            });
-            persist();
-            refresh();
-            toast(t('All marked read', 'عُلّم الكل كمقروء'), '', 'success');
-          }}
-        >
-          {t('Mark all read', 'تعليم الكل كمقروء')}
-        </button>
+        {items.some(({ note }) => note[4]) ? (
+          <button
+            className="btn btn-ghost btn-dense u-push"
+            id="markread"
+            onClick={() => read(items.filter(({ note }) => note[4]).map(({ id }) => id))}
+          >
+            {t('Mark all read', 'تعليم الكل كمقروء')}
+          </button>
+        ) : null}
       </div>
       <div className="pop-b">
-        {live.conversations && canSee('inbox') ? (
+        {conversations ? (
           <a className="notif unread" href="#/inbox" data-live-inbox="" onClick={() => closeMenu()}>
             <span className="nico">
               <Icon name="msg" size={17} />
@@ -536,38 +557,40 @@ function Notifications() {
             <span className="ntxt">
               <span>
                 {t(
-                  `${live.conversations} unread conversation${live.conversations === 1 ? '' : 's'} in the inbox`,
-                  `محادثات غير مقروءة في البريد: ${live.conversations}`
+                  `${conversations} unread conversation${conversations === 1 ? '' : 's'} in the inbox`,
+                  `محادثات غير مقروءة في البريد: ${conversations}`
                 )}
               </span>
             </span>
             <span className="ndot"></span>
           </a>
         ) : null}
-        {visible.map(({ note: [ic, txt, when, href, unread], index: i }) => (
-          <button
-            key={i}
-            className={'notif ' + (unread ? 'unread' : '')}
-            data-n={i}
-            onClick={() => {
-              const n = D.NOTIFICATIONS[i];
-              n[4] = false;
-              persist();
-              closeMenu();
-              if (n[3] === 'rate') rateDialog();
-              else if (n[3]) location.hash = n[3];
-            }}
-          >
-            <span className="nico">
-              <Icon name={ic} size={17} />
-            </span>
-            <span className="ntxt">
-              <span>{t(...txt)}</span>
-              <small className="mono">{t(...when)}</small>
-            </span>
-            {unread ? <span className="ndot"></span> : null}
-          </button>
-        ))}
+        {items.map(item => {
+          const [ic, txt, when, , unread] = item.note;
+          return (
+            <button
+              key={item.id}
+              className={'notif ' + (unread ? 'unread' : '')}
+              data-n={item.id}
+              onClick={() => open(item)}
+            >
+              <span className="nico">
+                <Icon name={ic} size={17} />
+              </span>
+              <span className="ntxt">
+                <span>{t(...txt)}</span>
+                <small className="mono">
+                  {item.elsewhere ? `${t(item.church.name, item.church.nameAr || item.church.name)} · ` : ''}
+                  {t(...when)}
+                </small>
+              </span>
+              {unread ? <span className="ndot"></span> : null}
+            </button>
+          );
+        })}
+        {!items.length && !conversations ? (
+          <p className="help u-p-12">{t('No notifications yet.', 'لا إشعارات بعد.')}</p>
+        ) : null}
       </div>
       {canSee('audit') ? (
         <a className="pop-f" href="#/audit" onClick={() => closeMenu()}>

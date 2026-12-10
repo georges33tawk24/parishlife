@@ -10,8 +10,8 @@
    read polls at once, so a new message or a read tick shows within a second, and calls are handed to their listener.
    The 30-second poll stays as the fallback (a proxy that drops the stream, or several API instances).
    Main members: startLive, stopLive, pollNow, subscribe and snapshot (for useSyncExternalStore), onLive
-   (called after each poll with { changed }), onPush (each pushed inbox event), onCall (each call event), live
-   (the counts: unread notices, unread conversations). */
+   (called after each poll with { changed }), markRead (notices, for the bell), onPush (each pushed inbox event), onCall (each call event), live
+   (feed: the account's newest notices, from every church; the counts: unread notices, unread conversations). */
 import { api, session } from './api.js';
 import { replaceLoaded } from './persist.js';
 import * as D from './data.js';
@@ -20,7 +20,7 @@ import { toBell } from './modules/communications.js';
 
 const EVERY = 30000,
   GAP = 10000;
-export const live = { notices: 0, conversations: 0, round: 0, inbox: '' };
+export const live = { feed: [], notices: 0, conversations: 0, round: 0, inbox: '' };
 const listeners = new Set();
 let timer = 0,
   last = 0,
@@ -105,6 +105,7 @@ export async function pollNow(force = false) {
       inboxChanged = inbox !== live.inbox;
     feed = signature;
     live.inbox = inbox;
+    live.feed = items;
     live.notices = items.filter(n => n.status === 'Unread').length;
     live.conversations = (conversations || []).filter(c => c.unread && !c.archived).length;
     if (changed) {
@@ -127,6 +128,22 @@ export async function pollNow(force = false) {
   } finally {
     busy = false;
   }
+}
+
+/* Marks these notices read, whichever church they are about (the bell also shows them in Administration, with no church open). */
+export async function markRead(ids) {
+  for (const id of ids) await api(`notifications/${encodeURIComponent(id)}/state`, 'POST', { status: 'Read' });
+  const read = new Set(ids);
+  live.feed = live.feed.map(n => (read.has(n.id) ? { ...n, status: 'Read' } : n));
+  live.notices = live.feed.filter(n => n.status === 'Unread').length;
+  feed = live.feed.map(n => n.id + ':' + n.status).join('|');
+  if (session.parishId)
+    replaceLoaded(
+      'NOTIFICATIONS',
+      D.NOTIFICATIONS.map(n => (read.has(n[5]) ? [...n.slice(0, 4), false, n[5]] : n))
+    );
+  live.round++;
+  listeners.forEach(fn => fn());
 }
 
 const wake = () => {
@@ -153,5 +170,5 @@ export function stopLive() {
     document.removeEventListener('visibilitychange', wake);
     removeEventListener('focus', wake);
   }
-  Object.assign(live, { notices: 0, conversations: 0, inbox: '' });
+  Object.assign(live, { feed: [], notices: 0, conversations: 0, inbox: '' });
 }

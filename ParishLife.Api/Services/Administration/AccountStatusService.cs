@@ -5,9 +5,11 @@
 // (owner, 28 November 2026: add Charbel Gemayel like Georges and Colin); the change is recorded with its reason like a status change.
 // It deletes only an account that was never verified (DeleteUnverifiedAsync, owner, 2 December 2026). Reasons are optional: a blank one is
 // recorded as a default reason, so the history and audit always say something.
-// Main functions: SuspendAsync, ReinstateAsync, MakeOperatorAsync, RemoveOperatorAsync, DeleteUnverifiedAsync and HistoryAsync; ChangeAsync
+// It closes a verified account for good (CloseAsync, owner, 10 December 2026) exactly as its owner would (AccountClosureService), with the
+// super admin's own fresh password and authenticator code and the word CLOSE.
+// Main functions: SuspendAsync, ReinstateAsync, MakeOperatorAsync, RemoveOperatorAsync, CloseAsync, DeleteUnverifiedAsync and HistoryAsync; ChangeAsync
 // commits the account, the immutable status change, the receipt and the audit row in the account's own partition with the caller's version
-// and operation id. Requests carry no credential.
+// and operation id. Only a closure carries credentials; they never enter its fingerprint, receipt or audit.
 
 using Microsoft.AspNetCore.Identity;
 using ParishLife.Api.DTOs.Administration;
@@ -21,7 +23,7 @@ using ParishLife.Api.Services.Accounts;
 namespace ParishLife.Api.Services.Administration;
 
 public class AccountStatusService(IRecordTransactions records, IPlatformAccess platform, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock,
-    IUserStore<ParishUser> identities)
+    IUserStore<ParishUser> identities, AccountClosureService closure)
 {
     private static string Key(string id) => "accountStatusChange:" + id;
 
@@ -93,7 +95,7 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
         if (row.Version != Versions.Require(request.Version))
             throw new DomainException("write_conflict", "The account changed; reload it before deleting it.", FailureKind.Conflict);
         if (AccountVerification.IsVerified(user) || user.ClosedAt is not null)
-            throw new DomainException("account_verified", "A verified account is suspended, not deleted. The person can close it themselves in My account.", FailureKind.Conflict);
+            throw new DomainException("account_verified", "A verified account is suspended or closed, not deleted.", FailureKind.Conflict);
         var change = new AccountStatusChange { Id = op.Id, AccountId = accountId, Action = "Deleted", Reason = reason, By = actor.AccountId, At = op.At };
         var changes = new List<RecordChange> { RecordChange.Remove("account", row.Version) };
         if (await records.ReadAsync<ContactVerification>(scope, "contactVerification:ConfirmEmail", ct) is { } pending)
@@ -108,6 +110,41 @@ public class AccountStatusService(IRecordTransactions records, IPlatformAccess p
             if (user.NormalizedUserName is { } name)
                 await cosmos.ReleaseAliasAsync(accountId, "username", name, ct);
         }
+        return Project(change);
+    }
+
+    // Closes a verified account for good. Refused for a super admin's account, for one that still holds a parish, archdiocese, ministry or
+    // appointment (hand those over first), and for one that never verified (that one is deleted). Records parishes keep stay with them.
+    public async Task<AccountStatusChangeDto> CloseAsync(string accountId, OperatorCloseAccountDto request, CancellationToken ct)
+    {
+        await RequireAsync(ct);
+        if (request.Confirmation != "CLOSE")
+            throw new DomainException("closure_confirmation_required", "Type CLOSE to confirm that the account should be closed.");
+        var reason = Guard.Reason(request.Reason, "No reason given.");
+        // the confirmation word and proofs stay out of the fingerprint
+        var op = actor.CreateOperation(request.OperationId, new { Kind = "account.close.operator", AccountId = accountId, request.Version, Reason = reason },
+            clock, "account-close-operator:v1:" + accountId);
+        var scope = RecordScopes.Account(accountId);
+        if (await records.ReplayAsync<CommandResult>(scope, op, ct) is { } prior)
+        {
+            await closure.RemovePersonalContentAsync(accountId, ct);
+            return await ReadAsync(accountId, prior.Id, ct);
+        }
+        if (accountId == actor.AccountId)
+            throw new DomainException("independent_operator_required", "You cannot close your own account here.", FailureKind.Forbidden);
+        var row = await PlatformDirectoryService.ReadAccountAsync(records, accountId, ct);
+        if (row.Value.PlatformOperator)
+            throw new DomainException("operator_account_protected", "Platform operator accounts are changed only through the private operator procedure.", FailureKind.Forbidden);
+        if (row.Version != Versions.Require(request.Version))
+            throw new DomainException("write_conflict", "The account changed; reload it before closing it.", FailureKind.Conflict);
+        if (row.Value.ClosedAt is not null)
+            throw new DomainException("invalid_state", "This account is already closed.", FailureKind.Conflict);
+        if (!AccountVerification.IsVerified(row.Value))
+            throw new DomainException("invalid_state", "This account never verified its email. Delete it instead.", FailureKind.Conflict);
+        await proof.FreshPersonalProofAsync(request.CurrentPassword, request.CurrentCode, ct);
+        var change = new AccountStatusChange { Id = op.Id, AccountId = accountId, Action = "Closed", Reason = reason, By = actor.AccountId, At = op.At };
+        await closure.CloseForOperatorAsync(row, op, RecordChange.Create(Key(change.Id), "accountStatusChange", change),
+            new CommandResult { Id = change.Id, Status = change.Action }, reason, ct);
         return Project(change);
     }
 

@@ -10,11 +10,12 @@ import { bus, S, go, me } from '../model/store.js';
 import { Icon, toast, openDrawer, closeOverlays, openMenu } from '../ui/ui.jsx';
 import * as C from '../ui/components.jsx';
 import * as D from '../model/data.js';
-import { confirmAction, need } from './dialogs.jsx';
-import { hydrate, persist } from '../model/persist.js';
+import { cannotDelete, confirmAction, need } from './dialogs.jsx';
+import { hydrate, pendingRoutes, persist } from '../model/persist.js';
 import { withdrawMusic } from '../model/modules/calendar.js';
 import { householdCandidates } from '../model/modules/people-workflows.js';
 import { PeopleSearch, selectedIds } from './people-search.jsx';
+import { RELS } from '../features/records/people-dialogs.jsx';
 import { eligibleEvents, eventById } from '../model/event-workflows.js';
 import { MeetingScheduleField, readSchedule, scheduleProblem } from '../features/parish-life/meeting-schedule.jsx';
 import { todayIso } from '../../lib/dates.js';
@@ -218,6 +219,20 @@ const ENT = {
           priorHead.set(record, record.head);
           record.head = v || null;
         }
+      },
+      {
+        /* every member's role in one form, instead of one save per member on the household's page (I-08) */
+        k: 'roles',
+        type: 'custom',
+        full: true,
+        render: () => <div id="cf_roles" className="u-col-full" />,
+        read: node =>
+          Object.fromEntries(
+            [...node.querySelectorAll('select')].filter(s => s.value).map(s => [s.dataset.memberRole, s.value])
+          ),
+        set: (record, v) => {
+          record.roles = v;
+        }
       }
     ],
     blank: () => ({
@@ -246,7 +261,9 @@ const ENT = {
                 'head',
                 L('Choose the household contact from selected members.', 'اختر مسؤول العائلة من الأفراد المحددين.')
               ]
-            : null,
+            : Object.values(v.roles).filter(r => r === 'head').length > 1
+              ? ['head', L('Only one member can be the head.', 'فرد واحد فقط يكون رب العائلة.')]
+              : null,
     prepare: x => {
       const selected = new Set(x.members),
         was = priorHead.get(x);
@@ -315,6 +332,33 @@ const ENT = {
           </>
         );
         head.value = chosen.includes(keep) ? keep : '';
+        const box = el.querySelector('#cf_roles'),
+          picked = Object.fromEntries([...box.querySelectorAll('select')].map(s => [s.dataset.memberRole, s.value]));
+        paint(
+          box,
+          chosen.length ? (
+            <fieldset className="choice-list">
+              <legend className="label">{L('Role of each member', 'دور كل فرد')}</legend>
+              <div className="formgrid">
+                {chosen.map(id => (
+                  <label key={id} className="formrow">
+                    <span className="label">
+                      {L(D.person(id)?.lat || id, D.person(id)?.ar || D.person(id)?.lat || id)}
+                    </span>
+                    <Select id={`cf_role-${id}`} data-member-role={id} defaultValue={picked[id] ?? x.roles?.[id] ?? ''}>
+                      <option value="">{L('Not recorded', 'غير مسجّل')}</option>
+                      {RELS.filter(([v]) => v !== 'guardian').map(([v, en, ar]) => (
+                        <option key={v} value={v}>
+                          {L(en, ar)}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null
+        );
         gate();
       };
       members.addEventListener('change', sync);
@@ -1611,7 +1655,25 @@ function form(kind, x, isNew) {
   });
 }
 
-export const create = (kind, pre = {}) => form(kind, Object.assign(ENT[kind].blank(), pre), true);
+/* Money is always given to or spent from a fund. A church with none yet is told so, with a button to add the first, instead
+   of an empty list (I-20). */
+export function fundReady() {
+  if (D.FUNDS.length || pendingRoutes.has('finance')) return true;
+  confirmAction({
+    title: L('Add a fund first', 'أضف صندوقاً أولاً'),
+    body: L(
+      'This church has no fund yet. Every gift, pledge, appeal and expense belongs to one, for example a general fund.',
+      'لا صندوق لهذه الكنيسة بعد. كل عطاء وتعهّد وحملة ومصروف يتبع صندوقاً، كالصندوق العام مثلاً.'
+    ),
+    cta: L('Add a fund', 'إضافة صندوق'),
+    then: () => create('fund')
+  });
+  return false;
+}
+const FROM_A_FUND = ['expense', 'pledge', 'campaign'];
+
+export const create = (kind, pre = {}) =>
+  (!FROM_A_FUND.includes(kind) || fundReady()) && form(kind, Object.assign(ENT[kind].blank(), pre), true);
 
 export function edit(kind, id) {
   const x = findRec(kind, id);
@@ -1625,7 +1687,7 @@ export function remove(kind, id) {
   const allowed = ent.canDelete ? ent.canDelete(x) : true;
   if (allowed !== true) {
     closeOverlays();
-    return toast(L('Cannot delete yet', 'لا يمكن الحذف بعد'), allowed, 'warning');
+    return cannotDelete({ name: ent.name(x), reasons: [{ body: allowed }] });
   }
   confirmAction({
     title: L(...ent.del),

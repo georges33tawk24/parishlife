@@ -23,7 +23,7 @@ public class PlatformAccountDto
 
     public bool PlatformOperator { get; set; }
 
-    // Active, Suspended or Pending (registration not finished).
+    // Active, Suspended, Pending (registration not finished) or Closed (for good; no name, email or sign-in is left).
     public string Status { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }

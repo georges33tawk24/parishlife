@@ -36,8 +36,14 @@ public class ParishControlService(IRecordTransactions records, IParishRepository
             throw new DomainException("write_conflict", "The parish changed; reload it.", FailureKind.Conflict);
         if (parish.Value.Status == ParishStatus.Closed)
             throw new DomainException("parish_closed", "A closed parish's control is not handed over.", FailureKind.Conflict);
-        var name = Guard.Text(request.Account, "Account", 254);
-        var account = await users.FindByNameAsync(name) ?? await users.FindByEmailAsync(name);
+        ParishUser? account;
+        if (request.AccountId is { } picked)
+            account = await users.FindByIdAsync(Guard.Id(picked));
+        else
+        {
+            var name = Guard.Text(request.Account, "Account", 254);
+            account = await users.FindByNameAsync(name) ?? await users.FindByEmailAsync(name);
+        }
         if (account is null || !await proof.IsVerifiedMfaAccountAsync(account.Id, ct))
             throw new DomainException("invalid_input", "Name the username or email of an active, verified account that signs in with an authenticator.");
         if (parish.Value.JurisdictionArchdioceseId is not null)

@@ -3,6 +3,7 @@
 // Main tests: lists are operator-only, filtered, paged, audited and credential-free; suspension keeps data, ends sessions, blocks sign-in,
 // replays exactly, refuses stale versions, self and operator targets, and is reversible only by reinstatement; clergy titles start empty and
 // only operators maintain or assign them; the parish audit trail needs audit.read and omits reasons; HTTP routes enforce the same rules;
+// a verified account is closed for good by a super admin with fresh proof (its sign-in and names gone, its status Closed, unchangeable after);
 // only an account never verified is deleted (by another super admin, audited, its names freed); reasons are optional with a default.
 
 using System.Net;
@@ -317,6 +318,85 @@ public class PlatformAdministrationTests
         Assert.True((await users.CreateAsync(user, Password)).Succeeded);
         return user.Id;
     }
+
+    [Fact]
+    public async Task A_super_admin_closes_a_verified_account_for_good_with_fresh_proof_once_it_holds_nothing()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var users = f.Services.GetRequiredService<ParishUserManager>();
+        var status = f.Services.GetRequiredService<AccountStatusService>();
+        var directory = f.Services.GetRequiredService<PlatformDirectoryService>();
+        var records = f.Services.GetRequiredService<IRecordTransactions>();
+        var member = await f.CreateVerifiedMemberAsync();
+        var name = (await users.FindByIdAsync(member))!.NormalizedUserName!;
+        async Task<string> VersionAsync(string id) => (await directory.AccountAsync(id, default)).Version;
+        OperatorCloseAccountDto Close(string version) => new()
+        {
+            OperationId = Guid.NewGuid(), Version = version, Reason = "Isolated closure", Confirmation = "CLOSE",
+            CurrentPassword = Password, CurrentCode = TestAuthenticator.Code()
+        };
+        async Task<string> RefusedAsync(string id, OperatorCloseAccountDto request) =>
+            (await Assert.ThrowsAsync<DomainException>(() => status.CloseAsync(id, request, default))).Code;
+
+        f.As(f.FirstAdmin);
+        var version = await VersionAsync(member);
+        foreach (var denied in Denied(f, member))
+        {
+            denied();
+            await Assert.ThrowsAnyAsync<DomainException>(() => status.CloseAsync(member, Close(version), default));
+        }
+
+        // no confirmation word, wrong proof, one's own, another super admin's, stale, never verified, or still holding a church: refused
+        f.As(f.FirstAdmin);
+        var unconfirmed = Close(version);
+        unconfirmed.Confirmation = "yes";
+        Assert.Equal("closure_confirmation_required", await RefusedAsync(member, unconfirmed));
+        var wrong = Close(version);
+        wrong.CurrentPassword = "incorrect-isolated-password";
+        Assert.Equal("credentials_invalid", await RefusedAsync(member, wrong));
+        Assert.Equal("independent_operator_required", await RefusedAsync(f.FirstAdmin, Close("any")));
+        Assert.Equal("operator_account_protected", await RefusedAsync(f.SecondAdmin, Close(await VersionAsync(f.SecondAdmin))));
+        Assert.Equal("write_conflict", await RefusedAsync(member, Close("\"stale\"")));
+        var unverified = await UnverifiedAccountAsync(f);
+        Assert.Equal("invalid_state", await RefusedAsync(unverified, Close(await VersionAsync(unverified))));
+        var holder = await f.CreateVerifiedMemberAsync();
+        f.As(f.FirstAdmin);
+        var parishes = f.Services.GetRequiredService<ParishService>();
+        var parish = await RegisterParishAsync(f, "Isolated parish with a helper", "Fixture town");
+        f.As(f.FirstAdmin);
+        var registered = await parishes.GetAsync(parish, default);
+        await parishes.VerifyAsync(parish, new VerifyParishDto { OperationId = Guid.NewGuid(), Version = registered.Version, EvidenceReference = "Isolated evidence" }, default);
+        await parishes.GrantAsync(parish, new GrantAccessDto
+        {
+            OperationId = Guid.NewGuid(), Version = (await parishes.GetAsync(parish, default)).Version, AccountId = Guid.Parse(holder),
+            Allows = ["people.read"], StartsAt = f.Clock.GetUtcNow().AddMinutes(-1)
+        }, default);
+        Assert.NotEqual("", await RefusedAsync(holder, Close(await VersionAsync(holder))));
+        Assert.True((await users.FindByIdAsync(holder))!.Active);
+
+        // closed, even while suspended: no sign-in, no names, no way back; the same request replays; no proof is kept anywhere
+        await status.SuspendAsync(member, Action(await VersionAsync(member)), default);
+        var request = Close(await VersionAsync(member));
+        var closed = await status.CloseAsync(member, request, default);
+        Assert.Equal(("Closed", f.FirstAdmin, "Isolated closure"), (closed.Action, closed.By, closed.Reason));
+        Assert.Equal(closed.Id, (await status.CloseAsync(member, request, default)).Id);
+        var row = await directory.AccountAsync(member, default);
+        Assert.Equal(("Closed", "Closed account", null), (row.Value.Status, row.Value.DisplayName, row.Value.Email));
+        Assert.Null(await users.FindByNameAsync(name));
+        Assert.False((await users.FindByIdAsync(member))!.Active);
+        Assert.Contains((await directory.AccountsAsync(null, "Closed", 100, null, default)).Items, a => a.Value.AccountId == member);
+        await Assert.ThrowsAsync<DomainException>(() => status.ReinstateAsync(member, Action(row.Version), default));
+        Assert.Equal("invalid_state", await RefusedAsync(member, Close(row.Version)));
+        Assert.Contains(await HistoryAsync(status, member), c => c.Action == "Closed");
+        var scope = new RecordScope { Area = RecordArea.Account, OwnerId = member };
+        var audit = await records.ReadAsync<AuditRecord>(scope, "audit:" + closed.Id, default);
+        Assert.Equal(("identity.account_closed_by_operator", f.FirstAdmin), (audit!.Value.Action, audit.Value.ActorId));
+        Assert.DoesNotContain(Password, JsonSerializer.Serialize(await records.PageAsync<JsonElement>(scope, "operation", 100, null, default)));
+    }
+
+    private static async Task<IReadOnlyList<AccountStatusChangeDto>> HistoryAsync(AccountStatusService status, string account)
+        => [.. (await status.HistoryAsync(account, 25, null, default)).Items];
 
     [Fact]
     public async Task Only_an_account_never_verified_is_deleted_by_another_super_admin_and_its_names_are_freed()

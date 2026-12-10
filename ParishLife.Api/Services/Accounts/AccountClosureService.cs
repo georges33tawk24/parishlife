@@ -11,6 +11,8 @@
 // each parish under its retention; the answer says so. Platform operator accounts are closed only through the private operator procedure,
 // and an account that a parish or archdiocese depends on (owner, representative, access grant, staff/clergy, ministry leader or bishop appointment) is
 // refused until that is handed over (RequireNothingHeldAsync).
+// CloseForOperatorAsync does the same closing for a super admin (AccountStatusService.CloseAsync checks the authority and proof first) and
+// writes the status change in the same transaction; RemovePersonalContentAsync finishes the clean-up on a retry.
 
 using System.Security.Claims;
 using ParishLife.Api.DTOs.Accounts;
@@ -85,25 +87,38 @@ public class AccountClosureService(IRecordTransactions records, MfaAccountAccess
         if (user.PlatformOperator)
             throw new DomainException("operator_account_protected", "Platform operator accounts are closed only through the private operator procedure.", FailureKind.Forbidden);
         await RequireNothingHeldAsync(user.Id, ct);
+        await CloseAsync(user, user.PersistenceVersion!, operation, "identity.account_closed", [], new CommandResult { Id = user.Id, Status = "Closed" }, null, ct);
+        return Result(operation.Id, "Closed", operation.At);
+    }
+
+    // The caller has already checked the super admin's authority and proof, and that the account may be closed by one.
+    internal async Task CloseForOperatorAsync(Versioned<ParishUser> account, Operation operation, RecordChange change, CommandResult result, string reason, CancellationToken ct)
+    {
+        await RequireNothingHeldAsync(account.Value.Id, ct);
+        await CloseAsync(account.Value, account.Version, operation, "identity.account_closed_by_operator", [change], result, reason, ct);
+    }
+
+    private async Task CloseAsync(ParishUser user, string version, Operation operation, string action, IEnumerable<RecordChange> also, CommandResult result, string? reason, CancellationToken ct)
+    {
+        var scope = MfaRecoveryService.Scope(user.Id);
         var email = user.NormalizedEmail;
         var userName = user.NormalizedUserName;
         var external = user.ExternalLogins.Select(login => login.Provider + ":" + login.SubjectHash).ToArray();
-        var changes = new List<RecordChange>();
+        var changes = new List<RecordChange>(also);
         foreach (var key in new[] { "accountProfile", "accountSignature" })
             if (await records.ReadAsync<object>(scope, key, ct) is { } row)
                 changes.Add(RecordChange.Remove(key, row.Version));
-        var version = user.PersistenceVersion!;
         user.Email = user.NormalizedEmail = user.UserName = user.NormalizedUserName = user.PhoneNumber = null;
         user.EmailConfirmed = user.TwoFactorEnabled = user.IdentityVerified = false;
         user.PasswordHash = user.AuthenticatorKey = user.ProtectedRecoveryCodes = user.ContactVerificationReference = null;
         user.Passkeys = [];
         user.ExternalLogins = [];
         user.DisplayName = "Closed account";
-        user.Active = false;
+        user.Active = user.Suspended = false; // closed for good: a suspension can no longer be lifted
         user.ClosedAt = operation.At;
         user.SecurityStamp = users.CreateSecurityStamp(); // every session and pending challenge ends with the old stamp
         changes.Insert(0, RecordChange.Replace("account", "account", user, version));
-        await records.CommitAsync(scope, operation, "identity.account_closed", user.Id, changes, new CommandResult { Id = user.Id, Status = "Closed" }, ct);
+        await records.CommitAsync(scope, operation, action, user.Id, changes, result, ct, reason);
         var identities = (CosmosIdentityStore)store;
         if (email is not null)
             await identities.ReleaseAliasAsync(user.Id, "email", email, ct);
@@ -113,7 +128,6 @@ public class AccountClosureService(IRecordTransactions records, MfaAccountAccess
             await identities.ReleaseAliasAsync(user.Id, "external", key, ct);
         // Passkey indexes stay: they hold only a credential id and keep that credential from being registered to another account.
         await RemovePersonalContentAsync(user.Id, ct);
-        return Result(operation.Id, "Closed", operation.At);
     }
 
     // A closed account cannot act, so closing one that a parish or archdiocese depends on would leave it without a responsible person.
@@ -174,12 +188,12 @@ public class AccountClosureService(IRecordTransactions records, MfaAccountAccess
         => await proof.FreshPersonalProofAsync(request.CurrentPassword, request.CurrentCode, ct);
 
     // Encrypted personal notes and tasks with their history; at most 90 removals per transaction.
-    private async Task RemovePersonalContentAsync(string accountId, CancellationToken ct)
+    internal async Task RemovePersonalContentAsync(string accountId, CancellationToken ct)
     {
         var scope = MfaRecoveryService.Scope(accountId);
         foreach (var type in PersonalContent)
             while ((await records.CollectAsync<Keyed>(scope, type, ct, 90)) is { Count: > 0 } rows)
-                await records.CommitAsync(scope, Operation.Create(Guid.NewGuid(), accountId, new { Kind = "account.close.cleanup" }, clock, "account-close:v1"),
+                await records.CommitAsync(scope, Operation.Create(Guid.NewGuid(), actor.AccountId, new { Kind = "account.close.cleanup" }, clock, "account-close:v1"),
                     "identity.account_closed.cleanup", accountId, rows.Select(row => RecordChange.Remove(type + ":" + row.Value.Id, row.Version)).ToArray(),
                     new CommandResult { Id = accountId, Status = "Removed" }, ct);
     }

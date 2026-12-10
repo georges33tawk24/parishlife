@@ -133,7 +133,7 @@ export function TabBar({ base, items, active = '' }) {
         return (
           <button key={slug} role="tab" aria-selected={on} data-go={base + (slug ? '/' + slug : '')}>
             {t(en, ar)}
-            {n != null ? <span className="n">{String(n)}</span> : null}
+            {n != null ? <span className="badge">{String(n)}</span> : null}
           </button>
         );
       })}
@@ -944,9 +944,15 @@ function Layer({ layer }) {
 
 /* ---------- toast ----------
    Sheet 04: bottom-right in LTR, bottom-left in RTL. 6s auto-dismiss, 10s with an action, never for
-   errors. Reversible mutations carry Undo. */
+   errors. Reversible mutations carry Undo. An error leaves by itself once it is out of date (I-17): when something
+   then succeeds, or when another page opens; the same error twice shows once. */
 let toastId = 0;
+const dropErrors = (olderThan = 0) =>
+  overlay.toasts.filter(x => x.tone === 'danger' && Date.now() - x.at >= olderThan).forEach(x => x.kill());
+if (typeof window !== 'undefined') addEventListener('hashchange', () => dropErrors(2000)); // not one the move itself caused
 export function toast(title, body = '', tone = '', { action } = {}) {
+  if (tone === 'success') dropErrors();
+  if (tone === 'danger') overlay.toasts.find(x => x.tone === 'danger' && x.title === title && x.body === body)?.kill();
   const id = ++toastId;
   const kill = () => {
     const item = overlay.toasts.find(x => x.id === id);
@@ -958,7 +964,7 @@ export function toast(title, body = '', tone = '', { action } = {}) {
       emit();
     }, 180);
   };
-  overlay.toasts = [...overlay.toasts, { id, title, body, tone, action, kill }];
+  overlay.toasts = [...overlay.toasts, { id, title, body, tone, action, kill, at: Date.now() }];
   emit();
   /* a toast (and its Undo) must not run out in a tab nobody is looking at */
   const expire = () =>
