@@ -1,13 +1,14 @@
-/* Purpose: the two-factor setup in the browser against the real API (test-only host), as redesigned on 8 December 2026.
-   Main check: a new person signs up and opens "Set up two-factor": four numbered steps, the QR code first and the key behind
-   "Can't scan?", a wrong code explained and retryable, "Start over" back to the first step, then the right code from the app
-   turns it on and shows the recovery codes, and finishing signs every session out. */
+/* Purpose: the two-factor setup in the browser against the real API (test-only host), as redesigned on 11 December 2026.
+   Main check: a new person signs up and opens "Set up two-factor": confirm it is you, then one screen with three numbered
+   steps, the QR code and the key behind "Can't scan the QR code?", a wrong code explained and retryable, "Start over" back
+   to the beginning, then the right code from the app turns it on and shows the recovery codes, and finishing signs every
+   session out. */
 import { expect } from '@playwright/test';
 import { client, manifest, outbox, outboxSize, test, totp, turnstileToken, watch } from './support.mjs';
 
 const M = manifest();
 
-test('two-factor setup: steps, QR code, a wrong code retried, start over, then on with recovery codes', async ({
+test('two-factor setup: numbered steps, QR code, a wrong code retried, start over, then on with recovery codes', async ({
   page
 }) => {
   const email = `mfa-${Date.now()}@e2e.example`;
@@ -32,15 +33,16 @@ test('two-factor setup: steps, QR code, a wrong code retried, start over, then o
   await page.evaluate(() => (location.hash = '#/account'));
   await page.locator('[data-mfa-setup]').click();
   const begin = page.locator('[data-mfa-begin]');
-  await expect(begin.locator('[data-mfa-step="0"] li')).toHaveCount(4);
   await expect(begin).toContainText('Google Authenticator');
   await begin.locator('input[name="password"]').fill(password);
   await begin.locator('button[type="submit"]').click();
 
   const complete = page.locator('[data-mfa-complete]');
   await expect(complete.locator('[data-mfa-qr]')).toBeVisible();
-  await expect(complete.locator('[data-mfa-step="1"] [aria-current="step"]')).toContainText('Scan the code');
-  // The key is the fallback, behind "Can't scan?".
+  await expect(complete.locator('.mfa-list > li')).toHaveCount(3);
+  await expect(complete.getByLabel('Enter the code from your authenticator app below')).toBeVisible();
+  await expect(complete.locator('[data-mfa-restart]')).toHaveCount(0);
+  // The key is the fallback, behind "Can't scan the QR code?".
   await expect(complete.locator('[data-shared-key]')).toBeHidden();
   await complete.locator('[data-mfa-manual] summary').click();
   const firstKey = (await complete.locator('[data-shared-key]').innerText()).replace(/\s+/g, '');
