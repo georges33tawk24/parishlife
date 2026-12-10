@@ -145,3 +145,7 @@
 /* My account: invitations to serve */
 .staff-invites{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 .staff-invite{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+/* Appointments: the sections two to a row (owner, 10 December 2026), one column on narrower screens */
+.ws-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4,16px);align-items:start}
+.ws-grid-2 > .panel{margin:0}
+@media (max-width:1100px){.ws-grid-2{grid-template-columns:minmax(0,1fr)}}

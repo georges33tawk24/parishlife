@@ -585,7 +585,6 @@ function eventDrawer(id, isNew = false, pre = null) {
   if (!isNew && !e) return;
   if (isNew)
     return openDrawer({
-      large: true,
       title: pre?.id ? L('Edit event', 'تعديل الحدث') : L('New event', 'حدث جديد'),
       sub: pre?.id
         ? L('Only a draft can be changed.', 'يمكن تعديل المسودة فقط.')
@@ -695,7 +694,6 @@ function eventDrawer(id, isNew = false, pre = null) {
   const [stEn, stAr] = STATUS[e.status] || [e.status, e.status];
   const audience = AUDIENCES().find(([v]) => v === e.visibility)?.[1] || '';
   openDrawer({
-    large: true,
     title: L(e.title, e.titleAr),
     sub: `${fmtLong(new Date(e.d))} · ${e.t}${e.to ? `–${e.to}` : ''}`,
     body: e.redacted ? (

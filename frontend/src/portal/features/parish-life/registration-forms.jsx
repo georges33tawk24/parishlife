@@ -499,7 +499,6 @@ export function participantForm(form) {
   const registered = new Set(D.REGISTRANTS.filter(r => r.eventId === form.eventId).map(r => r.p));
   const people = D.PEOPLE.filter(p => !registered.has(p.id)).sort((a, b) => a.lat.localeCompare(b.lat));
   openDrawer({
-    large: true,
     title: L('Register participant', 'تسجيل مشترك'),
     sub: `${L(form.event, form.eventAr)} · ${fmtDate(form.d)}`,
     body: (
@@ -612,7 +611,6 @@ export function registrantDrawer(row, form) {
     reinstate: L('Reinstate', 'أعد')
   };
   openDrawer({
-    large: true,
     title: p?.lat || L('Registration', 'التسجيل'),
     sub: `${L(form.event, form.eventAr)} · ${statusLabel(row.status)}`,
     body: (

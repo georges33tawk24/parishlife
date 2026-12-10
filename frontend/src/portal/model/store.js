@@ -219,9 +219,13 @@ export const role = () => {
       L('workspace'),
       ...ROLES.priest.nav.filter(n => n[0] === 'l' && !['notes', 'styleguide', 'workspace', 'memberhub'].includes(n[1]))
     ];
-  // Insights and the parish CRM belong to the platform's Super Admin, whichever parish is open.
+  // Insights and the parish CRM belong to the platform's Super Admin, shown in ParishLife itself, outside any parish.
   if ((S.role === 'super_admin' || session.accountUser?.role === 'super_admin') && !nav.some(n => n[1] === 'insights'))
     nav.unshift(L('insights'));
+  // Inside a parish a super admin sees that parish's screens only; the platform's administration stays in ParishLife (owner,
+  // 10 December 2026: "remove the super admin functionalities when I enter a parish").
+  if (S.role === 'super_admin' && session.parishId)
+    nav = nav.filter(n => n[0] !== 'l' || !['workspace', 'insights'].includes(n[1]));
   if (S.role === 'bishop')
     nav.push(
       L('activity'),
@@ -263,7 +267,9 @@ export const role = () => {
     nav = nav.filter(
       item =>
         item[0] === 'l' &&
-        ['workspace', 'activity', 'inbox', 'account', 'oversight', 'bishopmap', 'bishopeparchy'].includes(item[1])
+        ['workspace', 'insights', 'activity', 'inbox', 'account', 'oversight', 'bishopmap', 'bishopeparchy'].includes(
+          item[1]
+        )
     );
   return { ...base, nav };
 };

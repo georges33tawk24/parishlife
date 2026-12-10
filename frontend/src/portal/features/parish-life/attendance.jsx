@@ -448,7 +448,6 @@ export function attendanceImport(gid) {
     ['absent', 'Absent', 'غائب']
   ];
   openDrawer({
-    large: true,
     title: L('Import attendance from Excel', 'استيراد الحضور من Excel'),
     sub: L(
       'Choose a workbook, map its name and status columns, review every match, then apply to one meeting. No file is stored.',

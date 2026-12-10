@@ -3,12 +3,9 @@
    ticked in grouped boxes, and what is refused even if a role allows it is ticked in a second group shown openly (no "Advanced",
    nothing comma separated). Holders are listed by name, each with its own Revoke action.
    Routes: GET parishes/{id}/office/coverage, PUT parishes/{id}/grants, POST parishes/{id}/grants/revoke.
-   Main member: OfficeAccess (with a parish chooser). */
-import { useEffect, useState } from 'react';
+   Main member: OfficeAccess (for the church chosen on the Appointments page). */
 import { openDrawer } from '../../ui/ui.jsx';
 import { DrawerForm } from '../../ui/forms.jsx';
-import { Select } from '../../ui/components.jsx';
-import { session } from '../../model/api.js';
 import { loadNames, nameOf } from '../../model/names.js';
 import * as A from '../../model/modules/administration-api.js';
 import { PermissionPicker, PERMISSION_GROUPS } from './permission-picker.jsx';
@@ -137,37 +134,12 @@ function Holders({ parish }) {
   );
 }
 
-/* parishId: the church named in the address (#/workspace/appointments/<id>), else the one being worked in, else the first. */
+/* The office access of the church chosen on the Appointments page (its parish list). */
 export function OfficeAccess({ parishes, parishId = '' }) {
-  const known = x => (parishes.some(p => p.id === x) ? x : '');
-  const [id, setId] = useState(() => known(parishId) || known(session.parishId) || parishes[0]?.id || '');
-  useEffect(() => {
-    if (parishes.some(p => p.id === parishId)) setId(parishId);
-  }, [parishId, parishes]);
-  const parish = parishes.find(p => p.id === id);
+  const parish = parishes.find(p => p.id === parishId);
   return (
     <Section title={L('Office access', 'صلاحيات المكتب')}>
-      {parishes.length ? (
-        <>
-          <div className="toolbar ws-bar">
-            <Select
-              data-office-parish=""
-              value={id}
-              onChange={e => setId(e.target.value)}
-              aria-label={L('Parish', 'الرعية')}
-            >
-              {parishes.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {parish ? <Holders key={parish.id} parish={parish} /> : null}
-        </>
-      ) : (
-        <p>{L('No parish in reach.', 'لا رعية في النطاق.')}</p>
-      )}
+      {parish ? <Holders key={parish.id} parish={parish} /> : <p>{L('No parish in reach.', 'لا رعية في النطاق.')}</p>}
     </Section>
   );
 }

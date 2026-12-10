@@ -288,7 +288,6 @@ export async function personEdit(id) {
     familyAr: p.familyAr || ''
   };
   openDrawer({
-    large: true,
     title: L('Edit record', 'تعديل السجل'),
     sub: p.lat + (p.arStored ? ' · ' + p.arStored : ''),
     body: (

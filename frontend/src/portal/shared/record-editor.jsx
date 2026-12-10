@@ -128,7 +128,6 @@ const ENT = {
   household: {
     list: () => D.HOUSEHOLDS,
     name: h => L(h.name, h.ar),
-    large: true,
     nw: ['New household', 'عائلة جديدة'],
     ed: ['Edit household', 'تعديل العائلة'],
     del: ['Delete this household?', 'حذف هذه العائلة؟'],
@@ -1499,7 +1498,6 @@ function form(kind, x, isNew) {
   const [title, titleAr] = isNew ? ent.nw : ent.ed;
   openDrawer({
     title: L(title, titleAr),
-    large: !!ent.large,
     sub: ent.sub ? L(...ent.sub) : isNew ? '' : ent.name(x),
     body: (
       <>

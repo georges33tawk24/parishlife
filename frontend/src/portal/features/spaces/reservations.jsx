@@ -457,7 +457,6 @@ function resDrawer(id) {
     canCancel = ['Requested', 'Conflict', 'Allocating', 'Confirmed'].includes(r.api) && !r.redacted;
   const others = r.rooms.filter(x => x !== r.venue);
   openDrawer({
-    large: true,
     title: title(r),
     sub: (
       <>

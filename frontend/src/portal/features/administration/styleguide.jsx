@@ -1166,7 +1166,6 @@ styleguide.mount = host => {
   );
   host.querySelector('#sgm4')?.addEventListener('click', () =>
     openDrawer({
-      large: true,
       title: L('Large drawer — 720', 'درج كبير — ٧٢٠'),
       sub: L(
         'Used where a form needs two columns or a preview sits beside the fields.',

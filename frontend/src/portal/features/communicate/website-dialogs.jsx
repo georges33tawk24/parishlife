@@ -207,7 +207,6 @@ export function contentEdit(key = 'history') {
   if (!SECTION_NAMES[key]) key = 'history';
   const apiKey = SECTIONS.find(s => s[0] === key)[1];
   openDrawer({
-    large: true,
     title: L(...SECTION_NAMES[key]),
     sub: L(
       'Write in all three languages, submit it, and a priest other than the author publishes it.',

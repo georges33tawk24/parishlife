@@ -459,7 +459,12 @@ function accountAccess(p) {
     shows the whole flow but leaves the register untouched. */
 export function deleteGuard(p, { dry = false } = {}) {
   const links = [
-    [t('Sacrament records', 'سجلات الأسرار'), SACRAMENTS.filter(s => s.person === p.id).length],
+    // registered sacraments only, as the API counts them: a certificate request, cancelled or not, keeps nothing (owner, 10 December
+    // 2026: a record stayed undeletable after its request was cancelled)
+    [
+      t('Sacrament records', 'سجلات الأسرار'),
+      SACRAMENTS.filter(s => s.person === p.id && s.kind !== 'certificate').length
+    ],
     [t('Households', 'العائلات'), HOUSEHOLDS.filter(h => h.members.includes(p.id)).length],
     [
       t('Group memberships', 'عضويات المجموعات'),
@@ -1008,7 +1013,6 @@ async function printPeopleDirectory() {
 export function newPersonDrawer() {
   delete PHOTOS.new; // a photo left from a cancelled drawer does not carry over
   openDrawer({
-    large: true,
     title: t('New parishioner', 'مؤمن جديد'),
     sub: t(
       'First and last name are required in English and in Arabic. The Arabic name is what a certificate prints.',

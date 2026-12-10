@@ -576,7 +576,6 @@ export function designTemplate(i) {
     </svg>
   );
   openDrawer({
-    large: true,
     title: tp.name,
     sub: L(
       'The parish name is already on it. Fill in the date and place, then download.',

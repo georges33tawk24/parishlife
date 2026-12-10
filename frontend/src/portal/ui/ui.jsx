@@ -402,6 +402,13 @@ export function Paged({ as: Tag = 'div', children, ...props }) {
    cols: [{label, cls, sort}]; rows: [{cells, detail, cls, props, attrs, key}] or arrays of cells (attrs: attributes as text);
    className: an extra class on the table. Every list of records uses this one table (owner, 8 December 2026: My parishes
    and the super admin's accounts look alike). */
+/* The grayed row of a table with nothing in it: the given words or empty state, else "Nothing here yet". */
+export const EmptyRow = ({ span, children }) => (
+  <tr className="row-empty">
+    <td colSpan={span}>{children || t('Nothing here yet', 'لا شيء هنا بعد')}</td>
+  </tr>
+);
+
 export function Table({
   cols,
   rows,
@@ -451,18 +458,9 @@ export function Table({
     box.addEventListener('paginationchange', sync);
     return () => box.removeEventListener('paginationchange', sync);
   });
-  if (!rows.length)
-    return (
-      <div className="tablewrap">
-        {emptyMsg || (
-          <Empty
-            glyph="search"
-            title={t('Nothing matches those filters', 'لا شيء يطابق هذه المرشّحات')}
-            body={t('Try clearing one of them, or add the first record.', 'جرّب إزالة أحدها، أو أضف السجل الأول.')}
-          />
-        )}
-      </div>
-    );
+  /* A table with no rows keeps its headings and shows one grayed row saying so (owner, 10 December 2026). */
+  const none = !rows.length;
+  if (none) pick = false;
 
   /* Sorting reads each row's text as shown, numbers as numbers. */
   const sortBy = i => {
@@ -520,13 +518,13 @@ export function Table({
                   <th
                     key={i}
                     scope="col"
-                    className={`${c.cls || ''} ${c.sort ? 'sortable' : ''}`}
-                    data-sort={c.sort ? i : undefined}
-                    tabIndex={c.sort ? 0 : undefined}
+                    className={`${c.cls || ''} ${c.sort && !none ? 'sortable' : ''}`}
+                    data-sort={c.sort && !none ? i : undefined}
+                    tabIndex={c.sort && !none ? 0 : undefined}
                     aria-sort={sort?.i === i ? sort.dir : undefined}
-                    onClick={c.sort ? () => sortBy(i) : undefined}
+                    onClick={c.sort && !none ? () => sortBy(i) : undefined}
                     onKeyDown={
-                      c.sort
+                      c.sort && !none
                         ? e => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
@@ -537,7 +535,7 @@ export function Table({
                     }
                   >
                     {c.label ? c.label : <span className="sr">{t('Actions', 'إجراءات')}</span>}
-                    {c.sort ? (
+                    {c.sort && !none ? (
                       <span className="arrow" aria-hidden="true">
                         <Icon name="sort" size={13} />
                       </span>
@@ -547,6 +545,7 @@ export function Table({
               </tr>
             </thead>
             <tbody>
+              {none ? <EmptyRow span={cols.length}>{emptyMsg}</EmptyRow> : null}
               {order.map(ri => {
                 const r = rows[ri],
                   cells = r.cells || r,
@@ -604,7 +603,7 @@ export function Table({
         </div>
         {foot ? <div className="tablefoot">{foot}</div> : null}
       </div>
-      {manual ? null : <CollectionPages target={wrap} body={c => c.querySelector('tbody')} />}
+      {manual || none ? null : <CollectionPages target={wrap} body={c => c.querySelector('tbody')} />}
     </>
   );
 }
@@ -679,7 +678,7 @@ export function closeOverlays() {
     }
   }, 260);
 }
-/** opts: {title, sub, body, foot, large, onMount(el)} — body and foot are React nodes. */
+/** opts: {title, sub, body, foot, onMount(el)} — body and foot are React nodes. */
 export function openDrawer(opts) {
   lastFocus = document.activeElement;
   gen++;
@@ -1012,12 +1011,7 @@ export function OverlayHost() {
         <>
           <div className={'scrim' + (open ? ' open' : '')} onClick={closeOverlays}></div>
           <div
-            className={
-              'drawer' +
-              (open && o.drawer ? ' open' : '') +
-              (o.drawer?.large ? ' drawer-lg' : '') +
-              (o.drawer && o.full ? ' drawer-full' : '')
-            }
+            className={'drawer' + (open && o.drawer ? ' open' : '') + (o.drawer && o.full ? ' drawer-full' : '')}
             role="dialog"
             aria-modal="true"
             aria-labelledby="drawer-title"

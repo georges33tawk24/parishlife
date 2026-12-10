@@ -294,7 +294,6 @@ export async function editHomepage() {
     return;
   }
   openDrawer({
-    large: true,
     title: t('Homepage', 'الصفحة الرئيسية'),
     body: <Editor initial={draft} />,
     foot: (

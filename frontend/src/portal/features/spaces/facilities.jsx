@@ -236,7 +236,6 @@ const BOOKING_STATE = () => ({
 /* An item's bookings: the API lends equipment against a calendar event (book, issue, return, cancel). */
 function loansDrawer(eq) {
   openDrawer({
-    large: true,
     title: L(`Loans — ${eq.name}`, `الإعارة — ${eq.ar}`),
     sub: L(`${eq.qty} in total, ${eq.out} out on loan`, `${eq.qty} في المجموع، ${eq.out} معارة`),
     body: (
@@ -1416,7 +1415,6 @@ function availabilityDrawer(vid) {
     );
   };
   openDrawer({
-    large: true,
     title: L(`Availability — ${v.name}`, `التوفّر — ${v.ar || v.name}`),
     sub: `${L(v.kind, v.kindAr || v.kind)} · ${L('seats', 'يتّسع لـ')} ${v.cap}`,
     body: <div id="avbody">{render()}</div>,

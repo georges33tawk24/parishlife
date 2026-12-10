@@ -428,6 +428,11 @@ table.tbl tbody tr:last-child td{border-bottom:0}
 table.tbl tbody tr{transition:background var(--t-micro) var(--ease)}
 table.tbl tbody tr:hover{background:var(--surface-soft)}
 table.tbl tbody tr.clickable{cursor:pointer}
+/* a table with nothing in it: one grayed row under the headings */
+table.tbl tbody tr.row-empty,table.tbl tbody tr.row-empty:hover{background:var(--surface-soft)}
+table.tbl tbody tr.row-empty td{padding:var(--s4);text-align:center;color:var(--text-3);font-style:italic}
+table.tbl tbody tr.row-empty .empty{padding:var(--s2);font-style:normal}
+table.tbl tbody tr.row-empty .empty .glyph{width:40px;height:40px;margin-bottom:0}
 table.tbl .num{text-align:end;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 table.tbl th.num{text-align:end}
 table.tbl .shrink{width:1%;white-space:nowrap}
@@ -489,14 +494,13 @@ table.tbl .wide{min-width:200px}
 }
 .scrim.open{opacity:1;pointer-events:auto}
 .drawer{
-  position:fixed;z-index:95;top:0;bottom:0;inset-inline-end:0;width:min(100%,var(--drawer-w,420px));
+  position:fixed;z-index:95;top:0;bottom:0;inset-inline-end:0;width:min(100%,var(--drawer-w,750px));
   background:var(--surface);border-inline-start:1px solid var(--border);box-shadow:var(--e3);
   display:flex;flex-direction:column;
   transform:translateX(100%);transition:transform 200ms var(--ease)
 }
 [dir=rtl] .drawer{transform:translateX(-100%)}
 .drawer.open{transform:none;transition:transform 300ms var(--ease-drawer)}
-.drawer-lg{--drawer-w:720px}
 /* the full-screen button beside the X: the drawer takes the whole window until pressed again */
 .drawer.drawer-full{width:100%;border-inline-start:0}
 .drawer.drawer-full .drawer-body > *{max-width:1100px;margin-inline:auto}

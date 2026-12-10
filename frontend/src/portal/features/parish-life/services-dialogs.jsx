@@ -281,7 +281,6 @@ export function serviceTemplateEdit(id = '', fromPlan = false) {
       'warning'
     );
   openDrawer({
-    large: true,
     title:
       source && !fromPlan
         ? L('Edit service template', 'تعديل قالب الخدمة')

@@ -135,7 +135,6 @@ export function notices() {
 notices.mount = host => {
   host.querySelector('#bulletin')?.addEventListener('click', () =>
     openDrawer({
-      large: true,
       title: L('Weekly bulletin', 'النشرة الأسبوعية'),
       sub: L(
         'Type the welcome text and intentions to print; the Masses this week and the published notices are included automatically. What you type here is not saved.',

@@ -5,9 +5,9 @@
    sentence each (type 'choice') or any node (type 'node').
    Main members: openForm, Fields (the password-and-code confirmation boxed, 'checks' for several values),
    csv, startOfDay, Row, Rows, Section, ReferenceBox. */
-import { createContext, useContext, useState } from 'react';
+import { Children, createContext, useContext, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
-import { openDrawer, Panel } from '../../ui/ui.jsx';
+import { openDrawer, Panel, EmptyRow } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
 import { DrawerForm } from '../../ui/forms.jsx';
 import { PhoneInput } from '../../ui/phone-input.jsx';
@@ -206,8 +206,9 @@ export const Row = ({ title, lines = [], actions = null, ...attrs }) => {
   );
 };
 
-/* A list of Rows as a table with its column names (default: name, details, actions). */
-export const Rows = ({ head, children }) => (
+/* A list of Rows as a table with its column names (default: name, details, actions). empty: the words of the grayed
+   row shown when the list has nothing (none while it is still loading). */
+export const Rows = ({ head, empty, children }) => (
   <div className="tablewrap">
     <div className="tablescroll">
       <table className="tbl rows-table">
@@ -222,6 +223,9 @@ export const Rows = ({ head, children }) => (
         </thead>
         <tbody>
           <InTable.Provider value={true}>{children}</InTable.Provider>
+          {empty && !Children.toArray(children).length ? (
+            <EmptyRow span={(head || [0, 0, 0]).length}>{empty}</EmptyRow>
+          ) : null}
         </tbody>
       </table>
     </div>

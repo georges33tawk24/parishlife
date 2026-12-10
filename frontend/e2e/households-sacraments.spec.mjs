@@ -94,7 +94,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   await open(page, state, '#/households');
 
   await page.locator('[data-act="household-new"]').first().click();
-  await expect(page.locator('.drawer.open.drawer-lg')).toBeVisible();
+  await expect(page.locator('.drawer.open')).toBeVisible();
   await page.locator('#cf_name').pressSequentially(name + '7');
   await expect(page.locator('#cf_name')).toHaveValue(name);
   await expect(page.getByText('A household name cannot contain digits.')).toBeVisible();
@@ -136,7 +136,7 @@ test('households: wide drawer, digit-free name, server member search, contact be
   await expect(page.locator(`#hh-role-${elie.id}-dd`)).toHaveText('زوج/زوجة');
   await open(page, state, '#/households');
   await page.locator('[data-act="household-new"]').first().click();
-  await expect(page.locator('.drawer.open.drawer-lg')).toBeVisible();
+  await expect(page.locator('.drawer.open')).toBeVisible();
   await page.locator('#cf_members-q').fill('Z');
   await expect(page.getByText('اكتب 2 أحرف على الأقل للبحث.')).toBeVisible();
   await page.locator('#cf_members-q').fill(name);

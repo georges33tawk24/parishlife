@@ -39,7 +39,8 @@ const ADMIN_PAGES = [
   ['access', 'Billing', 'الفوترة', 'card'],
   ['platform', 'Platform', 'المنصة', 'shield', true]
 ];
-const operator = () => S.role === 'super_admin' || session.accountUser?.role === 'super_admin';
+// the platform's own pages show in ParishLife itself, never inside a parish
+const operator = () => !session.parishId && (S.role === 'super_admin' || session.accountUser?.role === 'super_admin');
 const KEY = 'pl-rail-open';
 const LAST = ['account']; // plain items shown after the sections
 

@@ -17,6 +17,7 @@ import { proofFields } from '../../ui/proof-box.jsx';
 import { PRIEST_DUTY_GROUPS, ARCHDIOCESE_DUTY_GROUPS } from './permission-picker.jsx';
 import { AccountSearch, EvidenceField, evidenceBody, pickedAccount } from './appointment-fields.jsx';
 import { OfficeAccess } from './office-access.jsx';
+import { ClergyTitles } from './clergy-titles.jsx';
 import { showStaffInviteLink } from './staff-invite-link.jsx';
 import { todayIso } from '../../../lib/dates.js';
 
@@ -253,7 +254,10 @@ function List({ archdioceseId, parishId, canInvite }) {
         </div>
       ) : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
-      <Rows head={[L('Person', 'الشخص'), L('Appointment', 'التعيين'), '']}>
+      <Rows
+        head={[L('Person', 'الشخص'), L('Appointment', 'التعيين'), '']}
+        empty={data && L('No appointments to show.', 'لا تعيينات لعرضها.')}
+      >
         {(data || []).map(row => {
           const a = row.value;
           return (
@@ -328,7 +332,6 @@ function List({ archdioceseId, parishId, canInvite }) {
           );
         })}
       </Rows>
-      {data && !data.length ? <p>{L('No appointments to show.', 'لا تعيينات لعرضها.')}</p> : null}
     </>
   );
 }
@@ -412,7 +415,10 @@ function Bishop({ archdioceseId, operator }) {
       {error ? <p className="alert alert-danger">{error}</p> : null}
       {operator ? (
         <>
-          <Rows head={[L('Nominee', 'المرشّح'), L('Appointment', 'التعيين'), '']}>
+          <Rows
+            head={[L('Nominee', 'المرشّح'), L('Appointment', 'التعيين'), '']}
+            empty={data && L('No bishop appointment yet.', 'لا تعيين مطران بعد.')}
+          >
             {(data || []).map(row => {
               const a = row.value;
               return (
@@ -447,7 +453,6 @@ function Bishop({ archdioceseId, operator }) {
               );
             })}
           </Rows>
-          {data && !data.length ? <p>{L('No bishop appointment yet.', 'لا تعيين مطران بعد.')}</p> : null}
         </>
       ) : (
         <p className="help">
@@ -458,7 +463,9 @@ function Bishop({ archdioceseId, operator }) {
   );
 }
 
-/* parishId: a church named in the address (#/workspace/appointments/<id>), for its priests and office access. */
+/* parishId: a church named in the address (#/workspace/appointments/<id>), for its priests and office access.
+   Layout (owner, 10 December 2026): the archdiocese and parish are chosen together at the top; the sections sit two to a row,
+   clergy titles first, so the page needs less scrolling. */
 export function Appointments({ data, parishId: routeParish = '' }) {
   const arch = data.archdioceses;
   // A super admin works with every church (the platform list), not only those opened in this browser.
@@ -467,32 +474,35 @@ export function Appointments({ data, parishId: routeParish = '' }) {
     [data]
   );
   const parishes = everyChurch.data || data.parishes;
-  const start = parishes.find(p => p.id === routeParish);
+  const start = parishes.find(p => p.id === routeParish) || parishes.find(p => p.id === session.parishId);
   const [archId, setArch] = useState(
     (start && arch.some(a => a.id === start.jurisdictionArchdioceseId) && start.jurisdictionArchdioceseId) ||
       arch[0]?.id ||
       ''
   );
-  const [parishId, setParish] = useState(start?.jurisdictionArchdioceseId === archId ? start.id : '');
-  // Only a church placed under this archdiocese can receive its priest (the API refused others as "unavailable").
+  // Only a church placed under this archdiocese can receive its priest (the API refused others as "unavailable"); a church under
+  // no archdiocese in reach still has its office access, so it is listed after them.
   const placed = parishes.filter(p => p.jurisdictionArchdioceseId === archId);
+  const others = parishes.filter(p => !arch.some(a => a.id === p.jurisdictionArchdioceseId));
+  const choices = [...placed, ...others];
+  const [picked, setParish] = useState(start?.id || '');
+  const parishId = choices.some(p => p.id === picked) ? picked : choices[0]?.id || '';
+  const isPlaced = placed.some(p => p.id === parishId);
   // The bishop, or a ParishLife super admin in his place (owner decision, 23 November 2026), appoints priests and archdiocese staff.
   const canInvite = a =>
     data.scopes.operator || data.scopes.archdioceses.some(x => x.id === a && x.kinds.includes('Bishop'));
+  const option = p => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  );
   return (
     <>
-      {arch.length ? (
-        <div className="toolbar u-mx-0 u-mt-12 u-mb-12">
+      <div className="toolbar u-mx-0 u-mt-12 u-mb-12">
+        {arch.length ? (
           <label>
             {L('Archdiocese', 'الأبرشية')}{' '}
-            <Select
-              data-appointments-archdiocese=""
-              value={archId}
-              onChange={e => {
-                setArch(e.target.value);
-                setParish('');
-              }}
-            >
+            <Select data-appointments-archdiocese="" value={archId} onChange={e => setArch(e.target.value)}>
               {arch.map(a => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -500,56 +510,57 @@ export function Appointments({ data, parishId: routeParish = '' }) {
               ))}
             </Select>
           </label>
-        </div>
-      ) : null}
-      {archId ? (
-        <>
-          {/* bishop first, then the parish priests, then the archdiocese staff (owner, 29 November 2026) */}
-          {data.scopes.operator || canInvite(archId) ? (
-            <Bishop key={'b' + archId} archdioceseId={archId} operator={!!data.scopes.operator} />
-          ) : null}
+        ) : null}
+        {choices.length ? (
+          <label>
+            {L('Parish', 'الرعية')}{' '}
+            <Select data-appointments-parish="" value={parishId} onChange={e => setParish(e.target.value)}>
+              {placed.map(option)}
+              {placed.length && others.length ? (
+                <optgroup label={L('Not under this archdiocese', 'غير تابعة لهذه الأبرشية')}>
+                  {others.map(option)}
+                </optgroup>
+              ) : (
+                others.map(option)
+              )}
+            </Select>
+          </label>
+        ) : null}
+      </div>
+      <div className="ws-grid-2">
+        {/* clergy titles first, then the bishop, the parish priests and office access, then the archdiocese staff */}
+        {data.scopes.operator ? <ClergyTitles /> : null}
+        {archId && (data.scopes.operator || canInvite(archId)) ? (
+          <Bishop key={'b' + archId} archdioceseId={archId} operator={!!data.scopes.operator} />
+        ) : null}
+        {archId ? (
           <Section title={L('Parish priests', 'كهنة الرعايا')}>
-            {placed.length ? (
-              <div className="toolbar ws-bar">
-                <Select
-                  data-appointments-parish=""
-                  value={parishId}
-                  onChange={e => setParish(e.target.value)}
-                  aria-label={L('Parish', 'الرعية')}
-                >
-                  <option value="">{L('Choose a parish', 'اختر رعية')}</option>
-                  {placed.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+            {isPlaced ? (
+              <List key={archId + parishId} archdioceseId={archId} parishId={parishId} canInvite={canInvite(archId)} />
             ) : (
               <p className="help">
                 {L(
-                  'No church in reach is placed under this archdiocese yet. Place the church under it in Organizations first.',
-                  'لا كنيسة في النطاق تابعة لهذه الأبرشية بعد. ضع الكنيسة تحتها في المؤسسات أولاً.'
+                  'Choose a church placed under this archdiocese. A church is placed under it in Organizations.',
+                  'اختر كنيسة تابعة لهذه الأبرشية. توضع الكنيسة تحتها في المؤسسات.'
                 )}
               </p>
             )}
-            {parishId ? (
-              <List key={archId + parishId} archdioceseId={archId} parishId={parishId} canInvite={canInvite(archId)} />
-            ) : null}
           </Section>
+        ) : null}
+        <OfficeAccess parishes={parishes} parishId={parishId} />
+        {archId ? (
           <Section title={L('Archdiocese staff', 'موظفو الأبرشية')}>
             <List key={archId} archdioceseId={archId} canInvite={canInvite(archId)} />
           </Section>
-        </>
-      ) : (
-        <p>
-          {L(
-            'No archdiocese in reach. Open one by its reference in Organizations.',
-            'لا أبرشية في النطاق. افتح واحدة بمرجعها في المؤسسات.'
-          )}
-        </p>
-      )}
-      <OfficeAccess parishes={parishes} parishId={routeParish} />
+        ) : (
+          <p>
+            {L(
+              'No archdiocese in reach. Open one by its reference in Organizations.',
+              'لا أبرشية في النطاق. افتح واحدة بمرجعها في المؤسسات.'
+            )}
+          </p>
+        )}
+      </div>
     </>
   );
 }

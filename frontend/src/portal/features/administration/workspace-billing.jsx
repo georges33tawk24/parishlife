@@ -124,7 +124,10 @@ function Plans({ plans, operator, reload }) {
         ) : null
       }
     >
-      <Rows head={[L('Plan', 'الباقة'), L('Details', 'التفاصيل'), '']}>
+      <Rows
+        head={[L('Plan', 'الباقة'), L('Details', 'التفاصيل'), '']}
+        empty={L('No plan has been published.', 'لم تُنشر باقة.')}
+      >
         {plans.map(p => (
           <Row
             key={p.id}
@@ -133,7 +136,6 @@ function Plans({ plans, operator, reload }) {
           />
         ))}
       </Rows>
-      {!plans.length ? <p>{L('No plan has been published.', 'لم تُنشر باقة.')}</p> : null}
     </Section>
   );
 }
@@ -352,28 +354,27 @@ function Billing({ parish, archdioceses, operator, plans }) {
         {data ? (
           <>
             <h3>{L('Modules in force', 'الوحدات السارية')}</h3>
-            {data.coverage.length ? (
-              <Rows head={[L('Coverage', 'التغطية'), L('Details', 'التفاصيل'), '']}>
-                {data.coverage.map(c => (
-                  <Row
-                    key={c.id}
-                    title={modulesText(c.modules)}
-                    lines={[
-                      `${shortDay(c.startsAt)} → ${
-                        String(c.endsAt).startsWith('9999') ? L('no end', 'بلا نهاية') : shortDay(c.endsAt)
-                      }`,
-                      c.complimentary
-                        ? `${L('Free (granted by a ParishLife administrator)', 'مجانية (منحها مشرف ParishLife)')}${
-                            c.grantReason ? ' · ' + c.grantReason : ''
-                          }`
-                        : `${L('Invoice', 'الفاتورة')}: ${c.invoiceId}`
-                    ]}
-                  />
-                ))}
-              </Rows>
-            ) : (
-              <p>{L('No coverage recorded for this parish.', 'لا تغطية مسجّلة لهذه الرعية.')}</p>
-            )}
+            <Rows
+              head={[L('Coverage', 'التغطية'), L('Details', 'التفاصيل'), '']}
+              empty={L('No coverage recorded for this parish.', 'لا تغطية مسجّلة لهذه الرعية.')}
+            >
+              {data.coverage.map(c => (
+                <Row
+                  key={c.id}
+                  title={modulesText(c.modules)}
+                  lines={[
+                    `${shortDay(c.startsAt)} → ${
+                      String(c.endsAt).startsWith('9999') ? L('no end', 'بلا نهاية') : shortDay(c.endsAt)
+                    }`,
+                    c.complimentary
+                      ? `${L('Free (granted by a ParishLife administrator)', 'مجانية (منحها مشرف ParishLife)')}${
+                          c.grantReason ? ' · ' + c.grantReason : ''
+                        }`
+                      : `${L('Invoice', 'الفاتورة')}: ${c.invoiceId}`
+                  ]}
+                />
+              ))}
+            </Rows>
             <ReferenceBox label={L('Open an invoice by reference', 'فتح فاتورة بمرجعها')} onOpen={openInvoice} />
           </>
         ) : null}
@@ -478,7 +479,10 @@ function Churches({ churches, selected, onSelect }) {
         </span>
       </div>
       <div data-billing-churches="">
-        <Rows head={[L('Church', 'الكنيسة'), L('Details', 'التفاصيل'), '']}>
+        <Rows
+          head={[L('Church', 'الكنيسة'), L('Details', 'التفاصيل'), '']}
+          empty={L('No church matches.', 'لا كنيسة مطابقة.')}
+        >
           {shown.map(p => (
             <Row
               key={p.id}
@@ -505,7 +509,6 @@ function Churches({ churches, selected, onSelect }) {
           ))}
         </Rows>
       </div>
-      {!shown.length ? <p>{L('No church matches.', 'لا كنيسة مطابقة.')}</p> : null}
     </Section>
   );
 }

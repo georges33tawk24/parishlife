@@ -237,7 +237,6 @@ export function householdDialog(form) {
       <C.CheckRow key={id} label={D.person(id)?.lat || D.person(id)?.name || id} id={`hh_p_${id}`} checked={true} />
     ));
   openDrawer({
-    large: true,
     title: L('Register a household', 'تسجيل عائلة'),
     sub: L(form.event, form.eventAr),
     body: (

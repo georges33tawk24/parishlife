@@ -886,7 +886,6 @@ function GuestLink({ dto, id, version, run, busy, fresh, setFresh }) {
 /* The drawer both queues open. `onChange` runs after any saved change. */
 export function openRequestCase(id, onChange) {
   openDrawer({
-    large: true,
     title: L('Request', 'طلب'),
     body: <RequestCase key={id} id={id} onChange={onChange} />,
     foot: (

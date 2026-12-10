@@ -22,7 +22,6 @@ import { Appointments } from './workspace-appointments.jsx';
 import { AccessAndBilling } from './workspace-billing.jsx';
 import { Platform } from './workspace-platform.jsx';
 import { PlatformOverview } from './workspace-overview.jsx';
-import { ClergyTitles } from './clergy-titles.jsx';
 import { openRegisterParish } from './register-parish.jsx';
 import { SearchPick } from './search-pick.jsx';
 import { openCrm, stageWord } from './insights.jsx';
@@ -123,7 +122,6 @@ async function loadOrganizations() {
    two steps per row, every step's action on the step itself (nothing behind a ⋯ button), and a filter at the top: All, Done, To do. */
 function setupDrawer(parish, actions, state) {
   openDrawer({
-    large: true,
     title: L('Finish set-up', 'إكمال الإعداد'),
     sub: state?.complete ? parish.name + ' · ' + L('Setup complete', 'اكتمل الإعداد') : parish.name,
     body: <SetupChecklist parish={parish} actions={actions} state={state} />
@@ -330,7 +328,11 @@ function historyDrawer(parish) {
 }
 
 function Organizations({ data, reload, mode = 'lists' }) {
-  const { scopes, archdioceses, parishes } = data;
+  const { scopes, archdioceses } = data;
+  // Closed churches leave the list; a switch shows them apart (owner, 10 December 2026).
+  const [closedShown, setClosedShown] = useState(false);
+  const closedCount = data.parishes.filter(p => p.status === 'Closed').length;
+  const parishes = data.parishes.filter(p => (p.status === 'Closed') === closedShown);
   const bishopOf = new Set(scopes.archdioceses.filter(a => a.kinds.includes('Bishop')).map(a => a.id));
 
   const registerArchdiocese = () =>
@@ -419,7 +421,8 @@ function Organizations({ data, reload, mode = 'lists' }) {
   const removeRegistration = (org, kind) => {
     const churches =
       kind === 'archdiocese'
-        ? parishes.filter(p => p.jurisdictionArchdioceseId === org.id || p.registeredArchdioceseId === org.id).length
+        ? data.parishes.filter(p => p.jurisdictionArchdioceseId === org.id || p.registeredArchdioceseId === org.id)
+            .length
         : 0;
     if (churches)
       return toast(
@@ -806,7 +809,7 @@ function Organizations({ data, reload, mode = 'lists' }) {
                 <small className="dim u-block">{a.locality}</small>
               </span>,
               <VerifiedPill verified={a.verified} />,
-              <span className="num">{parishes.filter(p => p.jurisdictionArchdioceseId === a.id).length}</span>,
+              <span className="num">{data.parishes.filter(p => p.jurisdictionArchdioceseId === a.id).length}</span>,
               <span className="row org-actions">
                 {operator && !a.verified ? (
                   <button
@@ -867,13 +870,40 @@ function Organizations({ data, reload, mode = 'lists' }) {
           />
         )}
       </Section>
-      <Section title={L('Parishes', 'الرعايا')}>
+      <Section
+        title={closedShown ? L('Closed parishes', 'الرعايا المغلقة') : L('Parishes', 'الرعايا')}
+        actions={
+          closedCount || closedShown ? (
+            <div className="seg seg-counts" role="group" aria-label={L('Show', 'إظهار')}>
+              {[
+                [false, L('Open', 'المفتوحة'), data.parishes.length - closedCount],
+                [true, L('Closed', 'المغلقة'), closedCount]
+              ].map(([closed, label, n]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={closedShown === closed}
+                  data-parishes-closed={closed ? '' : undefined}
+                  onClick={() => setClosedShown(closed)}
+                >
+                  {label}
+                  <span className="seg-n">{n}</span>
+                </button>
+              ))}
+            </div>
+          ) : null
+        }
+      >
         <Table
           id="org-parishes"
-          empty={L(
-            'No parish in reach. Register one, or open a parish by its reference.',
-            'لا رعية في النطاق. سجّل رعية أو افتح رعية بمرجعها.'
-          )}
+          empty={
+            closedShown
+              ? L('No church is closed.', 'لا كنيسة مغلقة.')
+              : L(
+                  'No parish in reach. Register one, or open a parish by its reference.',
+                  'لا رعية في النطاق. سجّل رعية أو افتح رعية بمرجعها.'
+                )
+          }
           cols={[
             { label: L('Church', 'الكنيسة') },
             { label: L('Archdiocese', 'الأبرشية') },
@@ -1250,11 +1280,7 @@ export function WorkspacePage({ params: [tab = '', sub = ''] = [] }) {
         {!orgs.data && !orgs.error ? <p role="status">{L('Loading administration…', 'جارٍ تحميل الإدارة…')}</p> : null}
         {orgs.data ? (
           tab === 'appointments' ? (
-            <>
-              <Appointments key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
-              {/* clergy titles sit where clergy are appointed (owner, 2 December 2026) */}
-              {orgs.data.scopes.operator ? <ClergyTitles /> : null}
-            </>
+            <Appointments key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
           ) : tab === 'access' ? (
             <AccessAndBilling key={sub} data={orgs.data} reload={orgs.reload} parishId={sub} />
           ) : tab === 'platform' ? (

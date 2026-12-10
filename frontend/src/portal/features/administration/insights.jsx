@@ -283,11 +283,7 @@ function CrmDetail({ id, name, done }) {
 
 /* One church's follow-up record in a drawer (also opened from the Organizations parish table's Follow-up column). */
 export const openCrm = (parish, done) =>
-  openDrawer({
-    large: true,
-    title: parish.name || parish.id,
-    body: <CrmDetail id={parish.id} name={parish.name} done={done} />
-  });
+  openDrawer({ title: parish.name || parish.id, body: <CrmDetail id={parish.id} name={parish.name} done={done} /> });
 
 /* The words for a follow-up stage, for the Organizations Follow-up column. */
 export const stageWord = key => word(STAGES, key);
@@ -318,7 +314,6 @@ function Crm() {
   );
   const open = row =>
     openDrawer({
-      large: true,
       title: row.name || row.parishId,
       body: <CrmDetail id={row.parishId} name={row.name} done={reload} />
     });
