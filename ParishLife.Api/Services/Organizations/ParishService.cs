@@ -7,8 +7,8 @@
 // RegisterArchdioceseAsync, VerifyArchdioceseAsync, ProposeAssociationAsync, DecideAssociationAsync,
 // GetAssociationAsync, GetArchdioceseAsync, InspectVerificationAsync, InspectArchdioceseVerificationAsync,
 // EndAssociationAsync, UpdateAsync, RemoveAsync, UpdateArchdioceseAsync (a super admin corrects details or deletes a church registration
-// that was never verified), RemoveArchdioceseAsync (a super admin deletes an archdiocese, verified or not, once no church, bishop or staff
-// appointment depends on it).
+// that was never verified), RemoveArchdioceseAsync (a super admin deletes an archdiocese, verified or not, once no open or suspended
+// church, bishop or staff appointment depends on it; a closed church keeps its history).
 
 using ParishLife.Api.Authorization;
 using ParishLife.Api.DTOs.Organizations;
@@ -143,11 +143,13 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
 
     // A duplicate archdiocese is deleted even once verified (owner, 30 November 2026: "one cannot delete an archdiocese, there are 2
     // identical ones"), but only when nothing depends on it: no church placed under or billed to it (move them first), no bishop and no
-    // current or pending appointment. The record of who deleted it and why is kept.
+    // current or pending appointment. The record of who deleted it and why is kept. A closed church does not hold it (owner, 10 December
+    // 2026): a closed church cannot be moved, so it keeps its history, still naming the archdiocese it was under.
     public async Task RemoveArchdioceseAsync(string id, RemoveOrganizationDto request, CancellationToken ct)
     {
         await platform.RequireOperatorAsync(ct);
-        var churches = (await directory.AllAsync(ct)).Count(p => p.JurisdictionArchdioceseId == id || p.RegisteredArchdioceseId == id);
+        var churches = (await directory.AllAsync(ct))
+            .Count(p => p.Status != ParishStatus.Closed && (p.JurisdictionArchdioceseId == id || p.RegisteredArchdioceseId == id));
         if (churches > 0)
             throw new DomainException("archdiocese_in_use", churches == 1
                 ? "A church is under or billed to this archdiocese. Move it to another archdiocese first."

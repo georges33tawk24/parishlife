@@ -2,7 +2,7 @@
 // verification (owner, 29 November 2026: "CRUD for archdiocese and parishes"), and deletes a duplicate archdiocese, verified or not,
 // once its church has been moved to another (owner, 30 November 2026), also by a super admin who did not register it and with no reason
 // (2 December 2026); anyone else is refused.
-// Main tests: A_super_admin_corrects_details_and_deletes_only_unverified_registrations;
+// Main tests: A_super_admin_corrects_details_and_deletes_only_unverified_registrations; An_archdiocese_whose_only_church_is_closed_is_deleted_and_the_church_keeps_its_history;
 // A_duplicate_archdiocese_is_deleted_once_its_church_is_moved_to_the_other.
 
 using Microsoft.Extensions.DependencyInjection;
@@ -135,5 +135,42 @@ public class OrganizationEditTests
         Assert.NotNull(await repository.GetArchdioceseAsync(original.Id, default));
         Assert.Equal("archdiocese_in_use", (await Assert.ThrowsAsync<DomainException>(async () =>
             await service.RemoveArchdioceseAsync(original.Id, Remove((await repository.GetArchdioceseAsync(original.Id, default))!.Version), default))).Code);
+    }
+
+    // Owner, 10 December 2026: an archdiocese whose only church was closed could not be deleted, and a closed church cannot be moved.
+    // A closed church no longer holds it; an open one still does, and the closed church keeps naming the archdiocese it was under.
+    [Fact]
+    public async Task An_archdiocese_whose_only_church_is_closed_is_deleted_and_the_church_keeps_its_history()
+    {
+        await using var fixture = new LocalBackendFixture();
+        await fixture.InitializeAsync();
+        fixture.As(fixture.FirstAdmin);
+        var service = fixture.Services.GetRequiredService<ParishService>();
+        var status = fixture.Services.GetRequiredService<ParishStatusService>();
+        var repository = fixture.Services.GetRequiredService<IParishRepository>();
+        var arch = await service.RegisterArchdioceseAsync(new RegisterArchdioceseDto { OperationId = Guid.NewGuid(), Name = "Unwanted archdiocese", Locality = "Beirut" }, default);
+        await service.VerifyArchdioceseAsync(arch.Id, new VerifyParishDto
+        {
+            OperationId = Guid.NewGuid(), Version = (await repository.GetArchdioceseAsync(arch.Id, default))!.Version, EvidenceReference = "isolated verification"
+        }, default);
+        var church = await service.RegisterAsync(new RegisterParishDto
+        {
+            OperationId = Guid.NewGuid(), Name = "Closed Parish", Locality = "Beirut", Contact = "Fixture representative", ArchdioceseId = Guid.Parse(arch.Id)
+        }, default);
+        async Task<string> ChurchVersion() => (await repository.GetAsync(church.Id, default))!.Version;
+        Assert.Equal(ParishStatus.Verified, (await repository.GetAsync(church.Id, default))!.Value.Status); // a super admin's registration starts verified
+        async Task<string> ArchVersion() => (await repository.GetArchdioceseAsync(arch.Id, default))!.Version;
+        RemoveOrganizationDto Remove(string version) => new() { OperationId = Guid.NewGuid(), Version = version, Reason = "Not wanted" };
+
+        // open: still refused
+        Assert.Equal("archdiocese_in_use", (await Assert.ThrowsAsync<DomainException>(async () => await service.RemoveArchdioceseAsync(arch.Id, Remove(await ArchVersion()), default))).Code);
+
+        // closed: deleted, and the church still names it
+        await status.ChangeAsync(church.Id, new ParishStatusActionDto { OperationId = Guid.NewGuid(), Version = await ChurchVersion(), Action = "close", Reason = "Isolated closure" }, default);
+        await service.RemoveArchdioceseAsync(arch.Id, Remove(await ArchVersion()), default);
+        Assert.Null(await repository.GetArchdioceseAsync(arch.Id, default));
+        var kept = (await repository.GetAsync(church.Id, default))!.Value;
+        Assert.Equal(ParishStatus.Closed, kept.Status);
+        Assert.True(kept.JurisdictionArchdioceseId == arch.Id || kept.RegisteredArchdioceseId == arch.Id);
     }
 }

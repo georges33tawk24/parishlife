@@ -419,10 +419,13 @@ function Organizations({ data, reload, mode = 'lists' }) {
   /* A verified archdiocese is deleted too, once no church is under or billed to it and it has no bishop or staff appointment
      (owner, 30 November 2026: two identical archdioceses); its churches are moved first with "Move to another archdiocese". */
   const removeRegistration = (org, kind) => {
+    // a closed church does not hold its archdiocese (owner, 10 December 2026), as the API counts
     const churches =
       kind === 'archdiocese'
-        ? data.parishes.filter(p => p.jurisdictionArchdioceseId === org.id || p.registeredArchdioceseId === org.id)
-            .length
+        ? data.parishes.filter(
+            p =>
+              p.status !== 'Closed' && (p.jurisdictionArchdioceseId === org.id || p.registeredArchdioceseId === org.id)
+          ).length
         : 0;
     if (churches)
       return toast(
