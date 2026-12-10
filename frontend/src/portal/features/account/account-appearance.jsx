@@ -1,4 +1,4 @@
-/* My account → My appearance: the colours and light or dark mode of the signed-in account's own portal.
+/* My account → My appearance: the colours and mode (light, dark or the same as the device) of the account's own portal.
    The choice is stored on the account (PUT auth/profile, with the profile's version), not on this device, so it
    follows the person to any device they sign in on: every sign-in reads it back (model/modules/account.js) and
    paints with it. A change is shown at once and saved on its own a moment later (owner, 27 November 2026: a colour
@@ -24,6 +24,12 @@ import { SCHEMES, schemeOf, applyTheme, modeOf } from '../../../lib/theme.js';
 const appearanceFrom = form => {
   const data = Object.fromEntries(new FormData(form));
   return appearanceOf({ scheme: data.scheme, mode: data.mode, primary: data.primary });
+};
+
+/* The figures are for what is on screen, so "same as device" is asked for as the light or dark it is now. */
+const previewed = form => {
+  const appearance = appearanceFrom(form);
+  return { ...appearance, mode: modeOf(appearance) };
 };
 
 export function Appearance({ profile, store }) {
@@ -94,7 +100,7 @@ export function Appearance({ profile, store }) {
   };
   const showPreview = async form => {
     try {
-      const result = await previewAppearance(appearanceFrom(form));
+      const result = await previewAppearance(previewed(form));
       applyTheme(themeOf(result.appearance));
       setPreview(result);
     } catch (e) {
@@ -148,7 +154,8 @@ export function Appearance({ profile, store }) {
         </div>
         <label className="formrow">
           <span className="label">{t('Mode', 'الوضع')}</span>
-          <Select name="mode" defaultValue={modeOf(theme)}>
+          <Select name="mode" defaultValue={theme.mode}>
+            <option value="system">{t('Same as device', 'حسب الجهاز')}</option>
             <option value="light">{t('Light', 'فاتح')}</option>
             <option value="dark">{t('Dark', 'داكن')}</option>
           </Select>

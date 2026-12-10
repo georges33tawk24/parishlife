@@ -1,7 +1,8 @@
 /* Personal dashboard palettes derive shared tokens from one primary colour.
    Public websites use applySiteTheme so all parishes share the same public palette.
    Contrast calculations select readable foreground colours. applyTheme paints light, dark or, for an account
-   with no saved appearance ('system'), the device's setting, repainting when the device changes (modeOf). */
+   that chose "Same as device" or has no saved appearance ('system'), the device's setting, repainting when the
+   device changes (modeOf). */
 
 const DEFAULT_PRIMARY = '#233B32';
 
@@ -222,7 +223,7 @@ function paint(theme, tokens, root) {
   return scheme;
 }
 
-/* A theme's mode is 'light', 'dark' or 'system': an account with no saved appearance follows the device. */
+/* A theme's mode is 'light', 'dark' or 'system': the same as the device, also with no saved appearance. */
 const deviceDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 export const modeOf = theme =>
   theme?.mode === 'system' ? (deviceDark() ? 'dark' : 'light') : theme?.mode === 'dark' ? 'dark' : 'light';

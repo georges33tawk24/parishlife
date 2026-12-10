@@ -38,6 +38,7 @@ public class AccountProfileTests
         Assert.Null(before.Value.PreferredLanguage);
         Assert.Null(before.Value.UpdatedAt);
         Assert.Equal("forest", before.Value.Appearance.Scheme);
+        Assert.Equal("system", before.Value.Appearance.Mode); // so saving only a name does not fix the mode to light
         Assert.Null(await records.ReadAsync<AccountProfile>(Scope(member), "accountProfile", default));
         Assert.Empty((await records.PageAsync<JsonElement>(Scope(member), "operation", 100, null, default)).Items);
 
@@ -97,7 +98,7 @@ public class AccountProfileTests
         second.DisplayName = "Later personal display";
         second.PreferredLanguage = "en";
         second.Appearance = new AccountAppearanceDto { Scheme = "navy", Mode = "light" };
-        await service.UpdateAsync(second, default);
+        Assert.Equal("light", (await service.UpdateAsync(second, default)).Current.Value.Appearance.Mode);
         var retry = await service.UpdateAsync(request, default);
         Assert.Equal("AlreadyApplied", retry.Status);
         Assert.Equal(first.AppliedAt, retry.AppliedAt);
@@ -112,7 +113,7 @@ public class AccountProfileTests
         Assert.Equal(second.DisplayName, restored.Current.Value.DisplayName);
         Assert.Equal("en", restored.Current.Value.PreferredLanguage);
         Assert.Equal("forest", restored.Current.Value.Appearance.Scheme);
-        Assert.Equal("light", restored.Current.Value.Appearance.Mode);
+        Assert.Equal("system", restored.Current.Value.Appearance.Mode);
         Assert.Equal("#233B32", restored.Current.Value.Appearance.PrimaryColor);
         Assert.Equal("AlreadyApplied", (await service.ResetAppearanceAsync(reset, default)).Status);
     }
@@ -124,7 +125,7 @@ public class AccountProfileTests
         await f.InitializeAsync();
         f.As(f.Other);
         var service = Service(f);
-        foreach (var mode in new[] { "light", "dark" })
+        foreach (var mode in new[] { "light", "dark", "system" })
             foreach (var color in new[] { "#FFFFFF", "#000000", "#FFFF00", "#FF0000", "#00FF00", "#0000FF", "#ABCDEF", "#777777" })
             {
                 var preview = await service.PreviewAsync(new AccountAppearanceDto { Scheme = "custom", PrimaryColor = color, Mode = mode }, default);

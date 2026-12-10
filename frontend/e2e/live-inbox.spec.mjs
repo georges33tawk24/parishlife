@@ -60,6 +60,18 @@ test('a colour preference is saved on the account and used on another device', a
     await other.context.close();
   }
 
+  // "Same as device" follows the device, also when it changes, and is still the choice after a reload
+  await form.locator('select[name="mode"]').selectOption('system');
+  await expect(form.locator('[data-appearance-status]')).toContainText('Saved to your account', { timeout: 15000 });
+  for (const mode of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: mode });
+    await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+  }
+  await page.reload();
+  await expect(form.locator('select[name="mode"]')).toHaveValue('system', { timeout: 30000 });
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+
   // back to no saved appearance, as the other tests expect
   await page.locator('[data-reset-appearance]').click();
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'forest');

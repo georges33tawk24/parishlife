@@ -39,14 +39,14 @@ export const confirmVerificationCode = (email, code) =>
 
 /* ---------- profile and appearance ---------- */
 /* AccountAppearanceDto ⇄ the theme the portal paints with ({ scheme, primary, mode }). With no saved appearance
-   (the profile's configured flag is false) the mode is 'system': the device's light or dark setting. */
+   (the profile's configured flag is false) the mode is 'system', the same as the device; it can be chosen too. */
 export const themeOf = (appearance, saved = true) => ({
   scheme: appearance?.scheme || 'forest',
   mode: saved ? appearance?.mode || 'light' : 'system',
   ...(appearance?.scheme === 'custom' ? { primary: appearance.primaryColor } : {})
 });
 export const appearanceOf = theme => ({
-  mode: theme.mode === 'dark' ? 'dark' : 'light',
+  mode: ['dark', 'system'].includes(theme.mode) ? theme.mode : 'light',
   scheme: theme.scheme || 'forest',
   // a preset's colour is the API's own; only a custom scheme sends one
   primaryColor: theme.scheme === 'custom' ? String(theme.primary || '').toUpperCase() : null

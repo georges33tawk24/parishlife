@@ -243,7 +243,7 @@ public class AccountProfileService(IRecordTransactions records, MfaAccountAccess
 
     private static AccountAppearanceDto Normalize(AccountAppearanceDto? value)
     {
-        if (value is null || value.Mode is not ("light" or "dark"))
+        if (value is null || value.Mode is not ("light" or "dark" or "system"))
             throw new DomainException("invalid_appearance", "Choose light or dark appearance.");
         string primary;
         if (Presets.TryGetValue(value.Scheme ?? string.Empty, out var preset))

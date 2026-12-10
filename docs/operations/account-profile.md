@@ -37,7 +37,7 @@ The profile response contains only account ID, personal display text, preferred 
 | --- | --- |
 | DisplayName | Required, trimmed, 1–200 characters, no control/newline characters. Supplied scripts/accents are retained. It is personal display text. |
 | PreferredLanguage | `en`, `fr`, `ar` or null (no saved preference); no translation, transliteration, office synchronization, consent change or resubmission. |
-| Appearance.Mode | `light` or `dark`. |
+| Appearance.Mode | `light`, `dark` or `system` (the same as the device; the default, and what a reset returns to). The preview works out `system` as light. |
 | Appearance.Scheme | `forest`, `navy`, `marian`, `burgundy`, `purple`, `teal`, `cedar`, `slate` or `custom`. |
 | Appearance.PrimaryColor | A matching preset color or omitted for a preset; required `#RRGGBB` for custom and returned uppercase. CSS, alpha channels and short hex are rejected. |
 | Version | Opaque value from the latest GET/operation result. Account changes, including independent security/sign-in activity, may invalidate it. |
