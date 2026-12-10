@@ -23,7 +23,7 @@ Written 22 November 2026 (hardening run, Agent 08). The alert rules, uptime test
    `az deployment group what-if -g rg-parishlife -f infra/monitoring.bicep -p alertEmail=<your address> monthlyBudget=<amount>`
    The file was written without a Bicep compiler at hand, so the preview is its first check. If Azure refuses to create the free classic ping tests, add `useFreePingTests=false` (paid standard tests, see costs).
 2. Run the same command with `create` instead of `what-if`.
-3. **Test each channel once:** Azure portal → Monitor → Alerts → **Action groups** → `ag-parishlife-owner` → **Test** → "Resource health alert" → confirm the email arrives. Record the date in this file.
+3. **Test each channel once:** Azure portal → Monitor → Alerts → **Action groups** → `ag-parishlife-owner` → **Test** → "Resource health alert" → confirm the email arrives. Record the date in this file. **Email: tested by the owner on 11 December 2026; the test alert arrived.**
 4. Optional second channel: install the Azure mobile app and add a "Push" receiver to the action group, or add an SMS receiver (prices per country on the Azure Monitor pricing page).
 
 ## Alerts
