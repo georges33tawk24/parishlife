@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,7 +62,10 @@ public class EndpointAccessSweepTests
         var s = await IndependentParishScenario.CreateAsync(f); // f.Other owns the parish
         var users = f.Services.GetRequiredService<UserManager<ParishUser>>();
         var strangerEmail = (await users.FindByIdAsync(await f.CreateVerifiedStaffAsync()))!.Email!;
-        await using var factory = new ConfiguredApiFactory(f.DirectoryPath, new() { ["ForwardedHeaders:Enabled"] = "true" }, _ => { });
+        // The general request limit (600 a minute for a signed-in session) is lifted, or the sweep stops being a test of access part-way; a fresh
+        // forwarded address per request keeps the per-address sign-in limit out of the way.
+        await using var factory = new ConfiguredApiFactory(f.DirectoryPath, new() { ["ForwardedHeaders:Enabled"] = "true" },
+            services => services.PostConfigure<RateLimiterOptions>(options => options.GlobalLimiter = null));
 
         using var owner = factory.Client();
         await LoginAsync(owner, "other@fixture.example");
@@ -101,6 +105,7 @@ public class EndpointAccessSweepTests
                 succeeded.Add($"{method} {endpoint.RoutePattern.RawText}");
         }
         Assert.True(count > 500, $"only {count} endpoints found");
+        Assert.False(statuses.ContainsKey(StatusCodes.Status429TooManyRequests), "a request limit answered instead of the access check");
         var unexpected = succeeded.Distinct().Except(ReviewedForAnyAccount).Order(StringComparer.Ordinal).ToArray();
         Assert.True(unexpected.Length == 0, $"statuses {string.Join(", ", statuses.Select(x => $"{x.Key}:{x.Value}"))}\nsucceeded for the stranger:\n"
             + string.Join("\n", unexpected.Select(u => $"        \"{u}\",")));
