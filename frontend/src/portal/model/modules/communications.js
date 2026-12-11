@@ -431,6 +431,11 @@ export const websiteAction = (parishId, apiKey, revisionId, version, action, rea
 
 /* ---------- inbox ---------- */
 
+/* Super admins write to each other as themselves in an inbox of no church (owner, 11 December 2026): the parish inbox
+   routes with this reserved id (AdministrationInbox in the API). superAdmins: the others, [{ accountId, displayName }]. */
+export const ADMIN_INBOX = 'ad000000000040008000000000000001';
+export const superAdmins = () => api('administration/super-admins');
+
 export const conversations = parishId => soft(api(`${base(parishId)}/inbox`)).then(r => r || []);
 export const receivedBroadcasts = parishId => soft(api(`${base(parishId)}/broadcasts/mine`)).then(r => r || []);
 export const ownReports = parishId => soft(api(`${base(parishId)}/inbox/reports/mine`)).then(r => r || []);

@@ -30,6 +30,8 @@ public sealed class ParishService(IParishRepository repository, IParishAccess ac
         await church.RequireAsync(archdiocese, ct);
         var byOperator = actor.ActingAppointmentId is null && await IsOperatorAsync(ct);
         var op = actor.CreateOperation(request.OperationId, request, clock);
+        if (op.Id == Communications.AdministrationInbox.Id) // reserved: the super admins' own inbox
+            throw new DomainException("invalid_id", "Use a new operation id.");
         var parish = new Parish
         {
             Id = op.Id,

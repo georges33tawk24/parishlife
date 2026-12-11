@@ -122,6 +122,7 @@ public class CallService(InboxService inbox, LiveHub live, ICurrentActor actor, 
         var participant = item.ParticipantAccountIds.Contains(actor.AccountId, StringComparer.Ordinal);
         if (item.Kind == "Office" && participant || others.Length != 1)
             throw new DomainException("invalid_input", "A call is with one person. Write to the parish office instead.");
+        await inbox.RequireReachableAsync(item, ct);
         // The parish may have turned video or voice calls off (ParishCallSettingsService); nothing rings then.
         await switches.RequireAllowedAsync(parish, request.Video, ct);
         var callee = others[0];

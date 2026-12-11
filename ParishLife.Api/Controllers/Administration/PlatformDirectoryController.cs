@@ -1,13 +1,14 @@
 // Purpose: platform-operator lists of parishes, archdioceses and sign-in accounts, plus one account's safe view and status changes.
 // Main functions: Parishes, Archdioceses, Accounts, Account, Suspend, Reinstate, MakeSuperAdmin, RemoveSuperAdmin, Close (POST
 // accounts/{id}/close: a verified account, for good), DeleteUnverified (POST accounts/{id}/delete: only an account never verified),
-// StatusHistory and AccountCandidates (search by name for the forms that name a person) delegate MFA operator authority,
+// StatusHistory, SuperAdmins (the other super admins, for a message) and AccountCandidates (search by name for the forms that name a person) delegate MFA operator authority,
 // audit, versions and the no-credential projections to PlatformDirectoryService and AccountStatusService. Recovery sessions are refused.
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ParishLife.Api.DTOs.Administration;
 using ParishLife.Api.DTOs.Organizations;
+using ParishLife.Api.DTOs.People;
 using ParishLife.Api.Models;
 using ParishLife.Api.Services.Administration;
 using ParishLife.Api.Services.Organizations;
@@ -28,6 +29,10 @@ public class PlatformDirectoryController(PlatformDirectoryService directory, Acc
     [HttpGet("accounts")]
     public async Task<ActionResult<Page<Versioned<PlatformAccountDto>>>> Accounts(CancellationToken ct, string? q = null, string? status = null, int size = 50, string? cursor = null)
         => Ok(await directory.AccountsAsync(q, status, size, cursor, ct));
+
+    [HttpGet("super-admins")]
+    public async Task<ActionResult<IReadOnlyList<AccountNameDto>>> SuperAdmins(CancellationToken ct)
+        => Ok(await directory.SuperAdminsAsync(ct));
 
     [HttpGet("accounts/{accountId:guid}")]
     public async Task<ActionResult<Versioned<PlatformAccountDto>>> Account(Guid accountId, CancellationToken ct)

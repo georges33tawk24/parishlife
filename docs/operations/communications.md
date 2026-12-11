@@ -20,6 +20,7 @@ Any signed-in personal account submits an intention with the most public use it 
 ## Inbox (`/api/parishes/{parish}/inbox`)
 
 - Members start conversations only with the parish office; there is no searchable person directory. Office staff (communications.manage) share the office inbox, each acting under their own account, and replies are attributed with capacity Office. Staff may also start a direct conversation with a linked parishioner of the parish.
+- Super admins write to each other as themselves in an inbox of no church: the same routes with the reserved id `AdministrationInbox.Id`, conversation kind `Administration`. Only a current super admin in an MFA session who takes part gets in; the recipient must be another current super admin (`GET /api/administration/super-admins`). These messages cannot be reported, since their reviewers would be the same people.
 - Sent messages cannot be edited or deleted. Read and archive state is per participant and never removes the other side's record.
 
 ## Broadcasts and templates (N05, `/api/parishes/{parish}/broadcasts`, `/broadcast-templates`)

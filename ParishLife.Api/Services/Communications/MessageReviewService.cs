@@ -55,6 +55,8 @@ public class MessageReviewService(IRecordTransactions records, IParishRepository
     {
         // The participant's normal inbox access gate (personal or office) applies; recovery sessions are refused there.
         await inbox.AccessibleAsync(parish, conversation, ct);
+        if (parish == AdministrationInbox.Id) // reviewed by the super admins themselves: nobody independent is left to review it
+            throw new DomainException("invalid_input", "Messages between super admins are not reported here.");
         var reported = await MessageAsync(parish, conversation, message, ct);
         if (reported.AuthorAccountId == actor.AccountId)
             throw new DomainException("invalid_input", "Report a message someone else sent.");

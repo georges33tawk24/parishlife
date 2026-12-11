@@ -3,7 +3,7 @@
 // Main functions: ListAsync. Current capacity holders (an effective priest appointment, a current parish grant, a current ministry
 // leader or assistant) are named to any account related to the parish (a linked member, a follower or a capacity holder). Any other
 // account is named only to a caller with people.read and the office module in the parish, and only when it is actively linked to a
-// person of that parish. Inactive accounts and accounts without a display name are never named.
+// person of that parish. In the super admins' own inbox (AdministrationInbox) a super admin sees the super admins' names. Inactive accounts and accounts without a display name are never named.
 
 using Microsoft.AspNetCore.Identity;
 using ParishLife.Api.DTOs.People;
@@ -14,10 +14,12 @@ using ParishLife.Api.Interfaces.Services.Common;
 using ParishLife.Api.Interfaces.Services.Organizations;
 using ParishLife.Api.Models;
 using ParishLife.Api.Models.Enums;
+using ParishLife.Api.Services.Administration;
+using ParishLife.Api.Services.Communications;
 
 namespace ParishLife.Api.Services.People;
 
-public class AccountNamesService(IRecordTransactions records, IParishAccess access, IParishRepository parishes, ICurrentActor actor, IUserStore<ParishUser> users, TimeProvider clock)
+public class AccountNamesService(IRecordTransactions records, IParishAccess access, IParishRepository parishes, ICurrentActor actor, IUserStore<ParishUser> users, TimeProvider clock, IPlatformAccess platform)
 {
     public const int MaxIds = 100;
     private const int MaxRowsPerKind = 500;
@@ -26,6 +28,8 @@ public class AccountNamesService(IRecordTransactions records, IParishAccess acce
     public async Task<IReadOnlyList<AccountNameDto>> ListAsync(string parish, string? ids, CancellationToken ct)
     {
         var wanted = Parse(ids);
+        if (parish == AdministrationInbox.Id)
+            return await SuperAdminsAsync(wanted, ct);
         var root = await parishes.GetAsync(parish, ct);
         if (root is null || root.Value.Status is ParishStatus.Closed or ParishStatus.Suspended)
             return [];
@@ -47,6 +51,17 @@ public class AccountNamesService(IRecordTransactions records, IParishAccess acce
                 continue;
             names.Add(new AccountNameDto { AccountId = id, DisplayName = user.DisplayName.Trim() });
         }
+        return names;
+    }
+
+    private async Task<IReadOnlyList<AccountNameDto>> SuperAdminsAsync(string[] wanted, CancellationToken ct)
+    {
+        var names = new List<AccountNameDto>();
+        if (!await platform.IsOperatorAsync(ct))
+            return names;
+        foreach (var id in wanted)
+            if (await users.FindByIdAsync(id, ct) is { Active: true, PlatformOperator: true } user)
+                names.Add(new AccountNameDto { AccountId = id, DisplayName = PlatformDirectoryService.NameOf(user) });
         return names;
     }
 

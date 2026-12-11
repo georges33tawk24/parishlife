@@ -1,12 +1,13 @@
 // Purpose: platform-wide lists of parishes, archdioceses and sign-in accounts for current MFA platform operators only, so administrators
 // no longer have to work by pasted reference. Every read is recorded in the operator's own platform audit partition.
-// Main functions: ParishesAsync, ArchdiocesesAsync, AccountsAsync (super admins first) and AccountAsync filter, order and page bounded
+// Main functions: ParishesAsync, ArchdiocesesAsync, AccountsAsync (super admins first), SuperAdminsAsync (the other super admins, to write to) and AccountAsync filter, order and page bounded
 // reads; Project returns the safe account view (no credentials, recovery data or key material) with its verification and authenticator
 // dates (WithDatesAsync fills them for older accounts); StatusOf names an account's Active/Suspended/Pending/Closed state.
 
 using System.Globalization;
 using ParishLife.Api.DTOs.Administration;
 using ParishLife.Api.DTOs.Organizations;
+using ParishLife.Api.DTOs.People;
 using ParishLife.Api.Identity;
 using ParishLife.Api.Interfaces.Repositories.Administration;
 using ParishLife.Api.Interfaces.Repositories.Common;
@@ -72,6 +73,19 @@ public class PlatformDirectoryService(IPlatformDirectory directory, IParishDirec
         await Task.WhenAll(page.Items.Select(r => WithDatesAsync(r.Value, ct)));
         return page;
     }
+
+    public async Task<IReadOnlyList<AccountNameDto>> SuperAdminsAsync(CancellationToken ct)
+    {
+        await RequireAsync(ct);
+        var found = new List<AccountNameDto>();
+        foreach (var row in await directory.AccountsAsync(ct))
+            if (row.Value.PlatformOperator && row.Value.Id != actor.AccountId && await proof.IsEligibleOperatorAsync(row.Value.Id, ct))
+                found.Add(new AccountNameDto { AccountId = row.Value.Id, DisplayName = NameOf(row.Value) });
+        await RecordReadAsync("super-admins", ct);
+        return found.OrderBy(a => a.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    internal static string NameOf(ParishUser user) => string.IsNullOrWhiteSpace(user.DisplayName) ? user.UserName ?? string.Empty : user.DisplayName.Trim();
 
     public async Task<Versioned<PlatformAccountDto>> AccountAsync(string accountId, CancellationToken ct)
     {

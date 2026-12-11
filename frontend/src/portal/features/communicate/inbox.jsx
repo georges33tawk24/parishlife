@@ -16,7 +16,9 @@
    (members: #/mymessages/...), the link a new-message notice carries, opens that conversation directly. The
    list and the open thread follow the live updates (model/live.js): when a notice or the parish's
    conversations change, the list is read again, and the open thread reloads when it has a newer message,
-   keeping a reply being typed. A platform operator, who reaches every parish, sees the inbox of the parishes
+   keeping a reply being typed. In Administration (no parish open) a super admin also has the super admins' own inbox
+   (ADMIN_INBOX; owner, 11 December 2026): they write to another super admin as themselves, for no church.
+   A platform operator, who reaches every parish, sees the inbox of the parishes
    they belong to and of the parish open in the switcher, not of every parish.
 
    The API keeps conversations per parish; a member writes to the parish office, and office staff reply in
@@ -46,11 +48,13 @@ import { useSubmit } from './messaging-dialogs.jsx';
 import { loadNames, nameOf } from '../../model/names.js';
 import { onLive, onPush } from '../../model/live.js';
 import {
+  ADMIN_INBOX,
   attachmentURL,
   can,
   chatCallSettings,
   postAttachment,
   postVoice,
+  superAdmins,
   voiceURL
 } from '../../model/modules/communications.js';
 import { enablePush, loadChannels, pushSupported } from '../../model/notify.js';
@@ -63,13 +67,24 @@ import { startCall } from './calls.jsx';
 const filters = { box: 'open', query: '', parish: '' };
 
 const L = t;
-/* The parishes whose inbox is shown: the account's own, the one open in the switcher, and one a link names. */
-const inboxParishes = (wanted = '') =>
-  session.parishes.filter(p => p.own !== false || p.id === session.parishId || p.id === wanted);
+/* The inboxes shown: the super admins' own (in Administration, or when a link names it), then the account's own
+   parishes, the one open in the switcher, and one a link names. */
+const adminName = () => L('ParishLife administration', 'إدارة ParishLife');
+const hasAdminInbox = (wanted = '') =>
+  session.accountUser?.role === 'super_admin' && (!session.parishId || wanted === ADMIN_INBOX);
+const inboxParishes = (wanted = '') => [
+  ...(hasAdminInbox(wanted) ? [{ id: ADMIN_INBOX, name: adminName() }] : []),
+  ...session.parishes.filter(p => p.own !== false || p.id === session.parishId || p.id === wanted)
+];
 const newest = rows => rows.sort((a, b) => String(b.lastMessageAt).localeCompare(String(a.lastMessageAt)));
 const later = (a, b) => (Date.parse(a) || 0) > (Date.parse(b) || 0);
-const parishName = id => session.parishes.find(p => p.id === id)?.name || '';
-const kindLabel = kind => (kind === 'Direct' ? L('Direct message', 'رسالة مباشرة') : L('Parish office', 'مكتب الرعية'));
+const parishName = id => (id === ADMIN_INBOX ? adminName() : session.parishes.find(p => p.id === id)?.name || '');
+const kindLabel = kind =>
+  kind === 'Administration'
+    ? L('Super admin', 'مشرف عام')
+    : kind === 'Direct'
+      ? L('Direct message', 'رسالة مباشرة')
+      : L('Parish office', 'مكتب الرعية');
 const locale = () => (lang === 'ar' ? 'ar-LB' : 'en-GB');
 const dateOf = at => {
   const d = new Date(at);
@@ -159,17 +174,27 @@ function grow(el) {
 }
 
 /* A new message, in the reading pane: members write to the parish office; office staff may also write to one
-   parishioner of the open parish, picked from the people list. A chat with that person (or that office) already
+   parishioner of the open parish, picked from the people list; a super admin in Administration writes to another super
+   admin. A chat with that person (or that office) already
    exists: the message joins it, one chat per person. */
 function Compose({ done, onBack, initialTo = 'office' }) {
-  const parishes = inboxParishes();
+  const admin = hasAdminInbox();
+  const parishes = inboxParishes().filter(p => p.id !== ADMIN_INBOX);
   const open = session.parishes.find(p => p.id === session.parishId);
   const office = !!open && can(open, 'communications.manage') && can(open, 'people.read');
-  const [to, setTo] = useState(office ? initialTo : 'office');
+  const [to, setTo] = useState(admin ? 'admin' : office ? initialTo : 'office');
+  const [admins, setAdmins] = useState(null); // the other super admins, once read
+  const [unread, setUnread] = useState('');
+  useEffect(() => {
+    if (admin) superAdmins().then(setAdmins, e => setUnread(e.message));
+  }, [admin]);
   const picker = useRef(null);
   const { error, busy, submit } = useSubmit(async q => {
     let c, parish;
-    if (to === 'person') {
+    if (to === 'admin') {
+      parish = ADMIN_INBOX;
+      c = await startConversation(parish, '', q.body.trim(), q.admin);
+    } else if (to === 'person') {
       const chosen = selectedIds(picker.current?.querySelector('[data-people-search]'));
       if (chosen.length !== 1) throw new Error(L('Choose one person to write to.', 'اختر شخصاً واحداً لتراسله.'));
       parish = open.id;
@@ -202,24 +227,52 @@ function Compose({ done, onBack, initialTo = 'office' }) {
         <div className="mail-head-text">
           <h2>{L('New message', 'رسالة جديدة')}</h2>
           <p>
-            {to === 'person'
-              ? L('To one parishioner, inside ParishLife', 'إلى مؤمن واحد، داخل ParishLife')
-              : L('To the parish office, inside ParishLife', 'إلى مكتب الرعية، داخل ParishLife')}
+            {to === 'admin'
+              ? L('To a super admin, from you, inside ParishLife', 'إلى مشرف عام، منك شخصياً، داخل ParishLife')
+              : to === 'person'
+                ? L('To one parishioner, inside ParishLife', 'إلى مؤمن واحد، داخل ParishLife')
+                : L('To the parish office, inside ParishLife', 'إلى مكتب الرعية، داخل ParishLife')}
           </p>
         </div>
       </header>
       <form className="mail-compose" data-compose-form="" onSubmit={submit}>
-        {office ? (
+        {office || (admin && parishes.length) ? (
           <div className="mail-folders mail-to" role="group" aria-label={L('To', 'إلى')}>
-            <button type="button" aria-pressed={to === 'person'} onClick={() => setTo('person')} data-to="person">
-              {L('One person', 'شخص واحد')}
-            </button>
+            {admin ? (
+              <button type="button" aria-pressed={to === 'admin'} onClick={() => setTo('admin')} data-to="admin">
+                {L('A super admin', 'مشرف عام')}
+              </button>
+            ) : (
+              <button type="button" aria-pressed={to === 'person'} onClick={() => setTo('person')} data-to="person">
+                {L('One person', 'شخص واحد')}
+              </button>
+            )}
             <button type="button" aria-pressed={to === 'office'} onClick={() => setTo('office')} data-to="office">
               {L('Parish office', 'مكتب الرعية')}
             </button>
           </div>
         ) : null}
-        {to === 'person' ? (
+        {to === 'admin' ? (
+          admins?.length ? (
+            <label className="formrow">
+              <span className="label">{L('To', 'إلى')}</span>
+              <Select name="admin" required>
+                {admins.map(a => (
+                  <option key={a.accountId} value={a.accountId}>
+                    {a.displayName}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : (
+            <p className="help" role="status">
+              {unread ||
+                (admins
+                  ? L('There is no other super admin yet.', 'لا يوجد مشرف عام آخر بعد.')
+                  : L('Loading…', 'جارٍ التحميل…'))}
+            </p>
+          )
+        ) : to === 'person' ? (
           <div ref={picker}>
             <PeopleSearch
               id="compose-person"
@@ -260,7 +313,7 @@ function Compose({ done, onBack, initialTo = 'office' }) {
           {error}
         </p>
         <div className="mail-compose-acts">
-          <button className="btn btn-primary" disabled={busy}>
+          <button className="btn btn-primary" disabled={busy || (to === 'admin' && !admins?.length)}>
             <Send />
             {L('Send message', 'إرسال الرسالة')}
           </button>
@@ -778,9 +831,10 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
       },
       e => list === null && setError(e.message) // a later refresh failing keeps the thread on screen
     );
+  const admin = c.parishId === ADMIN_INBOX; // super admins to each other: no reports to a parish, no parish roles
   useEffect(() => {
     load();
-    ownReports(c.parishId).then(setReports);
+    if (!admin) ownReports(c.parishId).then(setReports);
   }, [ids.join(',')]);
   /* a newer message than the ones shown (the other side wrote): read the thread again */
   useEffect(() => {
@@ -867,7 +921,11 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
   };
   const author = m => {
     const name = nameOf(c.parishId, m.authorAccountId),
-      role = m.capacity === 'Office' ? L('Parish office', 'مكتب الرعية') : L('Parishioner', 'مؤمن');
+      role = admin
+        ? L('Super admin', 'مشرف عام')
+        : m.capacity === 'Office'
+          ? L('Parish office', 'مكتب الرعية')
+          : L('Parishioner', 'مؤمن');
     return name ? `${name} · ${role}` : role;
   };
   const report = m =>
@@ -877,7 +935,7 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
     });
   /* a call is with one person: a direct chat, or staff with the member of an office chat */
   const others = (c.participantAccountIds || []).filter(id => id !== me);
-  const callable = others.length === 1 && (c.kind === 'Direct' || !(c.participantAccountIds || []).includes(me));
+  const callable = others.length === 1 && (c.kind !== 'Office' || !(c.participantAccountIds || []).includes(me));
   /* the parish may turn video or voice calls off (Settings > Calls); a failed read leaves the buttons, and the API decides */
   useEffect(() => {
     if (!callable) return;
@@ -1030,7 +1088,7 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
                           : L('Reported · received', 'أُبلغ عنها · مستلم')
                       }
                     />
-                  ) : (
+                  ) : admin ? null : (
                     <button type="button" className="link-btn" onClick={() => report(m)}>
                       {L('Report', 'إبلاغ')}
                     </button>
@@ -1311,7 +1369,7 @@ export function InboxPage({ params = [] }) {
     const parishes = inboxParishes(wanted).map(p => p.id);
     Promise.all(
       parishes.map(id =>
-        Promise.all([conversationsOf(id), receivedBroadcasts(id)]).then(([c, b]) => ({
+        Promise.all([conversationsOf(id), id === ADMIN_INBOX ? [] : receivedBroadcasts(id)]).then(([c, b]) => ({
           conversations: c,
           broadcasts: b.map(x => ({ ...x, parishId: id }))
         }))
@@ -1343,6 +1401,8 @@ export function InboxPage({ params = [] }) {
         </div>
       </>
     );
+  // a choice from before the church changed, whose inbox is no longer shown, would hide everything
+  if (filters.parish && !inboxParishes(wanted).some(p => p.id === filters.parish)) filters.parish = '';
   const me = session.accountUser?.id;
   const inBox = c =>
     filters.box === 'archived'
@@ -1360,6 +1420,7 @@ export function InboxPage({ params = [] }) {
       key = (c.participantAccountIds || []).find(id => id !== me) || '';
       name = key ? nameOf(c.parishId, key) : '';
     }
+    if (!name && c.parishId === ADMIN_INBOX) name = L('Super admin', 'مشرف عام'); // the other no longer is one
     return name
       ? { name, key }
       : { name: parishName(c.parishId) || L('Parish office', 'مكتب الرعية'), key: c.parishId };
@@ -1423,7 +1484,7 @@ export function InboxPage({ params = [] }) {
   return (
     <>
       <Head />
-      {!session.parishes.length ? (
+      {!inboxParishes(wanted).length && !session.parishes.length ? (
         <p className="help">
           {L(
             'Follow a parish in Complete Profile to contact its office.',
@@ -1452,7 +1513,7 @@ export function InboxPage({ params = [] }) {
             <button
               className="btn btn-primary mail-new"
               data-compose=""
-              disabled={!session.parishes.length}
+              disabled={!session.parishes.length && !hasAdminInbox()}
               onClick={() => setOpen({ type: 'new' })}
             >
               <Icon name="edit" size={16} />
@@ -1544,10 +1605,15 @@ export function InboxPage({ params = [] }) {
             <p className="mail-empty">
               {q || filters.parish || filters.box !== 'open'
                 ? L('No conversations match.', 'لا محادثات مطابقة.')
-                : L(
-                    'No conversations yet. Write to the parish office to start one.',
-                    'لا محادثات بعد. راسل مكتب الرعية لتبدأ واحدة.'
-                  )}
+                : hasAdminInbox()
+                  ? L(
+                      'No conversations yet. Use New message to start one.',
+                      'لا محادثات بعد. ابدأ واحدة من «رسالة جديدة».'
+                    )
+                  : L(
+                      'No conversations yet. Write to the parish office to start one.',
+                      'لا محادثات بعد. راسل مكتب الرعية لتبدأ واحدة.'
+                    )}
             </p>
           )}
         </aside>

@@ -16,7 +16,7 @@ import { api, session } from './api.js';
 import { replaceLoaded } from './persist.js';
 import * as D from './data.js';
 import { M, noticeOf } from './member-data.js';
-import { toBell } from './modules/communications.js';
+import { ADMIN_INBOX, toBell } from './modules/communications.js';
 
 const EVERY = 30000,
   GAP = 10000;
@@ -93,9 +93,11 @@ export async function pollNow(force = false) {
   last = Date.now();
   try {
     const parish = session.parishes.find(p => p.id === session.parishId);
+    // in Administration (no church open) a super admin's own inbox
+    const inboxId = parish ? parish.id : session.accountUser?.role === 'super_admin' ? ADMIN_INBOX : '';
     const [page, conversations] = await Promise.all([
       api('notifications?size=50'),
-      parish ? api(`parishes/${encodeURIComponent(parish.id)}/inbox`).catch(() => null) : null
+      inboxId ? api(`parishes/${encodeURIComponent(inboxId)}/inbox`).catch(() => null) : null
     ]);
     if (!session.user) return;
     const items = (page?.items || []).filter(n => n.status !== 'Archived');

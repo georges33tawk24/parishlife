@@ -1,8 +1,9 @@
-// Purpose: runs inbox conversations: members with the parish office, and office staff directly with linked parishioners.
+// Purpose: runs inbox conversations: members with the parish office, office staff directly with linked parishioners, and, outside every
+// church, super admins with each other (AdministrationInbox).
 // Main functions: StartAsync (office, or direct by account or by a person the office may read; a chat with the same people is reused, one chat
 // per person), ListAsync (also marks what this account's list showed: the delivered tick), MessagesAsync (marks read; the caller's own
 // messages carry Delivered/Read), PostAsync, PostVoiceAsync and VoiceAsync (voice notes, audio checked by content and stored privately, encrypted with the API key ring),
-// ArchiveAsync, NotificationOutcomeAsync, MessageNotificationOutcomeAsync and internal AccessibleAsync; helpers check participation or office
+// ArchiveAsync, NotificationOutcomeAsync, MessageNotificationOutcomeAsync and internal AccessibleAsync and RequireReachableAsync; helpers check participation or office
 // capacity, keep per-participant read/archive state, stage required recipient notices with each message and push a live event (LiveHub). There is no searchable person directory,
 // and sent messages are final; notice dispatch happens independently after the source commit.
 
@@ -20,7 +21,7 @@ namespace ParishLife.Api.Services.Communications;
 
 public class InboxService(IRecordTransactions records, IParishAccess access, MinistryAccess own, NotificationService notifications,
     ICurrentActor actor, MfaAccountAccess proof, TimeProvider clock, NotificationOutcomeReader outcomes, IEvidenceStore store, LiveHub live,
-    IDataProtectionProvider protection)
+    IDataProtectionProvider protection, IPlatformAccess platform)
 {
     internal const long MaximumVoiceBytes = 5 * 1024 * 1024;
     internal const string VoiceBody = "Voice message";
@@ -38,13 +39,40 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         catch (DomainException error) when (error.Kind is FailureKind.NotFound or FailureKind.Forbidden) { return false; }
     }
 
+    // Only a current super admin, signed in with the authenticator and as themself; anyone else finds nothing there.
+    private async Task RequireAdministrationAsync(CancellationToken ct)
+    {
+        if (!await platform.IsOperatorAsync(ct))
+            throw DomainException.NotFound("conversation");
+        await proof.RequireMfaAsync(ct);
+    }
+
+    // A super admin who lost that role could no longer read the chat: nothing is sent to them and they are not rung.
+    internal async Task RequireReachableAsync(Conversation item, CancellationToken ct)
+    {
+        if (item.ParishId != AdministrationInbox.Id)
+            return;
+        foreach (var account in item.ParticipantAccountIds.Where(p => p != actor.AccountId))
+            if (!await proof.IsEligibleOperatorAsync(account, ct))
+                throw new DomainException("invalid_input", "This person cannot be reached as a super admin right now, so nothing was sent.");
+    }
+
     public async Task<ConversationDto> StartAsync(string parish, StartConversationDto request, CancellationToken ct)
     {
         string[] participants;
         string kind;
         if (request.RecipientAccountId is not null && request.RecipientPersonId is not null)
             throw new DomainException("invalid_input", "Name the recipient by account or by person, not both.");
-        if (request.RecipientAccountId is null && request.RecipientPersonId is null)
+        if (parish == AdministrationInbox.Id)
+        {
+            await RequireAdministrationAsync(ct);
+            var recipient = request.RecipientAccountId is { } chosen ? Guard.Id(chosen) : null;
+            if (recipient is null || recipient == actor.AccountId || !await proof.IsEligibleOperatorAsync(recipient, ct))
+                throw new DomainException("invalid_input", "Choose another super admin to write to.");
+            participants = [actor.AccountId, recipient];
+            kind = AdministrationInbox.Kind;
+        }
+        else if (request.RecipientAccountId is null && request.RecipientPersonId is null)
         {
             // Members write to the parish office; they never pick arbitrary people from a directory.
             await own.PersonalAsync(ct);
@@ -122,6 +150,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
 
     public async Task<IReadOnlyList<ConversationDto>> ListAsync(string parish, CancellationToken ct)
     {
+        if (parish == AdministrationInbox.Id) await RequireAdministrationAsync(ct);
         var office = await IsOfficeAsync(parish, ct);
         if (!office) await own.PersonalAsync(ct);
         var ids = (await records.CollectAsync<ConversationMember>(RecordScopes.Parish(parish), "conversationMember", ct, 2000, RecordConditions.Equal("accountId", actor.AccountId)))
@@ -337,6 +366,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         string? resultId = null)
     {
         var item = row.Value;
+        await RequireReachableAsync(item, ct);
         // Staff replying in a member's office conversation write for the parish office, attributed to their own account.
         message.Id = op.Id;
         message.ConversationId = item.Id;
@@ -380,6 +410,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         var item = (await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation")).Value;
         if (item.ParishId != parish)
             throw DomainException.NotFound("conversation");
+        if (parish == AdministrationInbox.Id) await RequireAdministrationAsync(ct);
         if (item.ParticipantAccountIds.Contains(actor.AccountId))
         {
             if (item.Kind == "Direct" && item.CreatedBy == actor.AccountId)
@@ -411,7 +442,8 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
 
     private IEnumerable<RecordChange> NoticeChanges(string parish, Conversation item, InboxMessage message)
         => item.ParticipantAccountIds.Where(p => p != message.AuthorAccountId).Distinct(StringComparer.Ordinal)
-            .Select(recipient => notifications.StageRequired(parish, recipient, "inbox.message", "You have a new message from your parish.",
+            .Select(recipient => notifications.StageRequired(parish, recipient, "inbox.message",
+                parish == AdministrationInbox.Id ? "You have a new message from a super admin." : "You have a new message from your parish.",
                 "/api/parishes/" + parish + "/inbox/" + item.Id, "inbox:" + message.Id, "InboxParticipant", item.Id, message.At));
 
     private void TrackNotices(string parish, Conversation item, InboxMessage message, List<RecordChange> changes)

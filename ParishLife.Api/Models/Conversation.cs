@@ -1,4 +1,4 @@
-// Purpose: represents an inbox conversation: a member with the parish office, or a direct staff conversation with named participants.
+// Purpose: represents an inbox conversation: a member with the parish office, a direct staff conversation with named participants, or two super admins.
 // Main members: Id, ParishId, Kind, Subject, ParticipantAccountIds, CreatedBy, dates and latest tracked notice pointers.
 
 namespace ParishLife.Api.Models;
@@ -11,7 +11,7 @@ public class Conversation
 
     public string ParishId { get; set; } = string.Empty;
 
-    // Office or Direct.
+    // Office, Direct or Administration (super admins, AdministrationInbox).
     public string Kind { get; set; } = "Office";
 
     public string Subject { get; set; } = string.Empty;

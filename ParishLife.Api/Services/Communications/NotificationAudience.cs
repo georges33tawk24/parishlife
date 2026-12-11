@@ -23,6 +23,11 @@ public class NotificationAudience(IRecordTransactions records, IParishRepository
     internal async Task<bool> IsEligibleAsync(NotificationWork work, CancellationToken ct)
     {
         if (!Supported.Contains(work.Audience) || !await accounts.IsActiveVerifiedAsync(work.AccountId, ct)) return false;
+        // Super admins' own chats belong to no church: the recipient must still take part and still be a super admin.
+        if (work.ParishId == AdministrationInbox.Id)
+            return work.Audience == "InboxParticipant" && await proof.IsEligibleOperatorAsync(work.AccountId, ct)
+                && (await records.ReadAsync<Conversation>(RecordScopes.Parish(work.ParishId), "conversation:" + work.ResourceId, ct))?.Value is { } chat
+                && chat.Id == work.ResourceId && chat.Kind == AdministrationInbox.Kind && chat.ParticipantAccountIds.Contains(work.AccountId, StringComparer.Ordinal);
         var root = await parishes.GetAsync(work.ParishId, ct);
         if (root is null || root.Value.Id != work.ParishId) return false;
         // Operating-status changes must reach the actual owner even while the parish is suspended or closed.
