@@ -38,7 +38,9 @@ public class ArchdioceseRequirementService(IRecordTransactions records, IArchdio
         {
             var items = RequirementItems.Validate(request.Items);
             var existing = await records.ReadAsync<SacramentRequirementSet>(Scope(archdiocese), key, ct);
-            if (existing is null && request.Version is not null || existing is not null && existing.Version != Versions.Require(request.Version))
+            // A cleared checklist reads as none, so nobody holds its version: setting it again sends no version.
+            var cleared = existing is { Value.Items.Length: 0 } && request.Version is null;
+            if (existing is null && request.Version is not null || existing is not null && !cleared && existing.Version != Versions.Require(request.Version))
                 throw new DomainException("write_conflict", "The checklist changed; reload it first.", FailureKind.Conflict);
             var set = new SacramentRequirementSet
             {

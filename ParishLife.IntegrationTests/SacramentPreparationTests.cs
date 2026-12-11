@@ -102,6 +102,12 @@ public class SacramentPreparationTests
         Assert.Empty(await shared.ListAsync(x.Staff.Organization, default));
         x.Priest();
         Assert.Equal("Parish", (await x.Service.RequirementSetsAsync(x.Parish, default)).Single(r => r.Sacrament == "Baptism").Source);
+
+        // A cleared list can be set again: the bishop's screen no longer sees a version to send.
+        f.As(f.Nominee);
+        Assert.Single((await shared.SaveAsync(x.Staff.Organization, Archdiocese(null, "preparation_class"), default))!.Items);
+        Assert.Equal("version_required", (await Assert.ThrowsAsync<DomainException>(() =>
+            shared.SaveAsync(x.Staff.Organization, Archdiocese(null, "godparent_letter"), default))).Code);
     }
 
     [Fact]

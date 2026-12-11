@@ -19,7 +19,12 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 15_000 },
   outputDir: 'test-results',
-  reporter: [['list'], ['html', { outputFolder: 'e2e-report', open: 'never' }]],
+  // on GitHub a failing test is also named on the run's page
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: 'e2e-report', open: 'never' }],
+    ...(process.env.GITHUB_ACTIONS ? [['github']] : [])
+  ],
   use: {
     channel: process.env.E2E_CHANNEL || 'msedge',
     ignoreHTTPSErrors: true,

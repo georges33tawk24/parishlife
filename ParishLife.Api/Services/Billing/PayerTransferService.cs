@@ -4,7 +4,7 @@
 // its bishop named (owner decision, 23 November 2026), else the registering account (personal capacity, MFA). Acceptance only appends a dated payer period: paid periods, invoices, receipts, data, users, grants and association stay.
 // No payment is taken or claimed. One proposal may await a decision at a time; a pending proposal past AcceptBy reads as Expired.
 // A current super admin is exempt from "someone else must decide" rules (owner, 28 November 2026: "god mode").
-// Main functions: ProposeForParishAsync, ProposeForArchdioceseAsync, GetAsync, ListAsync, ScheduleAsync, DecideAsync, CancelAsync,
+// Main functions: ProposeForParishAsync, ProposeForArchdioceseAsync, GetAsync, ListAsync, WaitingForArchdioceseAsync, ScheduleAsync, DecideAsync, CancelAsync,
 // CreateSponsoredInvoiceAsync and GetSponsoredInvoiceAsync; helpers ParishSideAsync, ArchdioceseSideAsync and SideAsync check each party.
 
 using ParishLife.Api.DTOs.Billing;
@@ -20,7 +20,8 @@ using ParishLife.Api.Services.Accounts;
 namespace ParishLife.Api.Services.Billing;
 
 public class PayerTransferService(IRecordTransactions records, IParishRepository parishes, IParishAccess access, IPlanRepository plans,
-    IBillingRepository billing, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin)
+    IBillingRepository billing, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, IPlatformAccess superAdmin,
+    IParishDirectory directory)
 {
     private const string PendingId = "payerTransferPending";
     private static DomainException State(string message) => new("invalid_transfer_state", message, FailureKind.Conflict);
@@ -147,6 +148,25 @@ public class PayerTransferService(IRecordTransactions records, IParishRepository
         var page = await records.PageAsync<PayerTransfer>(RecordScopes.Parish(parishId), "payerTransfer", size, cursor, ct);
         var now = clock.GetUtcNow();
         return new Page<PayerTransferDto> { Items = page.Items.Select(r => PayerTransferDto.From(r.Value, now)).OrderByDescending(t => t.ProposedAt).ToArray(), ContinuationToken = page.ContinuationToken };
+    }
+
+    // The payer changes still waiting between any parish and the archdiocese, for its billing representative.
+    public async Task<IReadOnlyList<PayerTransferDto>> WaitingForArchdioceseAsync(string archdioceseId, CancellationToken ct)
+    {
+        await ArchdioceseSideAsync(archdioceseId, ct);
+        var now = clock.GetUtcNow();
+        var waiting = new List<PayerTransferDto>();
+        foreach (var parish in await directory.AllAsync(ct)) // any parish may offer its billing; one point read each
+        {
+            if (await records.ReadAsync<CommandResult>(RecordScopes.Parish(parish.Id), PendingId, ct) is not { } pending
+                || await records.ReadAsync<PayerTransfer>(RecordScopes.Parish(parish.Id), "payerTransfer:" + pending.Value.Id, ct) is not { } row
+                || row.Value.ArchdioceseId != archdioceseId || !Awaiting(row.Value) || row.Value.AcceptBy <= now)
+                continue;
+            var item = PayerTransferDto.From(row.Value, now);
+            item.ParishName = parish.Name;
+            waiting.Add(item);
+        }
+        return waiting.OrderBy(t => t.AcceptBy).ToArray();
     }
 
     public async Task<PayerScheduleDto> ScheduleAsync(string parishId, CancellationToken ct)

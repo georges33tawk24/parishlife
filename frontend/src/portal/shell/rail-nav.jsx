@@ -27,7 +27,7 @@ const GROUPS = [
   ],
   ['communication', 'Communication', 'التواصل', ['messaging', 'notices', 'inbox']],
   ['finance', 'Finance', 'المالية', ['giving', 'finance', 'officeexpenses']],
-  ['admin', 'Administration', 'الإدارة', ['workspace', 'audit', 'settings']]
+  ['admin', 'Administration', 'الإدارة', ['workspace', 'archdiocese', 'audit', 'settings']]
 ];
 /* [tab of #/workspace, English, Arabic, icon, super admins only] */
 const ADMIN_PAGES = [

@@ -85,6 +85,20 @@ test('public pages show their content without JavaScript', async ({ browser }) =
   await context.close();
 });
 
+test('the portal alone, never the public site, brings the offline page', async ({ page }) => {
+  await client(page, 82);
+  await page.goto(M.baseUrl + '/index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.context().setOffline(true);
+  await page.context().route(
+    url => url.origin === M.baseUrl,
+    route => route.abort('internetdisconnected')
+  );
+  await page.goto(M.baseUrl + '/index.html');
+  await expect(page.locator('h1')).toHaveText('You are offline');
+  await page.context().setOffline(false);
+});
+
 test('with the connection gone, the portal address shows the offline page and the directory stays readable', async ({
   page
 }) => {

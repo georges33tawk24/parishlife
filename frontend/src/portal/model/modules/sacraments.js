@@ -306,7 +306,8 @@ export async function load(parish, d) {
     kind: toKind(set.sacrament),
     version: set.version,
     items: (set.items || []).map(i => ({ key: i.key, label: i.label || '', labelAr: i.labelAr || '' })),
-    blockScheduling: !!set.blockSchedulingUntilMet
+    blockScheduling: !!set.blockSchedulingUntilMet,
+    archdiocese: set.source === 'Archdiocese' // set by the bishop for every parish: the parish only reads it
   }));
   // who did what: names for the account ids the screens show (a failure leaves them empty)
   const actors = [];

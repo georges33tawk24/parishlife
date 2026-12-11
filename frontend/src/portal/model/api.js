@@ -11,7 +11,14 @@
    again after signing in or out, and once more when the API answers csrf_invalid. */
 import { t } from '../../lib/i18n.js';
 
-export const session = { user: null, parishes: [], parishId: null, accountUser: null, archAppointments: {} };
+export const session = {
+  user: null,
+  parishes: [],
+  parishId: null,
+  accountUser: null,
+  archAppointments: {},
+  archDuties: []
+};
 
 /* What a person sees when a request fails: what happened and what to do next, in their language, never
    an internal detail. An unexpected server failure carries the API's trace id as a reference to quote. */
@@ -300,7 +307,14 @@ export async function signOut() {
     csrf = '';
     unanswered.clear();
     lastCapacities = { at: 0, list: null }; // never another account's
-    Object.assign(session, { user: null, parishes: [], parishId: null, accountUser: null, archAppointments: {} });
+    Object.assign(session, {
+      user: null,
+      parishes: [],
+      parishId: null,
+      accountUser: null,
+      archAppointments: {},
+      archDuties: []
+    });
     forgetAccountStorage();
   }
 }
@@ -340,7 +354,14 @@ export async function closeAccount({ currentPassword, currentCode, confirmation 
     confirmation
   });
   csrf = '';
-  Object.assign(session, { user: null, parishes: [], parishId: null, accountUser: null, archAppointments: {} });
+  Object.assign(session, {
+    user: null,
+    parishes: [],
+    parishId: null,
+    accountUser: null,
+    archAppointments: {},
+    archDuties: []
+  });
   forgetAccountStorage();
   return result;
 }
@@ -390,6 +411,7 @@ export async function loadSession() {
   );
   const across = new Set();
   session.archAppointments = {};
+  session.archDuties = []; // model/modules/archdiocese.js loadDuties, after the first screen
   for (const c of capacities || []) {
     if (c.kind === 'ArchdioceseAdmin' && c.appointmentId && c.archdioceseId)
       session.archAppointments[c.archdioceseId] = c.appointmentId;

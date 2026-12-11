@@ -70,6 +70,22 @@ public class LiturgicalCalendarTests
         var named = await l.SaveDelegatesAsync(s.Organization, Delegates(null, "other@fixture.example"), default);
         Assert.Equal(f.Other, Assert.Single(named.Delegates).AccountId);
 
+        // Picked in the search, by account id: the list reads back the same, and the same id is never listed twice.
+        f.As(f.Nominee);
+        SaveLiturgicalDelegatesDto ById(string? version, params string[] ids) => new() { OperationId = Guid.NewGuid(), Version = version, AccountIds = [.. ids.Select(Guid.Parse)] };
+        Assert.Equal("invalid_input", (await Assert.ThrowsAsync<DomainException>(() => l.SaveDelegatesAsync(s.Organization, ById(named.Version, f.Other, member), default))).Code);
+        named = await l.SaveDelegatesAsync(s.Organization, ById(named.Version, f.Other, f.Other), default);
+        Assert.Equal(f.Other, Assert.Single(named.Delegates).AccountId);
+
+        // The delegate's portal learns of the duty; nobody else's does, nor a session without the authenticator.
+        var duties = f.Services.GetRequiredService<ParishLife.Api.Services.Organizations.ArchdioceseDutyService>();
+        Assert.Empty(await duties.MineAsync(default));
+        f.As(f.Other, mfa: false);
+        Assert.Empty(await duties.MineAsync(default));
+        f.As(f.Other);
+        var duty = Assert.Single(await duties.MineAsync(default));
+        Assert.Equal((s.Organization, true, false), (duty.ArchdioceseId, duty.CalendarDelegate, duty.BillingRepresentative));
+
         // The delegate prepares and reads drafts, with the authenticator, in personal capacity only; approving stays with the bishop.
         f.As(f.Other, mfa: false);
         await Assert.ThrowsAsync<DomainException>(() => l.SaveAsync(s.Organization, id, Draft(), default));

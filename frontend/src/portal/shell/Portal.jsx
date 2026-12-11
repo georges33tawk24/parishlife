@@ -46,6 +46,7 @@ import { toBell } from '../model/modules/communications.js';
 import { CallLayer } from '../features/communicate/calls.jsx';
 import { Auth, externalMessage } from './Auth.jsx';
 import { takeExternalStatus } from '../model/account.js';
+import { loadDuties } from '../model/modules/archdiocese.js';
 import { ROUTES, allowed, MEMBER_ROUTES } from './routes.jsx';
 import { RailNav } from './rail-nav.jsx';
 
@@ -880,6 +881,10 @@ export function Portal() {
     // the page being opened loads first; the rest follows in the background (model/persist.js progressive)
     await hydrate({ progressive: true, route: location.hash.replace(/^#\/?/, '').split('/')[0] || 'dashboard' });
     startLive(); // new notices and messages show without a reload (model/live.js)
+    // what a bishop named this account for shows in the menu once known; a link straight to that page waits for it
+    const duties = loadDuties();
+    if (location.hash.startsWith('#/archdiocese')) await duties;
+    else duties.then(any => any && renderAll());
     S.route =
       S.role === 'member' && !session.user.person_id
         ? 'activity'

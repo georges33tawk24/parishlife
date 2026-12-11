@@ -37,6 +37,7 @@ export const keys = [
 ];
 export const routes = [
   'workspace',
+  'archdiocese', // its own calls: model/modules/archdiocese.js
   'assignments',
   'insights',
   'forms',

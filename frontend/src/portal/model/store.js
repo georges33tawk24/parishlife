@@ -248,6 +248,13 @@ export const role = () => {
   if (S.role === 'member') nav.unshift(L('activity'));
   if (['bishop', 'priest'].includes(S.role) || session.user?.platformRole === 'diocesan_admin')
     nav.push(L('workspace'));
+  // what the archdiocese sets for its parishes: its bishop, a super admin outside every parish, or someone the bishop named for it
+  if (
+    S.role === 'bishop' ||
+    (!session.parishId && session.accountUser?.role === 'super_admin') ||
+    session.archDuties?.length
+  )
+    nav.push(L('archdiocese'));
   if (S.role !== 'member' || !session.user?.person_id) nav.push(L('inbox'));
   if (['member', 'leader', 'priest'].includes(S.role)) nav.push(L('ministryrequests'));
   if (session.user?.canViewFinance)
@@ -267,9 +274,17 @@ export const role = () => {
     nav = nav.filter(
       item =>
         item[0] === 'l' &&
-        ['workspace', 'insights', 'activity', 'inbox', 'account', 'oversight', 'bishopmap', 'bishopeparchy'].includes(
-          item[1]
-        )
+        [
+          'workspace',
+          'archdiocese',
+          'insights',
+          'activity',
+          'inbox',
+          'account',
+          'oversight',
+          'bishopmap',
+          'bishopeparchy'
+        ].includes(item[1])
     );
   return { ...base, nav };
 };

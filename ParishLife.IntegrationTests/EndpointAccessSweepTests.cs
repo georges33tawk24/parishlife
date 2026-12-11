@@ -31,7 +31,7 @@ public class EndpointAccessSweepTests
         // The caller's own account, profile, sessions, sign-in methods, notifications and personal workspace (no foreign id involved).
         "GET api/account/records", "GET api/account/signature", "GET api/auth/account/data", "GET api/auth/external", "GET api/auth/me",
         "GET api/auth/mfa/status", "GET api/auth/passkeys", "GET api/auth/profile", "GET api/auth/sessions", "GET api/auth/staff-appointments",
-        "GET api/capabilities", "GET api/me/capacities", "GET api/me/home", "GET api/me/notification-topics", "GET api/me/parishes",
+        "GET api/capabilities", "GET api/me/archdiocese-duties", "GET api/me/capacities", "GET api/me/home", "GET api/me/notification-topics", "GET api/me/parishes",
         "GET api/me/personal-workspace", "GET api/me/request-claims", "GET api/notifications", "GET api/notifications/preferences",
         // The caller's own live channel (events for this account only) and the call STUN/TURN settings (configuration, nothing personal).
         "GET api/me/live", "GET api/calls/settings",

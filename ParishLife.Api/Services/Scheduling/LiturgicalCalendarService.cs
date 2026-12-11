@@ -26,7 +26,7 @@ namespace ParishLife.Api.Services.Scheduling;
 public class LiturgicalCalendarService(IRecordTransactions records, IParishRepository parishes, IArchdioceseAuthority bishops, IParishAccess access,
     IClergyAuthority clergy, MfaAccountAccess proof, ICurrentActor actor, TimeProvider clock, UserManager<ParishUser> users)
 {
-    private const string DelegatesKey = "liturgicalDelegates";
+    internal const string DelegatesKey = "liturgicalDelegates";
     internal const int MaximumDelegates = 10;
     private static readonly string[] Languages = ["en", "ar"];
     // Technical payload bounds (one Cosmos document), not liturgical policy.
@@ -148,9 +148,20 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
         var op = actor.CreateOperation(request.OperationId, request, clock, "liturgical-delegates:v1:" + archdiocese);
         if (await records.ReplayAsync<CommandResult>(Archdiocese(archdiocese), op, ct) is not null)
             return await DelegatesAsync(archdiocese, ct);
-        if (request.Accounts is null || request.Accounts.Count > MaximumDelegates)
+        if (request.Accounts is null || request.AccountIds is null || request.Accounts.Count + request.AccountIds.Count > MaximumDelegates)
             throw Invalid($"Name up to {MaximumDelegates} delegates.");
+        var previous = await records.ReadAsync<LiturgicalDelegates>(Archdiocese(archdiocese), DelegatesKey, ct);
         var ids = new List<string>();
+        foreach (var id in request.AccountIds.Select(Guard.Id))
+        {
+            // Someone already named stays as they are, so one delegate who lost the authenticator does not block changing the others;
+            // preparing a draft still needs it (PreparerAsync).
+            var picked = previous?.Value.AccountIds.Contains(id) == true ? null : await users.FindByIdAsync(id);
+            if (previous?.Value.AccountIds.Contains(id) != true && (picked is not { Active: true, TwoFactorEnabled: true } || !AccountVerification.IsVerified(picked)))
+                throw Invalid("This person cannot be a delegate yet: their account must be active and verified, and sign in with an authenticator.");
+            if (!ids.Contains(id))
+                ids.Add(id);
+        }
         foreach (var name in request.Accounts.Select(a => a?.Trim() ?? string.Empty).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var account = name.Length <= 254 ? await users.FindByNameAsync(name) ?? await users.FindByEmailAsync(name) : null;
@@ -159,7 +170,6 @@ public class LiturgicalCalendarService(IRecordTransactions records, IParishRepos
             if (!ids.Contains(account.Id))
                 ids.Add(account.Id);
         }
-        var previous = await records.ReadAsync<LiturgicalDelegates>(Archdiocese(archdiocese), DelegatesKey, ct);
         if (previous is null && request.Version is not null || previous is not null && previous.Version != Versions.Require(request.Version))
             throw Conflict();
         var value = new LiturgicalDelegates { AccountIds = ids, UpdatedBy = actor.AccountId, UpdatedAt = op.At };

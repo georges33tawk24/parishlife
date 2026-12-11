@@ -198,6 +198,10 @@ const office = {
     () => import('../features/administration/workspace.jsx'),
     m => m.WorkspacePage
   ),
+  archdiocese: part(
+    () => import('../features/administration/archdiocese.jsx'),
+    m => m.ArchdiocesePage
+  ),
   insights: part(
     () => import('../features/administration/insights.jsx'),
     m => m.InsightsPage
@@ -255,6 +259,7 @@ export const ROUTES = {
   ministryrequests: R('groups', 'Ministry membership', 'عضوية الخدمات', V.ministryrequests),
   inbox: R('msg', 'Inbox', 'البريد', V.inbox),
   workspace: R('shield', 'Administration', 'الإدارة', V.workspace),
+  archdiocese: R('cross', 'Archdiocese settings', 'إعدادات الأبرشية', V.archdiocese),
   insights: R('reports', 'Insights', 'المؤشرات', V.insights),
   account: R('settings', 'My account', 'حسابي', V.account),
   memberhome: R('dash', 'Home', 'الرئيسية', V.memberhome),

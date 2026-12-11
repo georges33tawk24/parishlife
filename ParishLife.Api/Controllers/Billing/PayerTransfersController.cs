@@ -1,5 +1,5 @@
 // Purpose: HTTP routes for future-coverage payer transfers (SUB09) and sponsored archdiocese invoices; authorization lives in the services.
-// Main functions: ProposeForParish, ProposeForArchdiocese, List, Get, Decide, Cancel, Schedule, CreateSponsoredInvoice, SponsoredInvoice,
+// Main functions: ProposeForParish, ProposeForArchdiocese, Waiting (the archdiocese's, for its billing representative), List, Get, Decide, Cancel, Schedule, CreateSponsoredInvoice, SponsoredInvoice,
 // RecordSponsoredCash (platform operator) and InspectSponsoredInvoice (platform operator).
 
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +20,10 @@ public sealed class PayerTransfersController(PayerTransferService service, Billi
     [HttpPost("archdioceses/{archdioceseId:guid}/payer-transfers/parishes/{parishId:guid}")]
     public async Task<ActionResult<PayerTransferDto>> ProposeForArchdiocese(Guid archdioceseId, Guid parishId, ProposePayerTransferDto request, CancellationToken ct)
         => Ok(await service.ProposeForArchdioceseAsync(Guard.Id(archdioceseId), Guard.Id(parishId), request, ct));
+
+    [HttpGet("archdioceses/{archdioceseId:guid}/payer-transfers")]
+    public async Task<ActionResult<IReadOnlyList<PayerTransferDto>>> Waiting(Guid archdioceseId, CancellationToken ct)
+        => Ok(await service.WaitingForArchdioceseAsync(Guard.Id(archdioceseId), ct));
 
     [HttpGet("parishes/{parishId:guid}/payer-transfers")]
     public async Task<ActionResult<Page<PayerTransferDto>>> List(Guid parishId, CancellationToken ct, int size = 25, string? cursor = null)

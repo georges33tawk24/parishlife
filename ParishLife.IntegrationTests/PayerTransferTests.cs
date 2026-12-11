@@ -53,6 +53,10 @@ public class PayerTransferTests
         var named = await representatives.SetAsync(organization,
             new SetBillingRepresentativeDto { OperationId = Guid.NewGuid(), Version = before.Version, Account = "other@fixture.example" }, default);
         Assert.Equal((f.Other, true), (named.AccountId, named.Named));
+        // The same person picked in the account search, by id.
+        named = await representatives.SetAsync(organization,
+            new SetBillingRepresentativeDto { OperationId = Guid.NewGuid(), Version = named.Version, AccountId = Guid.Parse(f.Other) }, default);
+        Assert.Equal((f.Other, true), (named.AccountId, named.Named));
 
         f.As(f.Other);
         Assert.Equal(f.Other, (await representatives.GetAsync(organization, default)).AccountId);
@@ -76,10 +80,18 @@ public class PayerTransferTests
 
         f.As(f.Other);
         var proposed = await Transfers(f).ProposeForParishAsync(s.Parish, s.Archdiocese, Proposal(f, "ToArchdiocese", now.AddMonths(1)), default);
+        // The representative sees the waiting change without any access to the parish; nobody else may list them.
+        f.As(f.Nominee);
+        var waiting = Assert.Single(await Transfers(f).WaitingForArchdioceseAsync(s.Archdiocese, default));
+        Assert.Equal((proposed.Id, s.Parish, false), (waiting.Id, waiting.ParishId, string.IsNullOrEmpty(waiting.ParishName)));
+        f.As(f.Other);
+        await Assert.ThrowsAsync<DomainException>(() => Transfers(f).WaitingForArchdioceseAsync(s.Archdiocese, default));
         // The registering account no longer acts for the archdiocese; the named representative does.
         await Assert.ThrowsAsync<DomainException>(() => DecideAsync(f, f.FirstAdmin, s.Parish, proposed.Id, true));
         var accepted = await DecideAsync(f, f.Nominee, s.Parish, proposed.Id, true);
         Assert.Equal(("Accepted", f.Nominee), (accepted.Status, accepted.ArchdioceseApprovedBy));
+        f.As(f.Nominee);
+        Assert.Empty(await Transfers(f).WaitingForArchdioceseAsync(s.Archdiocese, default));
     }
 
     // Owner, 2 December 2026: "Take over this parish's billing" was refused with "The field Direction must match the regular expression

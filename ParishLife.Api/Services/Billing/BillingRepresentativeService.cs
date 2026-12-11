@@ -28,8 +28,14 @@ public class BillingRepresentativeService(IParishRepository parishes, IArchdioce
     public async Task<BillingRepresentativeDto> SetAsync(string archdiocese, SetBillingRepresentativeDto request, CancellationToken ct)
     {
         await bishops.RequireBishopAsync(archdiocese, ct);
-        var name = Guard.Text(request.Account, "Account", 254);
-        var account = await users.FindByNameAsync(name) ?? await users.FindByEmailAsync(name);
+        ParishUser? account;
+        if (request.AccountId is { } picked)
+            account = await users.FindByIdAsync(Guard.Id(picked));
+        else
+        {
+            var name = Guard.Text(request.Account, "Account", 254);
+            account = await users.FindByNameAsync(name) ?? await users.FindByEmailAsync(name);
+        }
         if (account is not { Active: true, TwoFactorEnabled: true } || !AccountVerification.IsVerified(account))
             throw new DomainException("invalid_input", "Name the username or email of an active, verified account that signs in with an authenticator.");
         var op = actor.CreateOperation(request.OperationId, request, clock, "billing-representative:v1:" + archdiocese);

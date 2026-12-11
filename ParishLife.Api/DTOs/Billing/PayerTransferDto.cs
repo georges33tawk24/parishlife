@@ -1,5 +1,6 @@
 // Purpose: the two parties' view of one payer transfer; Status shows Expired once a pending proposal passed its AcceptBy instant.
-// Main members: identity, direction, accounts, dates, Status, proposer and approvals, decision; From maps the stored model.
+// Main members: identity, direction, accounts, dates, Status, proposer and approvals, decision, ParishName (only in the archdiocese's list);
+// From maps the stored model.
 
 using ParishLife.Api.Models;
 
@@ -10,6 +11,8 @@ public class PayerTransferDto
     public string Id { get; set; } = string.Empty;
 
     public string ParishId { get; set; } = string.Empty;
+
+    public string? ParishName { get; set; } = null;
 
     public string ArchdioceseId { get; set; } = string.Empty;
 

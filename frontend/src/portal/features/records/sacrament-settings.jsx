@@ -36,7 +36,7 @@ function RequirementLists() {
   const [text, setText] = useState(toLines(set));
   const [block, setBlock] = useState(!!set?.blockScheduling);
   const [busy, setBusy] = useState(false);
-  const priest = is('priest');
+  const priest = is('priest') && !set?.archdiocese;
   const choose = next => {
     const chosen = API.requirementSetFor(next);
     setKind(next);
@@ -89,9 +89,11 @@ function RequirementLists() {
           onChange={e => setText(e.target.value)}
         />
         <span className="help">
-          {set
-            ? L('Saved list. An empty list clears it.', 'لائحة محفوظة. اللائحة الفارغة تمحوها.')
-            : L('This parish has no list for this sacrament yet.', 'لا لائحة لهذا السرّ في الرعية بعد.')}
+          {set?.archdiocese
+            ? L('Set by the archdiocese for every parish.', 'حدّدتها الأبرشية لكل الرعايا.')
+            : set
+              ? L('Saved list. An empty list clears it.', 'لائحة محفوظة. اللائحة الفارغة تمحوها.')
+              : L('This parish has no list for this sacrament yet.', 'لا لائحة لهذا السرّ في الرعية بعد.')}
         </span>
       </div>
       <label className="check">
@@ -107,7 +109,7 @@ function RequirementLists() {
         <button className="btn btn-primary u-mt-12" disabled={busy} onClick={save}>
           {L('Save the list', 'حفظ اللائحة')}
         </button>
-      ) : (
+      ) : set?.archdiocese ? null : (
         <p className="help">{L('Only a priest changes these lists.', 'الكاهن وحده يغيّر هذه اللوائح.')}</p>
       )}
     </>
