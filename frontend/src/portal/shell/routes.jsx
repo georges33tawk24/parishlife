@@ -190,10 +190,6 @@ const office = {
     () => import('../features/administration/eparchy.jsx'),
     m => m.eparchy
   ),
-  styleguide: page(
-    () => import('../features/administration/styleguide.jsx'),
-    m => m.styleguide
-  ),
   workspace: part(
     () => import('../features/administration/workspace.jsx'),
     m => m.WorkspacePage
@@ -336,8 +332,7 @@ export const ROUTES = {
   settings: R('settings', 'Settings', 'الإعدادات', V.settings),
   eparchy: R('portal', 'Eparchy', 'الأبرشية', V.eparchy),
   assignments: R('shield', 'Priest assignments', 'تعيينات الكهنة', V.workspace),
-  household: R('family', 'Household', 'العائلة', V.household, { hidden: true }),
-  styleguide: R('doc', 'Design system', 'نظام التصميم', V.styleguide)
+  household: R('family', 'Household', 'العائلة', V.household, { hidden: true })
 };
 
 /* Detail views (a person, a certificate, the design system) are reachable from whatever module

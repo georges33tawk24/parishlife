@@ -114,8 +114,7 @@ export const ROLES = {
       L('forms'),
       L('reports'),
       L('audit'),
-      L('settings'),
-      L('styleguide')
+      L('settings')
     ]
   },
   secretary: {
@@ -217,7 +216,7 @@ export const role = () => {
   if (['super_admin', 'diocesan_admin', 'parish_admin'].includes(S.role))
     nav = [
       L('workspace'),
-      ...ROLES.priest.nav.filter(n => n[0] === 'l' && !['notes', 'styleguide', 'workspace', 'memberhub'].includes(n[1]))
+      ...ROLES.priest.nav.filter(n => n[0] === 'l' && !['notes', 'workspace', 'memberhub'].includes(n[1]))
     ];
   // Insights and the parish CRM belong to the platform's Super Admin, shown in ParishLife itself, outside any parish.
   if ((S.role === 'super_admin' || session.accountUser?.role === 'super_admin') && !nav.some(n => n[1] === 'insights'))

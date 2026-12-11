@@ -1033,7 +1033,7 @@ export const RichText = forwardRef(function RichText({ body = '' }, ref) {
   );
 });
 
-/* ---------------- menus (specimens for the design system) ---------------- */
+/* ---------------- menus ---------------- */
 export function FilterMenu({ title, opts }) {
   const box = useRef(null);
   return (
@@ -1060,37 +1060,6 @@ export function FilterMenu({ title, opts }) {
     </div>
   );
 }
-
-export const KebabMenu = () => (
-  <div className="menu u-static u-w-230">
-    <button data-act="person-edit:p1">
-      <Icon name="edit" size={16} />
-      {t('Edit record', 'تعديل السجل')}
-    </button>
-    <button data-go="people/duplicates">
-      <Icon name="family" size={16} />
-      {t('Find duplicates', 'البحث عن تكرار')}
-    </button>
-    <div className="sub">
-      <button data-go="certificate/sc6/bilingual">
-        <Icon name="doc" size={16} />
-        {t('Certificate', 'شهادة')}
-        <span className="u-push">
-          <Icon name="chevR" size={14} />
-        </span>
-      </button>
-    </div>
-    <button data-act="archive-specimen">
-      <Icon name="trash" size={16} />
-      {t('Archive', 'أرشفة')}
-    </button>
-    <div className="sep"></div>
-    <button className="danger" data-act="spec-delete">
-      <Icon name="trash" size={16} />
-      {t('Delete permanently', 'حذف نهائي')}
-    </button>
-  </div>
-);
 
 export const BulkBar = ({ n }) => (
   <div className="bulkbar">

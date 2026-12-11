@@ -1513,7 +1513,7 @@ const moduleFor = {
 /* Pages that load and save through ParishLife.Api (each connected module lists its own, model/modules/;
    the dashboard only reads what the modules load; the style guide has no parish data). The others say so
    instead of looking like an empty parish. */
-const CONNECTED = new Set(['dashboard', 'styleguide', ...MODULES.flatMap(m => m.routes)]);
+const CONNECTED = new Set(['dashboard', ...MODULES.flatMap(m => m.routes)]);
 let shownRoute = '';
 function View() {
   const host = useRef(null);
