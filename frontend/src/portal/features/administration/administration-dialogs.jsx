@@ -1,8 +1,7 @@
-/* Administration dialogs: workflow rules, permission exceptions, webhooks, tags, and permanently
-   deleting a record. */
+/* Administration dialogs: workflow rules, permission exceptions, webhooks and tags. */
 import { Select } from '../../ui/components.jsx';
 import { t } from '../../../lib/i18n.js';
-import { toast, openModal, closeOverlays } from '../../ui/ui.jsx';
+import { openModal, closeOverlays } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { ok, refresh, val } from '../../shared/dialog-helpers.jsx';
@@ -132,41 +131,6 @@ export function webhookAdd() {
         closeOverlays();
         refresh();
         ok(L('Webhook added', 'أُضيف الخطّاف'), url);
-      });
-    }
-  });
-}
-
-export function deleteSpecimen() {
-  openModal({
-    title: L('Permanently delete this record?', 'حذف هذا السجل نهائياً؟'),
-    sub: L('This cannot be undone.', 'لا يمكن التراجع.'),
-    body: (
-      <div className="formrow">
-        <label htmlFor="ds_in" className="label">
-          {L('Type', 'اكتب')} <b>Georges Haddad</b> {L('to confirm', 'للتأكيد')}
-        </label>{' '}
-        <input className="input" id="ds_in" autoComplete="off" />
-      </div>
-    ),
-    foot: (
-      <>
-        <button className="btn btn-secondary" data-close="">
-          {L('Keep record', 'الاحتفاظ بالسجل')}
-        </button>{' '}
-        <button className="btn btn-danger u-push" id="ds_go" disabled>
-          {L('Delete permanently', 'حذف نهائي')}
-        </button>
-      </>
-    ),
-    onMount(el) {
-      const b = el.querySelector('#ds_go');
-      el.querySelector('#ds_in').addEventListener('input', e => {
-        b.disabled = e.target.value.trim() !== 'Georges Haddad';
-      });
-      b.addEventListener('click', () => {
-        closeOverlays();
-        toast(L('Deleted', 'حُذف'), L('Specimen only — no record was touched.', 'نموذج فقط — لم يُمسّ أي سجل.'), 'danger');
       });
     }
   });

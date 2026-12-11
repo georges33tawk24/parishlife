@@ -467,7 +467,7 @@ export function services(tab = '', planId = '') {
                 <C.IconBtn
                   ico="chevD"
                   label={L('Move up', 'نقل للأعلى')}
-                  {...htmlAttrs(`data-svc-step="${oi}|-1" style="transform:rotate(180deg)" ${oi ? '' : 'disabled'}`)}
+                  {...htmlAttrs(`data-svc-step="${oi}|-1" class="u-flip" ${oi ? '' : 'disabled'}`)}
                 />
               }{' '}
               {

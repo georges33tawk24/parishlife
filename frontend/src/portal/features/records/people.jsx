@@ -456,9 +456,8 @@ function accountAccess(p) {
 }
 
 /* Destructive — typed confirmation, exactly as sheet 04 draws it. */
-/** Typed confirmation before a permanent delete. dry: the style-guide specimen, which
-    shows the whole flow but leaves the register untouched. */
-export function deleteGuard(p, { dry = false } = {}) {
+/** Typed confirmation before a permanent delete. */
+export function deleteGuard(p) {
   const person = { label: t('Open the record', 'فتح السجل'), fn: () => go('person/' + p.id) };
   const households = HOUSEHOLDS.filter(h => h.members.includes(p.id));
   const groups = Object.entries(GROUP_DETAIL).filter(([, d]) => d.roster?.some(r => r.p === p.id));
@@ -512,7 +511,7 @@ export function deleteGuard(p, { dry = false } = {}) {
       { label: t('Unlink account', 'فكّ ربط الحساب'), fn: () => unlinkAccount(p) }
     )
   ];
-  if (!dry && reasons.length)
+  if (reasons.length)
     return cannotDelete({
       name: isAr() ? p.ar || p.lat : p.lat,
       reasons,
@@ -560,11 +559,6 @@ export function deleteGuard(p, { dry = false } = {}) {
       b.addEventListener('click', async () => {
         b.disabled = true;
         closeOverlays();
-        if (dry)
-          return toast(
-            t('Confirmed', 'تمّ التأكيد'),
-            t('Style-guide specimen — the register is untouched.', 'نموذج من دليل التصميم — السجل لم يُمَسّ.')
-          );
         /* the API deletes only a record with nothing linked (no sacrament, household or account) and says why otherwise */
         try {
           const fresh = await parishAPI(`people/${encodeURIComponent(p.id)}`);

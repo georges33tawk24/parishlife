@@ -1,13 +1,17 @@
 // Purpose: verifies the opt-in single-origin hosting of the built frontend (UseParishLifeFrontend) against isolated temporary directories.
 // Main tests: Pages_are_served_with_caching_and_a_hashed_script_policy (a web root with index.html; form posts may redirect to the
-// sign-in providers) and
+// sign-in providers), The_google_map_is_off_until_a_key_is_configured (the key and the frame permission come together) and
 // Without_a_web_root_the_api_serves_no_pages (the API-only deployment is unchanged).
 
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using ParishLife.Api.Configuration;
+using ParishLife.Api.DTOs.Publishing;
 using ParishLife.IntegrationTests.Support;
 using Xunit;
 
@@ -59,6 +63,47 @@ public sealed class FrontendHostingTests
             Assert.Equal(HttpStatusCode.OK, api.StatusCode);
             Assert.False(api.Headers.Contains("Content-Security-Policy"));
             Assert.True(api.Headers.CacheControl?.NoStore);
+        }
+        finally
+        {
+            foreach (var directory in new[] { data, web })
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, true);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("not a key", false)]
+    [InlineData("isolated-map-key-0123456789", true)]
+    public async Task The_google_map_is_off_until_a_key_is_configured(string? key, bool on)
+    {
+        var data = Path.Combine(Path.GetTempPath(), "ParishLife-Hosting-" + Guid.NewGuid().ToString("N"));
+        var web = Path.Combine(Path.GetTempPath(), "ParishLife-Web-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(web);
+            await File.WriteAllTextAsync(Path.Combine(web, "index.html"), "<!doctype html><html><body></body></html>");
+            await using var local = new LocalApiFactory(data);
+            await using var factory = local.WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting(WebHostDefaults.WebRootKey, web);
+                if (key is not null)
+                    builder.UseSetting("GoogleMaps:BrowserKey", key);
+            });
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new("https://localhost") });
+            Assert.Equal(data, factory.Services.GetRequiredService<StorageOptions>().LocalPath);
+
+            var map = await client.GetAsync("/api/public/app/map");
+            Assert.Equal(HttpStatusCode.OK, map.StatusCode);
+            Assert.True(map.Headers.CacheControl?.NoStore);
+            Assert.Equal(on ? key : null, (await map.Content.ReadFromJsonAsync<PublicMapDto>())!.GoogleMapsKey);
+
+            var policy = string.Join(";", (await client.GetAsync("/index.html")).Headers.GetValues("Content-Security-Policy"));
+            var frames = policy.Split(';').Single(part => part.Trim().StartsWith("frame-src", StringComparison.Ordinal)).Trim();
+            Assert.Equal("frame-src https://challenges.cloudflare.com" + (on ? " https://www.google.com/maps/embed/" : ""), frames);
+            Assert.DoesNotContain("maps.googleapis.com", policy, StringComparison.OrdinalIgnoreCase); // a frame, never Google's script
         }
         finally
         {

@@ -1,7 +1,7 @@
 /* Purpose: reads ParishLife.Api's anonymous public routes and shapes them into what the public site's
    pages read: the directory of parishes, each parish's details, the homepage's published content, the
    liturgical calendar, the app's install information and the check of a signed document.
-   Main functions: loadDirectory, loadParish, loadHomepage, loadHomeLiturgy, nearbyParishes, loadAppInfo,
+   Main functions: loadDirectory, loadParish, loadHomepage, loadHomeLiturgy, nearbyParishes, loadAppInfo, loadMapKey,
    verifyDocument; shapers toParish, toContent, toEvent, toMinistry, toSite, toLiturgy; readers
    observanceOn, seasonOn.
 
@@ -399,6 +399,13 @@ export async function loadHomepage() {
 /* POST /api/public/parishes/nearby: the API measures from the visitor's point (sent in the body, never
    in the address, and not stored) and returns each located parish's approximate distance. → { id: km }.
    Parishes with no recorded location have no distance and are left out. */
+/* The Google Maps key this site is set up with, or null: then a page keeps its plain link to Google Maps. */
+export const loadMapKey = () =>
+  json('/api/public/app/map').then(
+    map => map.googleMapsKey || null,
+    () => null
+  );
+
 export async function nearbyParishes([latitude, longitude]) {
   const page = await api('public/parishes/nearby', 'POST', { latitude, longitude });
   const km = {};

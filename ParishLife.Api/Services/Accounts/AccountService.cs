@@ -12,9 +12,9 @@ namespace ParishLife.Api.Services.Accounts;
 
 public sealed class AccountService(UserManager<ParishUser> users, IUserStore<ParishUser> store, TimeProvider clock)
 {
-    // The later effective date of terms.html and privacy.html (privacy: 24 November 2026); change it with either. Sign-up records it
+    // The later effective date of terms.html and privacy.html (privacy: 11 December 2026); change it with either. Sign-up records it
     // with the acceptance time.
-    public const string TermsVersion = "2026-11-24";
+    public const string TermsVersion = "2026-12-11";
 
     public async Task RegisterAsync(RegisterAccountDto request, CancellationToken ct)
     {

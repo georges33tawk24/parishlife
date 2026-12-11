@@ -10,6 +10,7 @@ import { beirutNow as beirut } from '../components/ParishCalendar.jsx';
 import { safeRichText } from '../../lib/rich-text.js';
 import { useSite, Lines, Paragraphs, digits } from '../site.jsx';
 import { A3Icon, Crumbs } from '../components/a3.jsx';
+import { GoogleMap } from '../components/GoogleMap.jsx';
 import { EventCard, ParishMark } from './Home.jsx';
 import { Bring, CopyButton, TIME, abroad, directionsURL, evLink, facts, loc, title } from './parish-parts.jsx';
 
@@ -825,6 +826,7 @@ function Visit({ p, d, f }) {
               </a>
             ) : null}
           </div>
+          <GoogleMap L={L} lang={c.lang} name={f.name} latitude={v.latitude} longitude={v.longitude} />
         </div>
         {plan.length ? (
           <div>

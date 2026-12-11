@@ -54,7 +54,7 @@ import {
 } from '../features/communicate/music-dialogs.jsx';
 import { fieldAdd, fieldMenu, formNew } from '../features/parish-life/registrations-dialogs.jsx';
 import { contentEdit } from '../features/communicate/website-dialogs.jsx';
-import { deleteSpecimen, ruleAdd, tagAdd, webhookAdd } from '../features/administration/administration-dialogs.jsx';
+import { ruleAdd, tagAdd, webhookAdd } from '../features/administration/administration-dialogs.jsx';
 import * as CR from '../shared/record-editor.jsx';
 import { setFieldValue } from '../ui/components.jsx';
 import { backupJSON, persist } from '../model/persist.js';
@@ -553,13 +553,6 @@ export const VERBS = {
     refresh(); // the open drawer redraws from the data
     ok(tk[4] ? L('Task done', 'أُنجزت المهمة') : L('Task reopened', 'أُعيد فتح المهمة'), L(tk[0], tk[1]));
   },
-  'archive-specimen': () =>
-    toast(
-      L('Georges Haddad was archived', 'أُرشف جورج حدّاد'),
-      L('Removed from lists and messaging. Records kept.', 'أُزيل من اللوائح والمراسلة. والسجلات محفوظة.'),
-      '',
-      { action: { label: L('Undo', 'تراجع'), fn: () => ok(L('Restored', 'استُرجع')) } }
-    ),
   page: (b, a) => {
     S.ui.peoplePage = Math.max(0, S.ui.peoplePage + (a === 'next' ? 1 : -1));
     refresh();
@@ -711,19 +704,6 @@ export const VERBS = {
   'avatar-upload': (b, key) => avatarPick(b, key),
   'avatar-remove': (b, key) => avatarRemove(b, key),
 
-  /* design-system specimens behave like the real thing ----------- */
-  'spec-save': () => ok(L('Record saved', 'حُفظ السجل'), L('Every mutation toasts.', 'كل تعديل يُنبّه.')),
-  'spec-cancel': () => toast(L('Changes discarded', 'أُلغيت التعديلات')),
-  'spec-retry': () =>
-    toast(
-      L('Trying again', 'جارٍ إعادة المحاولة'),
-      L('In the product this sends the request again.', 'في التطبيق يعيد هذا إرسال الطلب.')
-    ),
-  'spec-delete': () => deleteSpecimen(),
-  'spec-clear': () => {
-    S.ui.peopleStatus = null;
-    ok(L('All filters cleared', 'مُسحت كل المرشّحات'));
-  },
   'tag-add': b => tagAdd(b),
 
   'filter-clear': b => {
