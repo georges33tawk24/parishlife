@@ -1,8 +1,8 @@
 /* Purpose: the two-factor setup in the browser against the real API (test-only host), as redesigned on 11 December 2026.
    Main check: a new person signs up and opens "Set up two-factor": confirm it is you, then one screen with three numbered
    steps, the QR code and the key behind "Can't scan the QR code?", a wrong code explained and retryable, "Start over" back
-   to the beginning, then the right code from the app turns it on and shows the recovery codes, and finishing signs every
-   session out. */
+   to the beginning, then the right code from the app turns it on and shows the recovery codes, which only their own button
+   closes, and finishing signs every session out. */
 import { expect } from '@playwright/test';
 import { client, manifest, outbox, outboxSize, test, totp, turnstileToken, watch } from './support.mjs';
 
@@ -65,7 +65,21 @@ test('two-factor setup: numbered steps, QR code, a wrong code retried, start ove
   const done = page.locator('[data-mfa-done]');
   await expect(done.locator('[role="status"]')).toContainText('Two-factor sign-in is on');
   await expect(done.locator('[data-recovery-codes] li')).not.toHaveCount(0);
+  // Nothing but its own button takes the codes away: not a click outside, Escape, a page change, or the sign-in page that the next
+  // request draws behind them (turning two-factor on ends the session).
+  const shown = await done.locator('[data-recovery-codes] li').allInnerTexts();
+  await expect(page.locator('.modal [data-close]')).toHaveCount(0);
+  await page.mouse.click(5, 450);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (location.hash = '#/home'));
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await expect(page.locator('[data-tab="login"]')).toBeVisible({ timeout: 15000 });
+  await page.mouse.click(5, 450);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500); // longer than the closing animation
+  await expect(done.locator('[data-recovery-codes] li')).toHaveText(shown);
   await done.locator('[data-codes-saved]').click();
+  await expect(done).toHaveCount(0, { timeout: 15000 });
   await expect(page.locator('[data-tab="login"]')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => fetch('/api/auth/me').then(r => r.status))).toBe(401);
   expect(state.problems.filter(p => !p.includes('mfa/enrollment/complete → 403'))).toEqual([]);

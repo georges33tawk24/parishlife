@@ -1,10 +1,12 @@
 /* Purpose: two-factor sign-in on My account: whether an authenticator app is on, setting one up or replacing it,
    and replacing the recovery codes.
-   Main members: Mfa (the panel section), SetupForm (with QrCode and Foot), CodesForm, RecoveryCodes.
+   Main members: Mfa (the panel section), SetupForm (with QrCode and Foot), CodesForm, RecoveryCodes (opened by showCodes).
 
    Routes: GET auth/mfa/status, POST auth/mfa/enrollment (stage a new authenticator), POST
    auth/mfa/enrollment/complete (prove it with a code from it), POST auth/mfa/recovery-codes. The API shows the
-   recovery codes once and signs every session out when a method changes, so the codes screen ends in sign-in.
+   recovery codes once and signs every session out when a method changes, so the codes screen ends in sign-in. It is a
+   dialog of its own that only its button closes (hold): the next background request finds the session over and draws
+   the sign-in page behind it, which must not take the codes away.
    Setup is one dialog with Cancel and Next (owner, 11 December 2026): confirm it is you, then a single screen of three
    numbered steps (install an app, scan the QR code drawn here by lib/qr.js, enter the code; the key is under "Can't scan
    the QR code?"), then the recovery codes. A wrong code says why and can be retried or started over. An account without
@@ -69,6 +71,24 @@ function RecoveryCodes({ codes }) {
   );
 }
 
+/* Show new codes in a dialog that stays until the person says they are saved. */
+const showCodes = (codes, turnedOn = false) =>
+  openModal({
+    title: t('Recovery codes', 'رموز الاسترداد'),
+    wide: true,
+    hold: true,
+    body: (
+      <div data-mfa-done="">
+        {turnedOn ? (
+          <p className="mfa-success" role="status">
+            {t('Two-factor sign-in is on.', 'المصادقة الثنائية مفعّلة.')}
+          </p>
+        ) : null}
+        <RecoveryCodes codes={codes} />
+      </div>
+    )
+  });
+
 /* The dialog's closing row: Cancel on one side, Next on the other. */
 function Foot({ busy }) {
   return (
@@ -116,8 +136,7 @@ function QrCode({ uri }) {
 function SetupForm({ mfa }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [staged, setStaged] = useState(null), // MfaEnrollmentDto, and the proof for the second step
-    [codes, setCodes] = useState(null);
+    [staged, setStaged] = useState(null); // MfaEnrollmentDto, and the proof for the second step
   const first = async e => {
     e.preventDefault();
     const credentials = proofOf(e.currentTarget);
@@ -146,7 +165,7 @@ function SetupForm({ mfa }) {
         staged.enrollmentId,
         String(new FormData(form).get('authenticator') || '')
       );
-      setCodes(result.recoveryCodes || []);
+      showCodes(result.recoveryCodes || [], true);
     } catch (err) {
       setError(
         err.code === 'credentials_invalid'
@@ -165,15 +184,6 @@ function SetupForm({ mfa }) {
       form.querySelector('[name="authenticator"]')?.select();
     }
   };
-  if (codes)
-    return (
-      <div data-mfa-done="">
-        <p className="mfa-success" role="status">
-          {t('Two-factor sign-in is on.', 'المصادقة الثنائية مفعّلة.')}
-        </p>
-        <RecoveryCodes codes={codes} />
-      </div>
-    );
   if (staged)
     return (
       <form data-mfa-complete="" onSubmit={second}>
@@ -287,20 +297,18 @@ function SetupForm({ mfa }) {
 
 function CodesForm({ mfa }) {
   const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
-    [codes, setCodes] = useState(null);
+    [busy, setBusy] = useState(false);
   const submit = async e => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      setCodes((await replaceRecoveryCodes(proofOf(e.currentTarget))).recoveryCodes || []);
+      showCodes((await replaceRecoveryCodes(proofOf(e.currentTarget))).recoveryCodes || []);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   };
-  if (codes) return <RecoveryCodes codes={codes} />;
   return (
     <form data-mfa-codes="" onSubmit={submit}>
       <p className="help">

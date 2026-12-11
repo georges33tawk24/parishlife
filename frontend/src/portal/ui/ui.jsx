@@ -660,7 +660,12 @@ const useOverlays = () =>
 let lastFocus = null,
   gen = 0; // gen: a close only empties the overlays if nothing opened since
 
+/* A dialog opened with hold: true shows something that cannot be shown again (recovery codes): a click outside, Escape, a
+   page change or another dialog does not take it away. Its own button ends it. */
+const held = () => overlay.open && !!(overlay.drawer || overlay.modal)?.hold;
+
 export function closeOverlays() {
+  if (held()) return;
   /* Never leave focus stranded on an element that is about to be hidden. */
   const back = lastFocus;
   lastFocus = null;
@@ -680,6 +685,7 @@ export function closeOverlays() {
 }
 /** opts: {title, sub, body, foot, onMount(el)} — body and foot are React nodes. */
 export function openDrawer(opts) {
+  if (held()) return;
   lastFocus = document.activeElement;
   gen++;
   overlay.drawer = { ...opts, gen };
@@ -695,8 +701,9 @@ function toggleDrawerFull() {
   overlay.full = !overlay.full;
   emit();
 }
-/** opts: {title, sub, body, foot, wide, onMount(el)} */
+/** opts: {title, sub, body, foot, wide, hold, onMount(el)}; hold: nothing but its own button ends it (see held). */
 export function openModal(opts) {
+  if (held()) return;
   lastFocus = document.activeElement;
   gen++;
   overlay.modal = { ...opts, gen };
@@ -794,9 +801,11 @@ function Sheet({ kind, opts, full = false }) {
             <Icon name={full ? 'shrink' : 'expand'} size={18} />
           </button>
         ) : null}
-        <button className="iconbtn" data-close aria-label={t('Close', 'إغلاق')}>
-          <Icon name="close" size={18} />
-        </button>
+        {opts.hold ? null : (
+          <button className="iconbtn" data-close aria-label={t('Close', 'إغلاق')}>
+            <Icon name="close" size={18} />
+          </button>
+        )}
       </div>
       <div className={`${kind}-body`}>{opts.body}</div>
       {opts.foot ? <div className={`${kind}-foot`}>{opts.foot}</div> : null}
