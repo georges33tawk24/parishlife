@@ -1,5 +1,5 @@
 // Purpose: reports which integrations this deployment really has, so screens never offer or claim a delivery, payment, signature or deletion
-// that does not happen. Only configuration that exists is read (email, push, WhatsApp, external sign-in, bot check, scheduled jobs); nothing is
+// that does not happen. Only configuration that exists is read (email, push, WhatsApp, external sign-in, bot check, Google map, scheduled jobs); nothing is
 // probed or changed.
 // Main function: List. External sign-in, the bot check and account email follow the same configuration checks that register them
 // (ServiceCollectionExtensions.RegisterAuthenticationCapabilities), so the report cannot drift from what is live.
@@ -22,6 +22,7 @@ public class CapabilityService(IConfiguration configuration, IHostEnvironment en
         var providers = ExternalProviderOptions.Providers.Keys
             .Where(p => configuration.GetSection("ExternalSignIn:" + p).Get<ExternalProviderOptions>()?.IsConfigured(p) == true).ToArray();
         var turnstile = configuration.GetSection("Turnstile").Get<TurnstileOptions>()?.Enabled == true;
+        var maps = configuration.GetSection("GoogleMaps").Get<GoogleMapsOptions>()?.Enabled == true;
         return
         [
             new() { Name = "Email delivery", Available = email, Behaviour = email
@@ -38,6 +39,9 @@ public class CapabilityService(IConfiguration configuration, IHostEnvironment en
             new() { Name = "Bot check", Available = turnstile, Behaviour = turnstile
                 ? "Cloudflare Turnstile on sign-in, sign-up, passkey sign-in, email codes, password reset and public request forms."
                 : "Not configured: public forms rely on rate limiting and office review." },
+            new() { Name = "Google map", Available = maps, Behaviour = maps
+                ? "A parish with recorded coordinates offers a Google map on its public page; Google is contacted only when a visitor opens it."
+                : "Not configured: parish pages show a plain link to Google Maps." },
             new() { Name = "Scheduled jobs", Available = jobs, Behaviour = jobs ? "Enabled for reservation holds, notifications, outside delivery, retention and in-app scheduled report delivery; scheduled publishing is not implemented." : "Disabled in this environment." },
             new() { Name = "Private file storage", Available = true, Behaviour = local ? "Local development folder." : "Existing private evidence Blob container (needs the identity's data access)." },
             new() { Name = "Retention and deletion", Available = jobs, Behaviour = jobs

@@ -15,6 +15,7 @@ All reads are anonymous. The one write (nearby) goes through `api()` in `portal/
 | Liturgical calendar, homepage | `GET /api/public/parishes/{id}/liturgical-calendar?from&to&lang` | `loadHomeLiturgy` |
 | Liturgical calendar, parish page | the same route, from 7 days ago to 120 days ahead, for that parish | `loadParish`; calendar and event pages |
 | App information | `GET /api/public/app/manifest`, `GET /api/public/app/offline-policy` | `loadAppInfo` in `App.jsx`; `public/sw.js` reads the policy itself |
+| Google map, parish page | `GET /api/public/app/map` (the browser key or null), only when the parish recorded its coordinates | `loadMapKey`; `components/GoogleMap.jsx` |
 | Document check | `GET /api/public/document-verifications/{code}` | `verifyDocument`; `pages/VerifyPage.jsx` |
 | Visit counts | `POST /api/public/site-metrics` | `lib/beacon.js` (already connected) |
 

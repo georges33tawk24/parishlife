@@ -86,6 +86,8 @@ Still open (to answer next):
     - the page Content-Security-Policy to allow Google's map domains (`FrontendHostingExtensions`);
     - a privacy-page line: Google receives the visitor's address when a map loads.
 
+    **Built 11 December 2026** (the free version): a "Show map" button on a church's page, using the Maps Embed API; off until the owner puts the key in the App Service setting `GoogleMaps__BrowserKey` (`docs/operations/public-directory-and-offline.md`).
+
     The Maps Embed API (an iframe) has no usage charge; the JavaScript API is billed beyond Google's free allowance.
 
 ## F. Azure connection

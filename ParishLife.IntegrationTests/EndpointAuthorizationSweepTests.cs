@@ -28,6 +28,7 @@ public class EndpointAuthorizationSweepTests
         "GET api/auth/external/complete",
         "GET api/plans",
         "GET api/public/app/manifest",
+        "GET api/public/app/map",
         "GET api/public/app/offline-policy",
         "GET api/public/document-verifications/{code}",
         "GET api/public/homepage",

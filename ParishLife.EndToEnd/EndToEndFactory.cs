@@ -3,7 +3,7 @@
 // serves the pages the browser tests open. Test-only; never deployed.
 // Main functions: ConfigureWebHost applies final test configuration, the web root, the per-test client address and, when asked, Cloudflare's
 // published Turnstile test keys (TestSiteKey/TestSecretKey: always pass, verified by Cloudflare's real siteverify), and a stand-in Google
-// client (sign-in buttons and the redirect to Google, never a completed sign-in); DataDirectory names the storage path. Nothing reaches the
+// client (sign-in buttons and the redirect to Google, never a completed sign-in), and a stand-in Google map key (the browser tests answer the map); DataDirectory names the storage path. Nothing reaches the
 // internet: Turnstile's siteverify is answered in-process (OfflineTurnstileHandler) and account codes go to a test inbox file
 // (OutboxContactCodeDelivery) when an outbox path is given.
 
@@ -49,6 +49,8 @@ public class EndToEndFactory(string dataDirectory, string distDirectory, string 
         // because Program registers providers while it builds its services (later configuration sources arrive too late for that).
         builder.UseSetting("ExternalSignIn:google:ClientId", "e2e-stand-in-client");
         builder.UseSetting("ExternalSignIn:google:ClientSecret", "e2e-stand-in-not-a-secret");
+        // Made up, so pages offer the map; the browser tests answer Google's address themselves. Not a secret.
+        builder.UseSetting("GoogleMaps:BrowserKey", "e2e-stand-in-map-key-not-a-secret");
         builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new ClientAddressFilter()));
         // Each role acts as its own client (ClientAddressFilter), so the sign-in limit (20 /api/auth calls a minute) stays as in production.
         // The general limit (200 API calls a minute) is lifted: a crawl opens screens far faster than a person does. See

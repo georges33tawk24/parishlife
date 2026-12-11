@@ -352,6 +352,7 @@ public static class ServiceCollectionExtensions
         if (CallsOptions.From(configuration).ConfigurationProblem() is { } callsProblem)
             throw new InvalidOperationException(callsProblem);
         services.AddOptions<TurnstileOptions>().Bind(configuration.GetSection("Turnstile"));
+        services.AddOptions<GoogleMapsOptions>().Bind(configuration.GetSection("GoogleMaps"));
         services.AddHttpClient(TurnstileVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<TurnstileVerifier>();
         // Account emails go through Resend only when Email:Provider, Email:ResendApiKey (Key Vault reference) and Email:From are all set;
