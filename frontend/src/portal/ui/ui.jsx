@@ -1057,11 +1057,7 @@ export function OverlayHost() {
       {/* always on the page: a screen reader only announces changes inside a region it already knows */}
       <div className="toasts" role="status" aria-live="polite">
         {o.toasts.map(x => (
-          <div
-            key={x.id}
-            className={'toast ' + x.tone}
-            style={x.leaving ? { opacity: 0, transform: 'translateY(6px)' } : undefined}
-          >
+          <div key={x.id} className={'toast ' + x.tone + (x.leaving ? ' is-leaving' : '')}>
             <span className="bar"></span>
             <span className="tbody">
               <b>{x.title}</b>

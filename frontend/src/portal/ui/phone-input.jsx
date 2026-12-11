@@ -108,7 +108,7 @@ export function PhoneInput({ name, label, value = '', required = true, help }) {
         {label}
         {required ? <span className="req">*</span> : null}
       </label>
-      <div className="field" dir="ltr" style={valid || empty ? undefined : { borderColor: 'var(--danger)' }}>
+      <div className={valid || empty ? 'field' : 'field is-invalid'} dir="ltr">
         <select
           className="prefix u-border-0 u-bg-none u-maxw-110"
           aria-label={t('Country code', 'رمز البلد')}

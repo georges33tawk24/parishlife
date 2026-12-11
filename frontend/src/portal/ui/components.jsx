@@ -341,7 +341,7 @@ export function PhoneField({
         {label}
         {required ? <span className="req">*</span> : null}
       </label>
-      <div className="field" style={ok ? undefined : { borderColor: 'var(--danger)' }}>
+      <div className={ok ? 'field' : 'field is-invalid'}>
         <span className="prefix">+961</span>
         <input
           id={id}

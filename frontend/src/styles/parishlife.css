@@ -997,6 +997,9 @@ button.savedview[aria-pressed=false]:hover{border-color:var(--border-strong);col
 .u-flex{display:flex!important}
 .u-flex-140{flex:1 1 140px!important}
 .u-flip{transform:rotate(180deg)!important}
+.u-span-all{grid-column:1/-1}
+.field.is-invalid{border-color:var(--danger)}
+.toast.is-leaving{opacity:0;transform:translateY(6px)}
 .u-fs-19{font-size:19px!important}
 .u-fs-20{font-size:20px!important}
 .u-fw-400{font-weight:400!important}

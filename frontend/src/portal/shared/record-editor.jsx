@@ -1369,7 +1369,7 @@ function fieldHTML(f, x) {
   const id = 'cf_' + f.k,
     raw = f.get ? f.get(x) : x[f.k],
     v = raw ?? '';
-  const span = f.full ? ' style="grid-column:1/-1"' : '';
+  const span = f.full ? ' u-span-all' : '';
   const label = (
     <label className="label" htmlFor={id}>
       {f.label}
@@ -1381,7 +1381,7 @@ function fieldHTML(f, x) {
   if (f.type === 'custom') return f.render(x);
   if (f.type === 'select')
     return (
-      <div className="formrow" {...htmlAttrs(span)}>
+      <div className={'formrow' + span}>
         {label}{' '}
         <Select id={id} defaultValue={v == null ? undefined : String(v)} disabled={!!f.disabled}>
           {f.choose ? <option value="">{f.choose}</option> : null}
@@ -1396,14 +1396,14 @@ function fieldHTML(f, x) {
     );
   if (f.type === 'textarea')
     return (
-      <div className="formrow" {...htmlAttrs(span)}>
+      <div className={'formrow' + span}>
         {label} <textarea className="textarea" id={id} rows="5" defaultValue={v} />
       </div>
     );
   /* several free values (skills, availability…) as tick boxes, with "Add another" for one not offered */
   if (f.type === 'checks')
     return (
-      <div className="formrow" {...htmlAttrs(span)}>
+      <div className={'formrow' + span}>
         <CheckList
           id={id}
           name={f.k}
@@ -1418,7 +1418,7 @@ function fieldHTML(f, x) {
     );
   if (f.type === 'multi')
     return (
-      <div className="formrow" {...htmlAttrs(span)}>
+      <div className={'formrow' + span}>
         {label}
         <div className="cf-multi u-grid u-cols-220 u-gap-8" id={id}>
           {nodesOr(
@@ -1435,7 +1435,7 @@ function fieldHTML(f, x) {
       </div>
     );
   return (
-    <div className="formrow" {...htmlAttrs(span)}>
+    <div className={'formrow' + span}>
       {label}
       <div className="fieldwrap">
         <input
