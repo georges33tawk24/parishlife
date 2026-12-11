@@ -98,7 +98,8 @@ async function failedMeetingSave(page, n) {
   await page.locator(`[data-meeting-edit="${id}"]`).first().click();
   await page.locator('#me_title').fill('Renamed while offline');
   const failing = url => url.pathname.includes('/meetings');
-  await page.route(failing, route =>
+  // on the context: requests the service worker passes on are not seen by page.route
+  await page.context().route(failing, route =>
     route.request().method() === 'GET' ? route.fallback() : route.abort('connectionreset')
   );
   await page.locator('#me_save').click();
@@ -108,7 +109,7 @@ async function failedMeetingSave(page, n) {
 
 test('a failed save says so and the screen shows what the API stored', async ({ page }) => {
   const { state, seat, id, title, failing } = await failedMeetingSave(page, 73);
-  await page.unroute(failing);
+  await page.context().unroute(failing);
   const stored = await page.evaluate(
     async ([seat, id]) => (await (await fetch(`/api/${seat}/${id}`)).json()).value.title,
     [seat, id]
@@ -133,7 +134,7 @@ test('a page whose script file a deploy removed reloads the tab once and opens',
   await signIn(page, state, M.accounts.treasurer, M.totpSecret, M.password, M.turnstile);
   // the tab still names a file the server no longer has: the first download fails as after a deploy
   let asked = 0;
-  await page.route(/\/assets\/app\/finance-[^/]+\.js$/, route =>
+  await page.context().route(/\/assets\/app\/finance-[^/]+\.js$/, route =>
     asked++ ? route.fallback() : route.fulfill({ status: 404, body: '' })
   );
   const reloaded = page.waitForEvent('load');
