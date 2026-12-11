@@ -851,10 +851,7 @@ export function Landing({ initialLang }) {
                   <span className="chip chip-on">{L('Hadath', 'الحدث')}</span>
                 </div>
                 <div className="t-ui dim u-mt-12">
-                  {L(
-                    'Demo Building, 3rd floor — behind the municipality',
-                    'البناية التجريبية، الطابق الثالث — خلف البلدية'
-                  )}
+                  {L('Building name, 3rd floor — behind the municipality', 'اسم البناية، الطابق الثالث — خلف البلدية')}
                 </div>
                 <div className="field u-mt-12 u-maxw-240" dir="ltr">
                   <span className="prefix">+961</span>

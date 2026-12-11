@@ -17,7 +17,7 @@ import { MODULES } from './modules/index.js';
 const KEYS = Object.keys(D).filter(k => D[k] && typeof D[k] === 'object' && !(D[k] instanceof Date));
 const clone = value => JSON.parse(JSON.stringify(value));
 const snapshot = () => clone(Object.fromEntries(KEYS.map(k => [k, D[k]])));
-const demo = snapshot(); // the demo records' shapes, taken before anything replaces them
+const shapes = snapshot(); // the empty records' shapes, taken before anything replaces them
 let baseline = {},
   running = null,
   again = false,
@@ -56,11 +56,11 @@ function applyData(data) {
 }
 
 /* An empty parish with the structure the views expect (the same defaults the old server gave a new
-   parish). No demo record survives: a collection the API does not provide yet is simply empty. */
+   parish). A collection the API does not provide yet is simply empty. */
 function emptyParish(parish) {
-  const d = Object.fromEntries(KEYS.map(k => [k, Array.isArray(demo[k]) ? [] : {}]));
+  const d = Object.fromEntries(KEYS.map(k => [k, Array.isArray(shapes[k]) ? [] : {}]));
   for (const k of ['SERVICE', 'ROTA', 'CHECKIN', 'BATCH', 'REG_FORM', 'EVACUATION', 'PREP_REQUIREMENTS'])
-    if (demo[k] && !Array.isArray(demo[k])) d[k] = clone(demo[k]);
+    if (shapes[k] && !Array.isArray(shapes[k])) d[k] = clone(shapes[k]);
   Object.assign(d.SERVICE, { order: [], celebrant: null, coordinator: null, venue: null });
   if (d.ROTA) d.ROTA.teams = [];
   Object.assign(d.CHECKIN, { rows: [], sessions: {}, present: 0, expected: 0, awaitingGuardian: 0, room: null });

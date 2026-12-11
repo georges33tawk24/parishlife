@@ -278,7 +278,6 @@ const paymentRow = ({ value: m }) => ({
 });
 
 export async function load(parish, d) {
-  /* the starting shapes carry the old demo's text: empty them so none of it shows */
   d.REG_FORM = { id: '', title: '', titleAr: '', fields: [], fee: 0, discounts: [], installments: [] };
   d.CHECKIN = {
     session: '',

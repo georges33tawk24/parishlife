@@ -212,15 +212,15 @@ export function CountingDemo({ L, Use }) {
             <i></i>
             <i></i>
             <i></i>
-            <span className="mono">parish-life.org / demo-parish</span>
+            <span className="mono">parish-life.org / your-parish</span>
           </div>
           <div className="shell">
             <div className="shell-rail">
               <div className="shell-parish">
                 <span className="mark">P</span>
                 <span>
-                  <b>{L('Demo Parish', 'الرعية التجريبية')}</b>
-                  <small>{L('Demo Town · Maronite', 'البلدة التجريبية · ماروني')}</small>
+                  <b>{L('Your parish', 'رعيتك')}</b>
+                  <small>{L('Your town · Maronite', 'بلدتك · ماروني')}</small>
                 </span>
               </div>
               <div className="navgroup">{L('Records', 'السجلات')}</div>
@@ -334,8 +334,8 @@ export function CountingDemo({ L, Use }) {
       <figcaption className="demo-note">
         <span>
           {L(
-            'Switch to ع above: the window mirrors, and the figures stay left to right.',
-            'بدّل إلى EN في الأعلى: تنعكس النافذة، وتبقى الأرقام من اليسار إلى اليمين.'
+            'The names and figures are examples. Switch to ع above: the window mirrors, and the figures stay left to right.',
+            'الأسماء والأرقام أمثلة. بدّل إلى EN في الأعلى: تنعكس النافذة، وتبقى الأرقام من اليسار إلى اليمين.'
           )}
         </span>
         {reduced ? null : (

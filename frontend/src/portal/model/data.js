@@ -36,17 +36,17 @@ export const resStatus = r => (r.status === 'pending' && resClash(r) ? 'conflict
 export const EVENTS = [];
 export const FEASTS = {};
 export const SERVICE = {
-  id: 's1',
-  title: 'Sunday Mass 10:30',
-  titleAr: 'قدّاس الأحد ١٠:٣٠',
-  date: '2026-10-04',
-  time: '10:30',
+  id: '',
+  title: '',
+  titleAr: '',
+  date: '',
+  time: '',
   venue: null,
   celebrant: null,
   coordinator: null,
-  language: 'Arabic & Syriac',
-  languageAr: 'عربي وسرياني',
-  status: 'ready',
+  language: '',
+  languageAr: '',
+  status: '',
   order: []
 };
 export const SERVICE_PLANS = [];
@@ -55,10 +55,10 @@ export const ANNIVERSARIES = [];
 export function anniversaryItems() {
   return [...ANNIVERSARIES].sort((a, b) => a.on.localeCompare(b.on));
 }
-export const ROTA = { date: '2026-10-04', service: 'Mass 10:30', serviceAr: 'قدّاس ١٠:٣٠', teams: [] };
+export const ROTA = { date: '', service: '', serviceAr: '', teams: [] };
 export const CHECKIN = {
-  session: 'Catechism — Sunday 09:15',
-  sessionAr: 'التعليم المسيحي — الأحد ٠٩:١٥',
+  session: '',
+  sessionAr: '',
   room: null,
   present: 0,
   expected: 0,
@@ -67,15 +67,7 @@ export const CHECKIN = {
   sessions: {}
 };
 export const REGISTRATIONS = [];
-export const BATCH = {
-  id: 'cs214',
-  ref: 'Counting session 214',
-  refAr: 'جلسة العدّ ٢١٤',
-  date: '2026-10-04',
-  status: 'open',
-  counters: [],
-  lines: []
-};
+export const BATCH = { id: '', ref: '', refAr: '', date: '', status: '', counters: [], lines: [] };
 export const FUNDS = [];
 export const EXPENSES = [];
 export const PLEDGES = [];
@@ -204,19 +196,11 @@ export const PREP_REQUIREMENTS = {
 };
 export const VOLUNTEERS = [];
 export const SIGNUP_SHEETS = [];
-export const REG_FORM = {
-  id: 'rg1',
-  title: 'Youth retreat — Annaya',
-  titleAr: 'خلوة الشبيبة — عنّايا',
-  fields: [],
-  fee: 35,
-  discounts: [],
-  installments: []
-};
+export const REG_FORM = { id: '', title: '', titleAr: '', fields: [], fee: 0, discounts: [], installments: [] };
 export const REGISTRANTS = [];
 export const REFUNDS = [];
 export const PICKUP = {};
-export const EVACUATION = { rooms: [], muster: 'Courtyard, by the gate', musterAr: 'الساحة، عند البوابة' };
+export const EVACUATION = { rooms: [], muster: '', musterAr: '' };
 export const AUTOMATIONS = [];
 export const CAMPAIGNS = [];
 export const RECURRING = [];
