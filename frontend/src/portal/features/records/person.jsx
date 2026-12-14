@@ -19,7 +19,9 @@ import {
   Avatar
 } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
-import { persist } from '../../model/persist.js';
+import { persist, reload } from '../../model/persist.js';
+import { keys as GROUP_KEYS, endMembership } from '../../model/modules/ministries.js';
+import { requestJoins } from '../parish-life/groups-dialogs.jsx';
 import { memberAction } from '../../model/member-data.js';
 import { kindLabel } from './records-shared.jsx';
 import { phoneShow } from '../../model/sacrament-requests.js';
@@ -955,10 +957,29 @@ function editPersonGroups(id) {
               </p>{' '}
               <p className="help">
                 {t(
-                  'This changes group rosters; earlier meeting attendance is preserved.',
-                  'تتغيّر لوائح المجموعات وتبقى سجلات الحضور السابقة محفوظة.'
+                  'Adding sends a join request on their behalf, which a priest then approves. Removing ends the membership; earlier meeting attendance is preserved.',
+                  'الإضافة تُرسل طلب انتساب باسمه يعتمده كاهن لاحقاً. والإزالة تُنهي العضوية وتبقى سجلات الحضور السابقة محفوظة.'
                 )}
               </p>
+              {added.length ? (
+                <C.Field
+                  label={t('Their instruction or consent (evidence)', 'تعليماتهم أو موافقتهم (إثبات)')}
+                  id="group-join-evidence"
+                  req={true}
+                />
+              ) : (
+                ''
+              )}
+              {removed.length ? (
+                <div className="formrow">
+                  <label className="label" htmlFor="group-end-reason">
+                    {t('Reason for removal (kept in the record)', 'سبب الإزالة (يُحفظ في السجل)')}
+                  </label>
+                  <textarea className="textarea" id="group-end-reason" rows="3" maxLength="2000" />
+                </div>
+              ) : (
+                ''
+              )}
             </>
           ),
           foot: (
@@ -972,39 +993,46 @@ function editPersonGroups(id) {
             </>
           ),
           onMount(confirm) {
-            confirm.querySelector('#group-confirm').addEventListener('click', async () => {
-              for (const g of added) {
-                const d = (GROUP_DETAIL[g.id] ||= {
-                  roster: [],
-                  assistant: null,
-                  roles: [],
-                  requests: [],
-                  meetings: [],
-                  posts: [],
-                  files: []
-                });
-                d.roster ||= [];
-                if (!d.roster.some(r => r.p === id))
-                  d.roster.push({
-                    p: id,
-                    role: 'Member',
-                    roleAr: 'عضو',
-                    joined: new Date().getFullYear().toString(),
-                    att: 0
-                  });
-                g.members = d.roster.length;
-              }
+            const button = confirm.querySelector('#group-confirm');
+            button.addEventListener('click', async () => {
+              /* each change is its own API call (join request, or a priest ending the membership); the screens then
+                 show what the API stored, and a failure says which group and why */
+              const evidence = confirm.querySelector('#group-join-evidence')?.value.trim() || '';
+              const reason = confirm.querySelector('#group-end-reason')?.value.trim() || '';
+              if (added.length && !evidence) return toast(t('Record the evidence', 'سجّل الإثبات'), '', 'warning');
+              if (removed.length && !is('priest'))
+                return toast(t('Only a priest ends a membership', 'الكاهن وحده ينهي العضوية'), '', 'warning');
+              if (removed.length && !reason) return toast(t('Give a reason', 'اذكر السبب'), '', 'warning');
+              button.disabled = true;
+              const failed = [];
               for (const g of removed) {
-                const d = GROUP_DETAIL[g.id];
-                if (d) {
-                  d.roster = d.roster.filter(r => r.p !== id);
-                  g.members = d.roster.length;
+                const row = GROUP_DETAIL[g.id]?.roster?.find(r => r.p === id);
+                try {
+                  await endMembership(g.id, row, reason);
+                } catch (error) {
+                  failed.push(`${t(g.name, g.ar)}: ${error.message}`);
                 }
               }
-              if (!(await persist())) return;
-              closeOverlays();
+              for (const g of removed) await reload(GROUP_KEYS, { ministryId: g.id }).catch(() => {});
+              if (added.length)
+                failed.push(
+                  ...(await requestJoins(
+                    [id],
+                    added.map(g => g.id),
+                    evidence
+                  ))
+                );
+              button.disabled = false;
               bus.refresh();
-              toast(t('Memberships saved', 'حُفظت العضويات'), '', 'success');
+              if (failed.length) return toast(t('Not done', 'لم يتم'), failed.join(' '), 'danger');
+              closeOverlays();
+              toast(
+                added.length
+                  ? t('Join requests created', 'أُنشئت طلبات الانتساب')
+                  : t('Memberships saved', 'حُفظت العضويات'),
+                added.length ? t('A priest approves each one.', 'يعتمد الكاهن كلّاً منها.') : '',
+                'success'
+              );
             });
           }
         });

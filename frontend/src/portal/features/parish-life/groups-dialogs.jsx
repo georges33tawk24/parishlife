@@ -104,6 +104,72 @@ export function memberAdd(gid = curGroup()) {
   });
 }
 
+/* Join requests from the register (person page, new-person form, people list): the same API call as "Add member"
+   on a group, with the recorded evidence; a priest then approves each one. Reloads those groups and returns what
+   failed, by group, so nothing is reported as added that the API did not store. */
+export async function requestJoins(personIds, groupIds, evidence) {
+  const failed = [];
+  for (const gid of groupIds) {
+    try {
+      await addMembers(gid, personIds, evidence);
+    } catch (error) {
+      const g = D.GROUPS.find(x => x.id === gid);
+      failed.push(`${g ? L(g.name, g.ar) : gid}: ${error.message}`);
+    }
+  }
+  for (const gid of groupIds) await reload(GROUP_KEYS, { ministryId: gid }).catch(() => {});
+  return failed;
+}
+
+/* "Add to group" for the people ticked in the register: records the evidence, then sends their join requests. */
+export function joinDrawer(personIds, gid) {
+  const g = D.GROUPS.find(x => x.id === gid);
+  if (!g) return;
+  openDrawer({
+    title: L('Add to group', 'إضافة إلى مجموعة'),
+    sub: `${L(g.name, g.ar)} · ${personIds.length}`,
+    body: (
+      <>
+        <p className="help">
+          {L(
+            'Each person gets a join request on their behalf; a priest then approves it.',
+            'يُقدَّم طلب انتساب باسم كل شخص، ثم يعتمده كاهن.'
+          )}
+        </p>
+        <C.Field
+          label={L('Their instruction or consent (evidence)', 'تعليماتهم أو موافقتهم (إثبات)')}
+          id="group-join-evidence"
+          req={true}
+        />
+      </>
+    ),
+    foot: (
+      <>
+        <button className="btn btn-secondary" data-close="">
+          {L('Cancel', 'إلغاء')}
+        </button>
+        <button className="btn btn-primary" id="group-join-send">
+          {L('Send join requests', 'إرسال طلبات الانتساب')}
+        </button>
+      </>
+    ),
+    onMount(el) {
+      const button = el.querySelector('#group-join-send');
+      button.addEventListener('click', async () => {
+        const evidence = val(el, '#group-join-evidence');
+        if (!evidence) return toast(L('Record the evidence', 'سجّل الإثبات'), '', 'warning');
+        button.disabled = true;
+        const failed = await requestJoins(personIds, [gid], evidence);
+        button.disabled = false;
+        if (failed.length) return toast(L('Not done', 'لم يتم'), failed.join(' '), 'danger');
+        closeOverlays();
+        refresh();
+        ok(L('Join requests created', 'أُنشئت طلبات الانتساب'), `${personIds.length} · ${L(g.name, g.ar)}`);
+      });
+    }
+  });
+}
+
 export function meetingNew(gid = curGroup()) {
   const detail = D.groupInfo(gid);
   const todayKey = todayIso();

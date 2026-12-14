@@ -50,6 +50,7 @@ import { inviteWithRole, unlinkAccount } from './invite-with-role.jsx';
 import { directoryConsents, exportPeople, previewExport } from '../../model/modules/people-workflows.js';
 import { printSheet } from '../../shared/print.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
+import { requestJoins } from '../parish-life/groups-dialogs.jsx';
 import { api, parishAPI, session, newOperationId } from '../../model/api.js';
 import * as D from '../../model/data.js';
 import {
@@ -1053,11 +1054,16 @@ export function newPersonDrawer() {
           </div>
           <span className="help">
             {t(
-              'Only existing groups can be assigned during registration.',
-              'يمكن الإسناد إلى المجموعات القائمة فقط عند التسجيل.'
+              'Each ticked group gets a join request on their behalf, which a priest then approves.',
+              'كل مجموعة محدّدة يُقدَّم إليها طلب انتساب باسمه، ثم يعتمده كاهن.'
             )}
           </span>
         </div>
+        <C.Field
+          label={t('Their instruction or consent to join (evidence)', 'تعليماتهم أو موافقتهم على الانتساب (إثبات)')}
+          id="group-join-evidence"
+          help={t('Needed only when a group is ticked.', 'مطلوب فقط عند تحديد مجموعة.')}
+        />
         <C.AvatarUpload k="new" />
         <div className="divider" />
         <h4 className="t-ui u-mb-12">{t('Consents', 'الموافقات')}</h4>
@@ -1096,6 +1102,12 @@ export function newPersonDrawer() {
           (!address.governorate || !address.district || !address.town)
         )
           return toast(t('Complete the address hierarchy', 'أكمل تسلسل العنوان'), '', 'warning');
+        const joinGroups = [...el.querySelectorAll('input[id^="newgroup-"]:checked')].map(input => input.id.slice(9));
+        const joinEvidence = el.querySelector('#group-join-evidence')?.value.trim() || '';
+        if (joinGroups.length && !joinEvidence) {
+          el.querySelector('#group-join-evidence')?.focus();
+          return toast(t('Record the evidence for the groups', 'سجّل إثبات الانتساب إلى المجموعات'), '', 'warning');
+        }
         saving = true;
         el.querySelectorAll('#person-save,#person-save-next').forEach(b => (b.disabled = true));
         const id = 'p' + Date.now().toString(36);
@@ -1131,29 +1143,6 @@ export function newPersonDrawer() {
           skills: [],
           dates: []
         };
-        el.querySelectorAll('input[id^="newgroup-"]:checked').forEach(input => {
-          const gid = input.id.slice(9),
-            g = GROUPS.find(x => x.id === gid);
-          const detail = (GROUP_DETAIL[gid] ||= {
-            roster: [],
-            assistant: null,
-            roles: [],
-            requests: [],
-            meetings: [],
-            posts: [],
-            files: []
-          });
-          detail.roster ||= [];
-          if (!detail.roster.some(r => r.p === id))
-            detail.roster.push({
-              p: id,
-              role: 'Member',
-              roleAr: 'عضو',
-              joined: new Date().getFullYear().toString(),
-              att: 0
-            });
-          if (g) g.members = detail.roster.length;
-        });
         if (PHOTOS.new) {
           // the photo chosen in the form goes to the new person once it exists
           const image = PHOTOS.new;
@@ -1172,8 +1161,18 @@ export function newPersonDrawer() {
           return;
         }
         D.PARISH.people = PEOPLE.length;
+        /* the person exists in the API now: the ticked groups get join requests under the API's id */
+        const joinFailed = joinGroups.length ? await requestJoins([createdId(id)], joinGroups, joinEvidence) : [];
         closeOverlays();
         toast(t('Parishioner saved', 'حُفظ المؤمن'), [names.lat, names.ar].filter(Boolean).join(' · '), 'success');
+        if (joinGroups.length && !joinFailed.length)
+          toast(
+            t('Join requests created', 'أُنشئت طلبات الانتساب'),
+            t('A priest approves each one.', 'يعتمد الكاهن كلّاً منها.'),
+            'success'
+          );
+        if (joinFailed.length)
+          toast(t('The join requests were not sent', 'لم تُرسَل طلبات الانتساب'), joinFailed.join(' '), 'danger');
         if (addNext) {
           bus.refresh();
           newPersonDrawer();

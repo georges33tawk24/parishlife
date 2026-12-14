@@ -15,6 +15,7 @@ import { savePhoto, removePhoto } from '../../model/modules/people.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
 import { nameOf, ok, refresh, val } from '../../shared/dialog-helpers.jsx';
 import { todayIso } from '../../../lib/dates.js';
+import { joinDrawer } from '../parish-life/groups-dialogs.jsx';
 import {
   BirthDateField,
   NameFields,
@@ -748,17 +749,13 @@ export function familyAdd(hid, pid) {
   });
 }
 
+/* "Add to group" in the register's bulk bar: pick the group, then the join requests go to the API (joinDrawer). */
 export function bulkGroup(anchor, ids) {
+  if (!ids.length) return toast(L('Tick the people to add first', 'حدّد الأشخاص أولاً'), '', 'warning');
+  if (!D.GROUPS.length) return toast(L('There are no groups yet', 'لا مجموعات بعد'), '', 'warning');
   openMenu(
     anchor,
-    D.GROUPS.slice(0, 6).map(g => ({
-      label: L(g.name, g.ar),
-      icon: 'groups',
-      fn: () => {
-        g.members += ids.length || 14;
-        ok(L('Added to the group', 'أُضيفوا إلى المجموعة'), `${ids.length || 14} · ${L(g.name, g.ar)}`);
-      }
-    })),
+    D.GROUPS.map(g => ({ label: L(g.name, g.ar), icon: 'groups', fn: () => joinDrawer(ids, g.id) })),
     { width: 250 }
   );
 }
