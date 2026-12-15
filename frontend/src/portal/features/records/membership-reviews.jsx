@@ -3,7 +3,7 @@
    more information, or declines. Connected to GET membership-requests and its decision route. */
 import { Fragment, useEffect, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { decideMembership, membershipQueue, searchPeople } from '../../model/modules/people-workflows.js';
 import { PageHead, openDrawer, closeOverlays, Paged, toast, ListSkeleton } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
@@ -58,7 +58,7 @@ function Decision({ row, done }) {
       });
       closeOverlays();
       toast(t('Decision saved', 'حُفظ القرار'), nameOf(r), 'success');
-      await hydrate();
+      await refreshParts('PEOPLE');
       done();
     } catch (err) {
       setError(err.message);

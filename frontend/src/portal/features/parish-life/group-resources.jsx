@@ -7,7 +7,7 @@ import { t } from '../../../lib/i18n.js';
 import { S, bus } from '../../model/store.js';
 import { openDrawer, openModal, closeOverlays, toast } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
-import { persist, hydrate } from '../../model/persist.js';
+import { persist, refreshParts } from '../../model/persist.js';
 import {
   approveFormation,
   lendItem,
@@ -163,7 +163,7 @@ async function run(fn, done) {
   } catch (error) {
     return toast(L('Not done', 'لم يتم'), error.message, 'danger');
   }
-  await hydrate();
+  await refreshParts('GROUPS');
   closeOverlays();
   bus.refresh();
   toast(done, '', 'success');

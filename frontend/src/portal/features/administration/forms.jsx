@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { fmtDate } from '../../../lib/i18n.js';
 import { S, bus } from '../../model/store.js';
 import { session } from '../../model/api.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { WORKFLOWS, RUNS, RUN_LOG } from '../../model/data.js';
 import { Icon, PageHead, Panel, Pill, Table, Empty, Stat, TabBar, Paged, openDrawer, toast } from '../../ui/ui.jsx';
 import { Select } from '../../ui/components.jsx';
@@ -63,7 +63,7 @@ const slug = (text, i) =>
   '_' +
   (i + 1);
 const reload = async () => {
-  await hydrate();
+  await refreshParts('FORM_FIELDS');
   bus.refresh();
 };
 const fail = title => e => toast(title, e.message, 'danger');

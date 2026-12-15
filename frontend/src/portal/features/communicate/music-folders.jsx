@@ -8,7 +8,7 @@ import { Icon, openDrawer, toast } from '../../ui/ui.jsx';
 import { S, bus, is } from '../../model/store.js';
 import { session } from '../../model/api.js';
 import { MUSIC_FOLDERS } from '../../model/data.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { saveMusicFolder, removeMusicFolder, setHymnFolders } from '../../model/modules/calendar.js';
 import { confirmAction } from '../../shared/dialogs.jsx';
 
@@ -22,7 +22,7 @@ const canOrganise = () =>
 
 /* After a change: read the library again so the counts, the list and every hymn's folders agree with the API. */
 const reload = async () => {
-  await hydrate();
+  await refreshParts('MUSIC');
   bus.refresh();
 };
 

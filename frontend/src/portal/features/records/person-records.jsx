@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { t, fmtDate } from '../../../lib/i18n.js';
 import { bus } from '../../model/store.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import {
   addRelationship,
   detail,
@@ -35,7 +35,7 @@ async function reloadPerson(id) {
   opened.set(id, Date.now());
   const first = await openPerson(id);
   unread.delete(id);
-  if (first) await hydrate();
+  if (first) await refreshParts('PERSON_EXTRA');
   bus.refresh();
 }
 

@@ -7,7 +7,7 @@ import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { download } from '../../shell/actions.jsx';
 import { ok, refresh, val } from '../../shared/dialog-helpers.jsx';
-import { hydrate, persist } from '../../model/persist.js';
+import { refreshParts, persist } from '../../model/persist.js';
 import { downloadSchedule, eventAction } from '../../model/modules/calendar.js';
 
 const L = (en, ar) => t(en, ar);
@@ -68,7 +68,7 @@ async function step(e, action, reason) {
   try {
     await eventAction(e, action, reason);
     closeOverlays();
-    await hydrate();
+    await refreshParts('EVENTS');
     refresh();
     ok(
       L(...DONE[action]),

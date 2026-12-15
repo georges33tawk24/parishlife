@@ -6,7 +6,7 @@
    changes the view model directly, so what is shown is always what the API stored. */
 import { t } from '../../../lib/i18n.js';
 import { bus } from '../../model/store.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { denied } from '../../model/modules/facilities.js';
 import { toast, openModal, closeOverlays } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
@@ -16,7 +16,7 @@ const L = (en, ar) => t(en, ar);
 
 /* Reload from the API and redraw. */
 export async function done(title, body = '') {
-  await hydrate();
+  await refreshParts('VENUES');
   bus.refresh();
   if (title) toast(title, body, 'success');
 }

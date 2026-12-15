@@ -4,7 +4,7 @@
    person in each parish (and that person's own corrections); a correction goes to POST
    parishes/{id}/profile-corrections, the existing office review. ProfileReviews is the office's queue. */
 import { useEffect, useState } from 'react';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { person } from '../../model/data.js';
 import { correctionQueue, reviewCorrection } from '../../model/modules/people-workflows.js';
 import { loadRecords, proposeCorrection } from '../../model/account.js';
@@ -183,7 +183,7 @@ function Decide({ row, done }) {
       );
       closeOverlays();
       toast(t('Review saved', 'حُفظت المراجعة'), '', 'success');
-      await hydrate();
+      await refreshParts('PEOPLE');
       done();
     } catch (err) {
       setError(err.message);

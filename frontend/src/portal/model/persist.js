@@ -218,6 +218,10 @@ async function catchUp() {
   if ((await reload(keys, undefined, true)) && behind === keys) behind = null;
 }
 
+/* After a workflow call (I-30): read again only the modules that own these collections, with the modules that need them,
+   not the whole parish (about 130 requests). One collection of a module reads that whole module again. */
+export const refreshParts = (...keys) => reload(keys);
+
 export async function reload(changed, scope, background = false) {
   const parish = session.parishes.find(p => p.id === session.parishId);
   const touched = MODULES.filter(m => m.keys.some(k => changed.includes(k)));

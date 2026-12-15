@@ -16,7 +16,7 @@ import { is } from '../../model/store.js';
 import { session } from '../../model/api.js';
 import { loadNames, nameOf } from '../../model/names.js';
 import { PEOPLE, person } from '../../model/data.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { trackingLink } from '../../model/guest-requests.js';
 import {
   getCase,
@@ -239,7 +239,7 @@ function RequestCase({ id, onChange }) {
       if (done) toast(done, '', 'success');
       setNote('');
       setRound(n => n + 1);
-      await hydrate();
+      await refreshParts('MEMBER_REQUESTS', 'SACRAMENTS');
       onChange?.();
       return result;
     } catch (error) {

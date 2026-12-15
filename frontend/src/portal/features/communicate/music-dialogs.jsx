@@ -3,7 +3,7 @@ import { t, fmtDate } from '../../../lib/i18n.js';
 import { Icon, toast, openDrawer, openModal, closeOverlays } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
-import { hydrate, persist } from '../../model/persist.js';
+import { refreshParts, persist } from '../../model/persist.js';
 import { restoreMusicVersion } from '../../model/modules/calendar.js';
 import { ok, refresh, val } from '../../shared/dialog-helpers.jsx';
 
@@ -231,7 +231,7 @@ export async function hymnRestore(mid, i) {
   if (!v) return;
   try {
     await restoreMusicVersion(mid, v[4]);
-    await hydrate();
+    await refreshParts('MUSIC');
     refresh();
     ok(L('Version restored', 'استُرجع الإصدار'), L(v[0], v[1]));
   } catch (error) {

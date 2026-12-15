@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../../../lib/i18n.js';
 import { session } from '../../model/api.js';
 import { bus } from '../../model/store.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { toast, ListSkeleton } from '../../ui/ui.jsx';
 import { act, getMessages, postMessage } from '../../model/modules/requests.js';
 import { fmtStamp } from '../../model/sacrament-requests.js';
@@ -26,7 +26,7 @@ export function Follow({ r }) {
     getMessages(r.id).then(setMessages, () => setMessages([]));
   }, [r.id, round]);
   const redraw = async () => {
-    await hydrate();
+    await refreshParts('MY_REQUESTS');
     if (session.user?.role === 'member') bus.renderAll();
     else bus.refresh();
   };

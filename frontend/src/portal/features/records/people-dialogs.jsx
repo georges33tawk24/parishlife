@@ -9,7 +9,7 @@ import { bus, me } from '../../model/store.js';
 import { toast, openDrawer, openModal, closeOverlays, Who, openMenu } from '../../ui/ui.jsx';
 import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
-import { persist, hydrate } from '../../model/persist.js';
+import { persist, refreshParts } from '../../model/persist.js';
 import { openPerson } from '../../model/modules/people-workflows.js';
 import { savePhoto, removePhoto } from '../../model/modules/people.js';
 import { readAddressCascade } from '../../ui/geography.jsx';
@@ -276,7 +276,7 @@ export async function personEdit(id) {
   if (!D.person(id)) return;
   /* the person's stored facts (town, occupation) are read before the form shows them */
   try {
-    if (await openPerson(id)) await hydrate();
+    if (await openPerson(id)) await refreshParts('PERSON_EXTRA');
   } catch {
     /* the form still opens with what is loaded */
   }

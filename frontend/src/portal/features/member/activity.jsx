@@ -19,7 +19,7 @@ const ask = async (op, values, done) => {
   try {
     await activityAction(op, values);
     await loadSession(); // the parishes and roles this account now has
-    await hydrate();
+    await hydrate(); // roles changed: every part may now show more or less, so the whole parish is read again
     bus.refresh();
     closeOverlays();
     if (done) toast(done, '', 'success');

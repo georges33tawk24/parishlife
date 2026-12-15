@@ -17,7 +17,7 @@ import * as C from '../../ui/components.jsx';
 import { need } from '../../shared/dialogs.jsx';
 import { printWeekDialog, priestScheduleDialog } from './schedules.jsx';
 import { EVENTS, EVENT_DETAIL, EVENT_TEMPLATES, FEASTS, PARISH, SERVICE_PLANS } from '../../model/data.js';
-import { hydrate, persist } from '../../model/persist.js';
+import { refreshParts, persist } from '../../model/persist.js';
 import { confirmAndPublish, defaultZone, wantRange } from '../../model/modules/calendar.js';
 import { act, draftRegistration, WINDOW_AFTER } from '../../model/modules/registrations.js';
 import { selectRegistration } from '../../model/event-workflows.js';
@@ -56,7 +56,7 @@ async function reload() {
   try {
     do {
       again = false;
-      await hydrate();
+      await refreshParts('EVENTS');
     } while (again);
   } finally {
     loading = false;
@@ -511,7 +511,7 @@ async function showEvents(created, publish) {
     if (refused) break;
     done++;
   }
-  await hydrate();
+  await refreshParts('EVENTS');
   bus.refresh();
   if (!refused)
     return toast(

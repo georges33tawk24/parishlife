@@ -29,7 +29,7 @@ import { archivePeople, personEdit } from './people-dialogs.jsx';
 import { cannotDelete } from '../../shared/dialogs.jsx';
 import { compose } from '../communicate/messaging-dialogs.jsx';
 import { download } from '../../shell/actions.jsx';
-import { persist, hydrate } from '../../model/persist.js';
+import { persist, refreshParts } from '../../model/persist.js';
 import { createdId, savePhoto } from '../../model/modules/people.js';
 import { MergeHistory, dupCompare } from './people-duplicates.jsx';
 import {
@@ -571,7 +571,7 @@ export function deleteGuard(p) {
         } catch (e) {
           return toast(t('The record was not deleted', 'لم يُحذف السجل'), e.message, 'danger');
         }
-        await hydrate().catch(() => {}); // read the register again: the record is gone there
+        await refreshParts('PEOPLE').catch(() => {}); // read the register again: the record is gone there
         if (S.route === 'person') go('people');
         else bus.refresh();
         toast(t('Record deleted', 'حُذف السجل'), p.lat, 'success');

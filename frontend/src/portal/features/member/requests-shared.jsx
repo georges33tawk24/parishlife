@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { paint } from '../../ui/html.js';
 import { t, isAr } from '../../../lib/i18n.js';
 import { session } from '../../model/api.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { Icon } from '../../ui/ui.jsx';
 import {
   kindName,
@@ -62,7 +62,7 @@ export const back = () => (
 );
 
 /* The requests come from ParishLife.Api with the rest of the parish. */
-export const reload = () => hydrate();
+export const reload = () => refreshParts('MEMBER_REQUESTS');
 
 export const yearsAhead = n => `${Number(todayKey().slice(0, 4)) + n}-12-31`;
 

@@ -12,7 +12,7 @@ import { t, fmtDate } from '../../../lib/i18n.js';
 import { toast, openModal, closeOverlays } from '../../ui/ui.jsx';
 import { bus } from '../../model/store.js';
 import { session } from '../../model/api.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import { fundReady } from '../../shared/record-editor.jsx';
 import * as D from '../../model/data.js';
 import * as F from '../../model/modules/finance.js';
@@ -27,7 +27,7 @@ async function run(button, work, done) {
   button.disabled = true;
   try {
     await work();
-    await hydrate();
+    await refreshParts('FUNDS');
     closeOverlays();
     bus.refresh();
     if (done) toast(done[0], done[1] || '', 'success');

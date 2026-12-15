@@ -120,7 +120,7 @@ function Form({ submit, run, children }) {
         try {
           await run(Object.fromEntries(new FormData(e.currentTarget)));
           closeOverlays();
-          await hydrate();
+          await hydrate(); // a merge moves sacraments, households, groups and requests to the kept record: every part is read again
           bus.refresh();
         } catch (err) {
           setError(err.message);

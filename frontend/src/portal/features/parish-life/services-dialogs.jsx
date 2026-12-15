@@ -10,7 +10,7 @@ import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { currentPlan, copyOrder, allPlans, normalizePlanOrder } from '../../model/planning.js';
 import { download } from '../../shell/actions.jsx';
-import { hydrate, persist } from '../../model/persist.js';
+import { refreshParts, persist } from '../../model/persist.js';
 import { parishAPI, newOperationId } from '../../model/api.js';
 import { toDict } from '../../model/modules/requests.js';
 import { planAction } from '../../model/modules/calendar.js';
@@ -420,7 +420,9 @@ async function runStep(plan, action, reason) {
     return error.message || L('That did not work.', 'لم تنجح العملية.');
   }
   closeOverlays();
-  await hydrate().catch(error => toast(L('The page could not reload', 'تعذّر تحديث الصفحة'), error.message, 'warning'));
+  await refreshParts('SERVICE_PLANS').catch(error =>
+    toast(L('The page could not reload', 'تعذّر تحديث الصفحة'), error.message, 'warning')
+  );
   refresh();
   ok(L('Plan updated', 'حُدّثت الخطة'));
   return '';
@@ -819,7 +821,7 @@ export function svcRequestNew(kind = 'Mass|قدّاس') {
           });
           closeOverlays();
           ok(L('Request recorded', 'سُجّل الطلب'), `${created.reference} · ${L(en, ar)}`);
-          await hydrate();
+          await refreshParts('MEMBER_REQUESTS');
           refresh();
         } catch (error) {
           button.disabled = false;

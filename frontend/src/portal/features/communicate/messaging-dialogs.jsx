@@ -14,7 +14,7 @@ import * as C from '../../ui/components.jsx';
 import * as D from '../../model/data.js';
 import { session } from '../../model/api.js';
 import { bus, S } from '../../model/store.js';
-import { hydrate } from '../../model/persist.js';
+import { refreshParts } from '../../model/persist.js';
 import {
   saveBroadcast,
   saveTemplate,
@@ -35,7 +35,7 @@ export const LANGUAGE_NAMES = { en: ['English', 'الإنكليزية'], ar: ['A
 
 /* After a workflow call: show what the API now holds. */
 export async function reload() {
-  await hydrate();
+  await refreshParts('MESSAGES');
   bus.refresh();
 }
 
