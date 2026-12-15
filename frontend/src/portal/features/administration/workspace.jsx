@@ -1170,7 +1170,7 @@ function Registration({ data, registerArchdiocese, registerParish }) {
       {operator ? (
         <Part
           title={L('Super admin', 'مشرف عام')}
-          body={L('Someone who can do anything, like Georges and Colin.', 'شخص يستطيع فعل أي شيء، مثل جورج وكولين.')}
+          body={L('Someone who can do anything, in every parish.', 'شخص يستطيع فعل أي شيء، في كل رعية.')}
           data-reg="superadmin"
         >
           {elsewhere(

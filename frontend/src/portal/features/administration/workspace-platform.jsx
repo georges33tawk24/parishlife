@@ -88,8 +88,8 @@ async function superAdmin(accountId, done) {
     sub: account.displayName || account.userName,
     intro: grant
       ? L(
-          'A super admin can do anything in ParishLife, in every parish, like Georges and Colin. They need the authenticator turned on in My account.',
-          'يستطيع المشرف العام فعل أي شيء في ParishLife وفي كل رعية، مثل جورج وكولين. يلزمه تفعيل المصادقة في حسابي.'
+          'A super admin can do anything in ParishLife, in every parish. They need the authenticator turned on in My account.',
+          'يستطيع المشرف العام فعل أي شيء في ParishLife وفي كل رعية. يلزمه تفعيل المصادقة في حسابي.'
         )
       : L(
           'They keep their account and everything they belong to, without the super admin powers.',
