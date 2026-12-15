@@ -5,7 +5,7 @@
 // year, pages revalidated, pages sent with a Content-Security-Policy); with no wwwroot (an API-only deployment) it adds nothing.
 // ContentSecurityPolicy builds the page policy, allowing each page's inline start-up script only by its SHA-256 hash, and form posts
 // to this origin plus the external sign-in providers' authorization origins (their redirect follows a same-origin form post), and Google's
-// map frame only when a map key is configured.
+// map frame (the keyless map address and the Maps Embed API; nothing else of Google's).
 // Before the static files, GET /public.html?parish=<id> and GET /sitemap.xml are generated (Middleware/PublicPages.cs), rate limited, and
 // scripts and styles go out as the build's precompressed copies when the browser accepts them (Middleware/PrecompressedAssets.cs).
 
@@ -25,7 +25,7 @@ public static partial class FrontendHostingExtensions
         var root = app.Environment.WebRootPath;
         if (string.IsNullOrEmpty(root) || !File.Exists(Path.Combine(root, "index.html")))
             return app;
-        var policy = ContentSecurityPolicy(root, app.Configuration.GetSection("GoogleMaps").Get<GoogleMapsOptions>()?.Enabled == true);
+        var policy = ContentSecurityPolicy(root);
         var publicPage = File.Exists(Path.Combine(root, "public.html")) ? File.ReadAllText(Path.Combine(root, "public.html")) : null;
         // Generated answers (a parish page's head, the sitemap) read storage, so unlike the static files they count against the per-address limit.
         app.MapWhen(context => IsGenerated(context.Request, publicPage is not null), generated =>
@@ -78,9 +78,9 @@ public static partial class FrontendHostingExtensions
     /// <summary>
     /// The pages' policy: scripts only from this origin, Cloudflare Turnstile and the exact inline start-up scripts of the published pages;
     /// fonts self-hosted under /assets/fonts (no Google Fonts host since the fonts moved here); images from anywhere over HTTPS (parish photos), data: and blob: (previews); no framing of the pages.
-    /// With a Google map key (maps), the pages may also frame Google's map and nothing else of Google's.
+    /// The pages may also frame Google's map, keyless (/maps, which Google redirects to /maps/embed) or with a key (/maps/embed/v1), and nothing else of Google's.
     /// </summary>
-    public static string ContentSecurityPolicy(string webRoot, bool maps = false)
+    public static string ContentSecurityPolicy(string webRoot)
     {
         var hashes = Directory.EnumerateFiles(webRoot, "*.html")
             .SelectMany(file => InlineScript().Matches(File.ReadAllText(file)).Select(match => match.Groups[1].Value))
@@ -103,7 +103,7 @@ public static partial class FrontendHostingExtensions
             "img-src 'self' data: blob: https:",
             "media-src 'self' blob:", // inbox voice notes and call video, fetched then played from memory
             $"connect-src 'self' {turnstile}",
-            maps ? $"frame-src {turnstile} https://www.google.com/maps/embed/" : $"frame-src {turnstile}",
+            $"frame-src {turnstile} https://www.google.com/maps https://www.google.com/maps/embed/",
             "worker-src 'self'",
             "manifest-src 'self'",
             "object-src 'none'",

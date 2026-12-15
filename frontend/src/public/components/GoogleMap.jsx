@@ -1,8 +1,10 @@
 /* A parish on Google's map, shown only when the visitor asks: nothing is fetched from Google before
-   "Show map" is pressed (privacy.html says so). Offered only when the parish recorded its coordinates
-   and the site has a Google Maps key; otherwise nothing is drawn and the page's plain "Open in Google
-   Maps" link, which is always there, does the job. The site's pages send no referrer to other sites;
-   this one frame sends the site's address (never the page's), because Google checks the key against it.
+   "Show map" is pressed (privacy.html says so). Offered whenever the parish recorded its coordinates.
+   With a Google Maps key the frame uses Google's documented Maps Embed API; without one (owner decision,
+   15 December 2026) it uses Google's older keyless map address (…/maps?q=…&output=embed), which Google
+   does not document and may stop serving, so the note under the frame points to the page's plain
+   "Open in Google Maps" link, which is always there. The site's pages send no referrer to other sites;
+   this one frame sends the site's address (never the page's), because Google checks a key against it.
    Main export: GoogleMap. */
 import { useEffect, useId, useState } from 'react';
 import { loadMapKey } from '../api-data.js';
@@ -26,10 +28,12 @@ export function GoogleMap({ L, lang, name, latitude, longitude }) {
       gone = true;
     };
   }, [at]);
-  if (!at || !key) return null;
-  const src =
-    'https://www.google.com/maps/embed/v1/place?' +
-    new URLSearchParams({ key, q: at, zoom: 16, language: lang === 'ar' ? 'ar' : 'en', region: 'LB' });
+  if (!at) return null;
+  const language = lang === 'ar' ? 'ar' : 'en';
+  const src = key
+    ? 'https://www.google.com/maps/embed/v1/place?' +
+      new URLSearchParams({ key, q: at, zoom: 16, language, region: 'LB' })
+    : 'https://www.google.com/maps?' + new URLSearchParams({ q: at, z: 16, hl: language, output: 'embed' });
   return (
     <div className="gmap">
       <div className="acts u-mt-12">

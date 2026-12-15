@@ -1,7 +1,8 @@
 /* Purpose: the Google map on a parish's public page (owner decision, OWNER-QUESTIONS 24), with Google answered locally.
    Main checks: nothing is asked of Google until "Show map" is pressed; then only Google's map frame opens, with the parish's recorded
    coordinates, the page's language and the site's address (never the page's) as referrer, in English and Arabic, on a phone and by
-   keyboard; no button without recorded coordinates or without a key, where the plain Google Maps link stays. */
+   keyboard; without a key, Google's keyless map address instead (owner decision, 15 December 2026); no button without recorded
+   coordinates, where the plain Google Maps link stays. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { client, manifest, settle, test, watch } from './support.mjs';
@@ -76,20 +77,34 @@ for (const [lang, show, hide, n] of [
     expect(state.problems, state.problems.join('\n')).toEqual([]);
   });
 
-test('without recorded coordinates or without a key only the plain link is there', async ({ browser }) => {
-  for (const [n, options] of [
-    [213, { at: [null, null] }],
-    [214, { key: false }]
+test('without a key the keyless Google map opens instead', async ({ browser }) => {
+  for (const [lang, show, n] of [
+    ['en', 'Show map', 214],
+    ['ar', 'أظهر الخريطة', 216]
   ]) {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
     const page = await context.newPage();
-    const { state, google } = await visit(page, n, options);
-    await expect(page.locator('#contact a[href^="https://www.google.com/maps/search/"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Show map' })).toHaveCount(0);
+    const { state, google } = await visit(page, n, { lang, key: false });
     expect(google).toEqual([]);
+    await page.getByRole('button', { name: show }).click();
+    await expect(page.frameLocator('.gmap iframe').getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    expect(google.length).toBe(1);
+    const [{ url, referer }] = google;
+    expect(url.origin + url.pathname).toBe('https://www.google.com/maps');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ q: '33.8547,35.8623', z: '16', hl: lang, output: 'embed' });
+    expect(referer).toBe(M.baseUrl + '/');
+    await expect(page.locator('#contact a[href^="https://www.google.com/maps/search/"]')).toBeVisible();
     expect(state.problems, state.problems.join('\n')).toEqual([]);
     await context.close();
   }
+});
+
+test('without recorded coordinates only the plain link is there', async ({ page }) => {
+  const { state, google } = await visit(page, 213, { at: [null, null] });
+  await expect(page.locator('#contact a[href^="https://www.google.com/maps/search/"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show map' })).toHaveCount(0);
+  expect(google).toEqual([]);
+  expect(state.problems, state.problems.join('\n')).toEqual([]);
 });
 
 /* Evidence for a person to look at, when asked for. */
