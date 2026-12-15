@@ -18,6 +18,8 @@
    conversations change, the list is read again, and the open thread reloads when it has a newer message,
    keeping a reply being typed. In Administration (no parish open) a super admin also has the super admins' own inbox
    (ADMIN_INBOX; owner, 11 December 2026): they write to another super admin as themselves, for no church.
+   A super admin also has Delete on an open chat (owner, 15 December 2026), after an "are you sure" question: the API
+   hides it from everyone in it and keeps it stored; nobody else sees the button, and the API refuses anyone else.
    A platform operator, who reaches every parish, sees the inbox of the parishes
    they belong to and of the parish open in the switcher, not of every parish.
 
@@ -40,6 +42,7 @@ import {
   startConversation,
   postMessage,
   archiveConversation,
+  deleteConversation,
   conversationOutcome,
   messageOutcome,
   reportMessage
@@ -62,6 +65,7 @@ import { PEOPLE } from '../../model/data.js';
 import { matches } from '../../../lib/i18n.js';
 import { PeopleSearch, selectedIds } from '../../shared/people-search.jsx';
 import { startCall } from './calls.jsx';
+import { confirmAction } from '../../shared/dialogs.jsx';
 
 /* what the list shows, kept while the visitor moves around the portal */
 const filters = { box: 'open', query: '', parish: '' };
@@ -70,8 +74,8 @@ const L = t;
 /* The inboxes shown: the super admins' own (in Administration, or when a link names it), then the account's own
    parishes, the one open in the switcher, and one a link names. */
 const adminName = () => L('ParishLife administration', 'إدارة ParishLife');
-const hasAdminInbox = (wanted = '') =>
-  session.accountUser?.role === 'super_admin' && (!session.parishId || wanted === ADMIN_INBOX);
+const superAdmin = () => session.accountUser?.role === 'super_admin';
+const hasAdminInbox = (wanted = '') => superAdmin() && (!session.parishId || wanted === ADMIN_INBOX);
 const inboxParishes = (wanted = '') => [
   ...(hasAdminInbox(wanted) ? [{ id: ADMIN_INBOX, name: adminName() }] : []),
   ...session.parishes.filter(p => p.own !== false || p.id === session.parishId || p.id === wanted)
@@ -768,7 +772,7 @@ const Smile = () => (
 /* A chat: every conversation with this person (or office), as one thread of bubbles by day (opening it marks it
    read), the ticks on one's own messages, voice notes, a reply box with a microphone, call buttons where the chat is
    with one person, and for each message the stored notice status or a way to report it. */
-function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
+function Conversation({ c, who, onChange, onBack, onArchive, onDelete, busy }) {
   const [list, setList] = useState(null),
     [error, setError] = useState(''),
     [reports, setReports] = useState([]),
@@ -1013,6 +1017,18 @@ function Conversation({ c, who, onChange, onBack, onArchive, busy }) {
             <Icon name="box" size={16} />
             <span className="mail-hide-sm">{c.archived ? L('Restore', 'استعادة') : L('Archive', 'أرشفة')}</span>
           </button>
+          {superAdmin() ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-dense"
+              data-action="delete"
+              disabled={busy}
+              onClick={onDelete}
+            >
+              <Icon name="trash" size={16} />
+              <span className="mail-hide-sm">{L('Delete', 'حذف')}</span>
+            </button>
+          ) : null}
         </div>
       </header>
       <div className="chat" ref={scroller} aria-live="polite">
@@ -1473,6 +1489,30 @@ export function InboxPage({ params = [] }) {
       setBusy('');
     }
   };
+  /* Super admins only (owner, 15 December 2026; the API checks it too): the chat, every conversation joined in it,
+     disappears for everyone in it. */
+  const remove = c =>
+    confirmAction({
+      title: L('Delete this chat?', 'حذف هذه المحادثة؟'),
+      body: L(
+        'Are you sure? This cannot be undone. The chat disappears for everyone in it.',
+        'هل أنت متأكد؟ لا يمكن التراجع عن ذلك. ستختفي المحادثة لدى كل من فيها.'
+      ),
+      cta: L('Delete', 'حذف'),
+      danger: true,
+      then: async () => {
+        setBusy(c.id);
+        try {
+          await Promise.all((c.ids || [c.id]).map(id => deleteConversation(c.parishId, id)));
+          toast(L('Chat deleted.', 'تم حذف المحادثة.'), '', 'success');
+          setOpen(null);
+        } catch (e) {
+          toast(e.message, '', 'danger');
+        }
+        setBusy('');
+        refresh();
+      }
+    });
   const folders = [
     ['open', L('Inbox', 'الوارد')],
     ['unread', L('Unread', 'غير المقروءة'), unread],
@@ -1641,6 +1681,7 @@ export function InboxPage({ params = [] }) {
                 await archive(current);
                 close();
               }}
+              onDelete={() => remove(current)}
             />
           ) : broadcast ? (
             <Broadcast key={broadcast.id} b={broadcast} onBack={close} />

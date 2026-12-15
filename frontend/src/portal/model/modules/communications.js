@@ -520,6 +520,10 @@ export const endCall = (id, reason) => api(`calls/${enc(id)}/end`, 'POST', { rea
 export const sendCandidates = (id, candidates) => api(`calls/${enc(id)}/candidates`, 'POST', { candidates });
 export const archiveConversation = (parishId, id, archived) =>
   api(`${base(parishId)}/inbox/${enc(id)}/archive?archived=${archived ? 'true' : 'false'}`, 'POST');
+/* A super admin deletes a chat (owner, 15 December 2026): the API hides it from everyone in it and keeps it stored;
+   it refuses anyone else, whatever the page shows. */
+export const deleteConversation = (parishId, id) =>
+  api(`${base(parishId)}/inbox/${enc(id)}/delete`, 'POST', { operationId: newOperationId() });
 export const conversationOutcome = (parishId, id) => api(`${base(parishId)}/inbox/${enc(id)}/notification-outcome`);
 export const messageOutcome = (parishId, conversationId, id) =>
   api(`${base(parishId)}/inbox/${enc(conversationId)}/messages/${enc(id)}/notification-outcome`);

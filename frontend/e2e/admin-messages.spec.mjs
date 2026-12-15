@@ -52,6 +52,19 @@ test('two super admins write to each other as themselves, in no church', async (
     await context.close();
   }
 
+  // a super admin deletes the chat (owner, 15 December 2026): asked first, then gone from the list and from the API
+  await page.locator('.mail-read [data-action="delete"]').click();
+  await expect(page.locator('.modal')).toContainText('This cannot be undone');
+  await page.screenshot({ path: 'test-results/look/admin-delete-confirm.png' });
+  await page.locator('#cf_go').click();
+  await expect(page.locator('.chat .bubble-body', { hasText: asked })).toHaveCount(0);
+  await expect(page.locator('.mail-row', { hasText: name })).toHaveCount(0);
+  const left = await page.evaluate(
+    async p => (await (await fetch(`/api/parishes/${p}/inbox`, { credentials: 'same-origin' })).json()).length,
+    'ad000000000040008000000000000001'
+  );
+  expect(left).toBe(0);
+
   // inside a church: that church's inbox alone
   await page.goto(M.baseUrl + '/index.html?parish=' + M.parishId + '#/inbox');
   await expect(page.locator('[data-compose]')).toBeVisible({ timeout: 30000 });

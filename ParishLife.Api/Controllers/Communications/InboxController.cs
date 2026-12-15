@@ -1,5 +1,5 @@
 // Purpose: exposes the caller's in-app notifications and preferences, and parish inbox conversations, over HTTP.
-// Main functions: Notifications, SetNotificationState, Preferences, SavePreferences, Start, Conversations, Messages, Post, PostVoice, Voice, PostAttachment, Attachment, Archive
+// Main functions: Notifications, SetNotificationState, Preferences, SavePreferences, Start, Conversations, Messages, Post, PostVoice, Voice, PostAttachment, Attachment, Archive, Delete (super admins only)
 // and source-specific notice outcomes.
 
 using Microsoft.AspNetCore.Authorization;
@@ -93,4 +93,9 @@ public class InboxController(NotificationService notifications, InboxService inb
     [HttpPost("api/parishes/{parishId:guid}/inbox/{conversationId:guid}/archive")]
     public async Task<ActionResult<ConversationDto>> Archive(Guid parishId, Guid conversationId, CancellationToken ct, bool archived = true)
         => Ok(await inbox.ArchiveAsync(Guard.Id(parishId), Guard.Id(conversationId), archived, ct));
+
+    // Super admins only (checked in InboxService, not just by a hidden button): the chat is hidden from everyone and kept in storage.
+    [HttpPost("api/parishes/{parishId:guid}/inbox/{conversationId:guid}/delete")]
+    public async Task<ActionResult<CommandResult>> Delete(Guid parishId, Guid conversationId, DeleteConversationDto request, CancellationToken ct)
+        => Ok(await inbox.DeleteAsync(Guard.Id(parishId), Guard.Id(conversationId), request, ct));
 }

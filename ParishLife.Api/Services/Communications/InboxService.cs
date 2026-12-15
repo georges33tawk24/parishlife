@@ -3,7 +3,7 @@
 // Main functions: StartAsync (office, or direct by account or by a person the office may read; a chat with the same people is reused, one chat
 // per person), ListAsync (also marks what this account's list showed: the delivered tick), MessagesAsync (marks read; the caller's own
 // messages carry Delivered/Read), PostAsync, PostVoiceAsync and VoiceAsync (voice notes, audio checked by content and stored privately, encrypted with the API key ring),
-// ArchiveAsync, NotificationOutcomeAsync, MessageNotificationOutcomeAsync and internal AccessibleAsync and RequireReachableAsync; helpers check participation or office
+// ArchiveAsync, DeleteAsync (a super admin only: hides the chat from everyone, keeps it stored), NotificationOutcomeAsync, MessageNotificationOutcomeAsync and internal AccessibleAsync and RequireReachableAsync; helpers check participation or office
 // capacity, keep per-participant read/archive state, stage required recipient notices with each message and push a live event (LiveHub). There is no searchable person directory,
 // and sent messages are final; notice dispatch happens independently after the source commit.
 
@@ -162,7 +162,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         var rows = await Task.WhenAll(ids.Select(async id =>
             (Id: id, Row: await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct), Member: await MemberAsync(parish, id, ct))));
         foreach (var (id, row, member) in rows)
-            if (row is not null
+            if (row is not null && row.Value.DeletedAt is null
                 && row.Value.ParticipantAccountIds.Contains(actor.AccountId, StringComparer.Ordinal)
                 && (row.Value.Kind != "Direct" || row.Value.CreatedBy != actor.AccountId || office))
             {
@@ -175,7 +175,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         if (office)
         {
             var more = (await records.CollectAsync<Conversation>(RecordScopes.Parish(parish), "conversation", ct, 2000, RecordConditions.Equal("kind", "Office")))
-                .Where(row => !listed.Contains(row.Value.Id)).ToList();
+                .Where(row => !listed.Contains(row.Value.Id) && row.Value.DeletedAt is null).ToList();
             var states = await Task.WhenAll(more.Select(row => MemberAsync(parish, row.Value.Id, ct)));
             for (var i = 0; i < more.Count; i++)
             {
@@ -405,10 +405,32 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         return await ProjectAsync(parish, item, ct);
     }
 
+    // Only a current super admin (signed in with the authenticator, as themself; never a recovery session) deletes a chat (owner, 15 December
+    // 2026). It is hidden from everyone in it and from the office, and a new message starts a new chat; the chat and its messages stay stored.
+    // The audit row names who deleted which chat and when (the operation carries only its id, never message text). Anyone else finds nothing.
+    public async Task<CommandResult> DeleteAsync(string parish, string id, DeleteConversationDto request, CancellationToken ct)
+    {
+        if (!await platform.IsOperatorAsync(ct))
+            throw DomainException.NotFound("conversation");
+        await proof.RequireMfaAsync(ct);
+        var op = actor.CreateOperation(request.OperationId, request, clock, "inbox-delete:v1:" + parish + ":" + id);
+        if (await records.ReplayAsync<CommandResult>(RecordScopes.Parish(parish), op, ct) is { } prior)
+            return prior;
+        var row = await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct);
+        if (row?.Value is not { } item || item.Id != id || item.ParishId != parish || item.DeletedAt is not null)
+            throw DomainException.NotFound("conversation");
+        item.DeletedAt = op.At;
+        item.DeletedBy = actor.AccountId;
+        var result = new CommandResult { Id = item.Id, Status = "Deleted" };
+        await records.CommitAsync(RecordScopes.Parish(parish), op, "inbox.delete", item.Id, [RecordChange.Replace(Key(item.Id), "conversation", item, row.Version)], result, ct);
+        await PushAsync(parish, item, "inbox", ct); // open lists and threads read again and find it gone
+        return result;
+    }
+
     internal async Task<Conversation> AccessibleAsync(string parish, string id, CancellationToken ct)
     {
         var item = (await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(id), ct) ?? throw DomainException.NotFound("conversation")).Value;
-        if (item.ParishId != parish)
+        if (item.ParishId != parish || item.DeletedAt is not null) // a deleted chat is gone for everyone
             throw DomainException.NotFound("conversation");
         if (parish == AdministrationInbox.Id) await RequireAdministrationAsync(ct);
         if (item.ParticipantAccountIds.Contains(actor.AccountId))
@@ -489,7 +511,7 @@ public class InboxService(IRecordTransactions records, IParishAccess access, Min
         Versioned<Conversation>? best = null;
         foreach (var member in await records.CollectAsync<ConversationMember>(RecordScopes.Parish(parish), "conversationMember", ct, 2000, RecordConditions.Equal("accountId", actor.AccountId)))
             if (await records.ReadAsync<Conversation>(RecordScopes.Parish(parish), Key(member.Value.ConversationId), ct) is { } row
-                && row.Value.ParishId == parish && row.Value.Kind == kind && wanted.SetEquals(row.Value.ParticipantAccountIds)
+                && row.Value.ParishId == parish && row.Value.DeletedAt is null && row.Value.Kind == kind && wanted.SetEquals(row.Value.ParticipantAccountIds)
                 && (best is null || row.Value.LastMessageAt > best.Value.LastMessageAt))
                 best = row;
         return best;

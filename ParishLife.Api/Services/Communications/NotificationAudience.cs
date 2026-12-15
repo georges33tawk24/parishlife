@@ -27,7 +27,7 @@ public class NotificationAudience(IRecordTransactions records, IParishRepository
         if (work.ParishId == AdministrationInbox.Id)
             return work.Audience == "InboxParticipant" && await proof.IsEligibleOperatorAsync(work.AccountId, ct)
                 && (await records.ReadAsync<Conversation>(RecordScopes.Parish(work.ParishId), "conversation:" + work.ResourceId, ct))?.Value is { } chat
-                && chat.Id == work.ResourceId && chat.Kind == AdministrationInbox.Kind && chat.ParticipantAccountIds.Contains(work.AccountId, StringComparer.Ordinal);
+                && chat.Id == work.ResourceId && chat.DeletedAt is null && chat.Kind == AdministrationInbox.Kind && chat.ParticipantAccountIds.Contains(work.AccountId, StringComparer.Ordinal);
         var root = await parishes.GetAsync(work.ParishId, ct);
         if (root is null || root.Value.Id != work.ParishId) return false;
         // Operating-status changes must reach the actual owner even while the parish is suspended or closed.
@@ -89,7 +89,7 @@ public class NotificationAudience(IRecordTransactions records, IParishRepository
             case "InboxParticipant":
             {
                 var source = (await records.ReadAsync<Conversation>(scope, "conversation:" + work.ResourceId, ct))?.Value;
-                if (source?.Id != work.ResourceId || source.ParishId != work.ParishId
+                if (source?.Id != work.ResourceId || source.ParishId != work.ParishId || source.DeletedAt is not null // a super admin deleted the chat
                     || !source.ParticipantAccountIds.Contains(work.AccountId, StringComparer.Ordinal)) return false;
                 return source.Kind == "Office" || source.Kind == "Direct"
                     && (source.CreatedBy != work.AccountId || await StaffAsync(root.Value, work.AccountId, Permissions.CommunicationsManage, null, ct));

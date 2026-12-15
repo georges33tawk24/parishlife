@@ -115,6 +115,8 @@ internal sealed class ScenarioAuthenticationHandler(IOptionsMonitor<Authenticati
         };
         if (Request.Headers["X-Scenario-Mfa"] == "true")
             claims.Add(new("amr", "mfa"));
+        if (Request.Headers["X-Scenario-Recovery"] == "true") // a restricted recovery session, as MFA recovery signs one in
+            claims.Add(new("amr", "recovery"));
         return Task.FromResult(AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
     }
 }

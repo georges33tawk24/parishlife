@@ -98,6 +98,7 @@ test('a conversation opens as the whole thread, a reply arrives without a reload
   await compose.locator('textarea[name="body"]').fill(asked);
   await compose.locator('button.btn-primary').click();
   await expect(page.locator('.chat .bubble-body', { hasText: asked })).toBeVisible();
+  await expect(page.locator('[data-action="delete"]')).toHaveCount(0); // only super admins may delete a chat
   // the member's one office chat in this parish, as the office will find it
   const conversation = await page.evaluate(
     async p =>
