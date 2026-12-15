@@ -1,6 +1,6 @@
 ---
 name: ParishLife
-description: Bilingual parish administration for Lebanon. Forest and warm white where the work is done; night, lapis and gilt where a parish meets the public.
+description: Bilingual parish administration for Lebanon. Forest and warm white where the work is done; a church photograph, a rounded sheet and one coral accent where a parish meets the public.
 colors:
   primary: "#233B32"
   primary-hover: "#172B23"
@@ -83,8 +83,8 @@ Tokens live in `frontend/src/styles/parishlife.css` (portal and product page) an
 Two worlds, one product. Choose by who is on the screen, not by which file is open.
 
 - **The office** (portal): forest, sage and warm white, set in Inter. The people using it have a job to finish, often a volunteer on an old monitor in poor light. The interface should disappear into the task: familiar patterns, consistent controls, density where it helps. Its identity lives in a few precise details: Marcellus page titles, the gold mark in the rail, a colour for each person.
-- **The public site** (design A3, agreed November 2026): a white page, wine headings in a serif, colour only on the small components (cards in rose, gold, sage and sky, one walnut panel), photographs for the hero and the request band, and few animations, for an older audience. Tokens and components are in `styles/a3.css`; each page's parts in `styles/a3-pages.css`; the shared React parts in `public/components/a3.jsx`, including the dropdown the site draws itself (`Select`).
-- **The sanctuary** (sign-in, product page): night, lapis and gilt, with Marcellus over Source Sans 3 and the stained-glass window. A visitor is arriving at a place, or deciding whether to trust one. These surfaces may have atmosphere. On the product page the app window keeps the office's colours, so it reads as the real product.
+- **The public side** ("Photo & sheet", chosen by the owner on 15 December 2026 from three mockups; it replaced design A3, which the owner called ugly and "square"): the public site, sign-in and sign-up, the product page and the legal pages. The church photograph fills the top of the page and a rounded sheet (40px corners, a small handle) slides up over its foot. Everything after is round: pill buttons and fields, circle icons and date badges, round story-style shortcuts, soft surfaces without borders. Inter set heavy (800, tight tracking) for headings, one coral accent (`#B8361A` light, `#FF7A59` dark), a floating glass header pill, a floating pill menu at the foot of a phone's screen, and a dark scheme that follows the device. No square boxes, no coloured tints, no dark slabs except the one rounded panel on the product page. Tokens and components are in `styles/a3.css` (the old A3 names such as `--wine` and `--walnut` remain as aliases); each page's parts in `styles/a3-pages.css`; sign-in in the last block of `styles/auth.css`; the product page in the last block of `styles/landing.css`; the legal pages carry the same tokens inline. The shared React parts are in `public/components/a3.jsx`, including the dropdown the site draws itself (`Select`).
+- On the product page the app window keeps the office's colours, so it reads as the real product.
 
 Parishes choose their own colours (`lib/theme.js`), so components use tokens, never the forest hex values.
 

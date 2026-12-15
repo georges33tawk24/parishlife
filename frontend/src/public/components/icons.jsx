@@ -1,6 +1,6 @@
 /* The public site's icons, drawn on a 24-unit grid. Icon is the set the request arches and the
    parish pages share (1.5 stroke); Glyph the thinner-cornered set of the homepage and the
-   calendar (1.6 stroke). */
+   calendar (1.6 stroke). RequestIcon is the icon of each kind of request, on the round request pills. */
 
 const ICONS = {
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
@@ -87,6 +87,24 @@ export function Icon({ name }) {
       {ICONS[name] || ICONS.church}
     </svg>
   );
+}
+
+/* The icon of each kind of request (the kinds of the homepage, a parish's page and the request form). */
+const REQUEST_ICONS = {
+  baptism: 'water',
+  communion: 'chalice',
+  confirmation: 'flame',
+  marriage: 'rings',
+  funeral: 'candle',
+  certificate: 'cert',
+  booking: 'hall',
+  appointment: 'clock',
+  ministry: 'church',
+  custom: 'message'
+};
+
+export function RequestIcon({ kind }) {
+  return <Icon name={REQUEST_ICONS[kind] || 'message'} />;
 }
 
 const GLYPHS = {

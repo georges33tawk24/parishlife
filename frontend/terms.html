@@ -8,7 +8,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0E1A31">
+  <meta name="theme-color" content="#FFFFFF">
   <title>ParishLife · Terms of use</title>
   <meta name="description" content="The terms of use of ParishLife: using the service, accounts and security, parish content, payments, reporting content, suspension and closing, and the law that applies.">
   <link rel="canonical" href="https://parish-life.org/terms.html">
@@ -16,24 +16,34 @@
   <link rel="apple-touch-icon" href="/assets/images/icons/apple-touch-icon.png">
   <script>(() => { const r = document.documentElement; try { const q = new URLSearchParams(location.search).get('lang'), l = q === 'ar' || q === 'en' ? q : localStorage.getItem('pl-lang') === 'ar' ? 'ar' : 'en'; r.lang = l; r.dir = l === 'ar' ? 'rtl' : 'ltr'; } catch {} })();</script>
   <style>
-    @font-face { font-family: "Source Sans 3"; src: url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+    /* The public site's look ("Photo & sheet", 15 December 2026): a floating pill header, heavy Inter headings, round links, dark with the device. */
+    @font-face { font-family: "Inter"; src: url("/assets/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     @font-face { font-family: "Noto Sans Arabic"; src: url("/assets/fonts/NotoSansArabic-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
     @font-face { font-family: "Noto Sans Arabic"; src: url("/assets/fonts/NotoSansArabic-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-    :root { color-scheme: light; --ink: #1C2433; --soft: #4A5568; --line: #E2DCD0; --navy: #0E1A31; --gold: #B8862F; --paper: #FBF8F2; }
+    :root { color-scheme: light; --ink: #141416; --soft: #5F5F67; --line: #E6E4E0; --bg: #FFFFFF; --surface: #F4F3F1; --accent: #B8361A; }
+    @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --ink: #F4F4F5; --soft: #A8A8B0; --line: #2C2D33; --bg: #111214; --surface: #1C1D21; --accent: #FF7A59; } }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 "Source Sans 3", "Noto Sans Arabic", system-ui, sans-serif; }
-    [lang="ar"] { font-family: "Noto Sans Arabic", system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 "Inter", "Noto Sans Arabic", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    [lang="ar"] { font-family: "Noto Sans Arabic", system-ui, sans-serif; line-height: 1.8; }
     html[lang="ar"] section[lang="en"], html:not([lang="ar"]) section[lang="ar"] { display: none; }
-    header { background: var(--navy); color: #F3EEE4; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    header a { color: #F3EEE4; text-decoration: none; font-weight: 600; }
-    main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
-    h1 { font-size: 1.9rem; margin: 0 0 4px; color: var(--navy); }
-    h2 { font-size: 1.2rem; margin: 28px 0 6px; color: var(--navy); }
+    header { position: sticky; top: 12px; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 920px; margin: 12px auto 0; padding: 6px 6px 6px 22px; border-radius: 999px; background: var(--surface); }
+    [dir="rtl"] header { padding: 6px 22px 6px 6px; }
+    header > a { color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.15rem; letter-spacing: -.03em; }
+    header span { display: flex; gap: 4px; font-size: 0; }
+    header span a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 20px 56px; }
+    h1 { margin: 0 0 6px; font-size: clamp(2.1rem, 6vw, 3rem); font-weight: 800; line-height: 1.05; letter-spacing: -.045em; }
+    h2 { margin: 36px 0 8px; font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em; }
+    [lang="ar"] h1, [lang="ar"] h2 { letter-spacing: 0; line-height: 1.4; }
     p, li { color: var(--ink); }
     ul { padding-inline-start: 22px; }
-    .meta { color: var(--soft); margin: 0 0 18px; }
-    footer { border-top: 1px solid var(--line); max-width: 760px; margin: 0 auto; padding: 18px 20px 40px; color: var(--soft); display: flex; gap: 18px; flex-wrap: wrap; }
-    a { color: #7A5A1E; }
+    li::marker { color: var(--accent); }
+    .meta { display: inline-block; margin: 6px 0 22px; padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--soft); font-size: .92rem; }
+    footer { display: flex; flex-wrap: wrap; gap: 8px; max-width: 920px; margin: 0 auto; padding: 28px 28px 40px; border-radius: 40px 40px 0 0; background: var(--surface); color: var(--soft); }
+    footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--bg); color: var(--ink); font-weight: 600; text-decoration: none; }
+    a { color: var(--accent); }
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+    @media (max-width: 640px) { header { margin: 10px 10px 0; top: 10px; } footer { padding: 24px 18px 36px; border-radius: 32px 32px 0 0; } }
   </style>
 </head>
 <body>

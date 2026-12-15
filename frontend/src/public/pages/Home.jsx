@@ -1,4 +1,4 @@
-/* The public homepage (design A3). Every line comes from the dashboard: the Homepage editor
+/* The public homepage (design "Photo & sheet", 15 December 2026: the photograph, then a rounded sheet). Every line comes from the dashboard: the Homepage editor
    (Administration → Homepage), each parish's Website content and public profile, and the events and
    announcements parishes publish. Empty sections say what a parish office can publish, rather than
    filling the page with placeholders.
@@ -14,6 +14,7 @@ import { HOME_DEFAULTS } from '../../lib/site-defaults.js';
 import { observanceOn, nearbyParishes } from '../api-data.js';
 import { useSite, Lines, noun, counted, digits, words, either, plain, clip, initialOf, still } from '../site.jsx';
 import { A3Icon, Select } from '../components/a3.jsx';
+import { RequestIcon } from '../components/icons.jsx';
 
 const isoDay = date =>
   [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
@@ -68,8 +69,8 @@ export function Home() {
   return (
     <div className="home">
       <Hero />
-      {on('times') ? <Times /> : null}
       <Tasks />
+      {on('times') ? <Times /> : null}
       {on('week') ? <Week /> : null}
       <Photos />
       {on('requests') ? <Requests open={open} onAsk={ask} /> : null}
@@ -124,9 +125,12 @@ function Hero() {
             {feast ? L(`Today: ${feast.en}`, `اليوم: ${feast.ar}`) : L(`Today is ${today}`, `اليوم ${today}`)}
           </p>
           <h1 className="h1" id="hero-title">
-            {words(c, site?.hero?.title, HOME_DEFAULTS.hero.title)}
+            {/* isolated, so a title written in the other script keeps its punctuation in place */}
+            <bdi>{words(c, site?.hero?.title, HOME_DEFAULTS.hero.title)}</bdi>
           </h1>
-          <p className="hl">{words(c, site?.hero?.subtitle, HOME_DEFAULTS.hero.subtitle)}</p>
+          <p className="hl">
+            <bdi>{words(c, site?.hero?.subtitle, HOME_DEFAULTS.hero.subtitle)}</bdi>
+          </p>
           <div className="acts">
             <a href="#directory" className="btn btn-red">
               {L('Find your parish', 'ابحث عن رعيتك')}
@@ -268,12 +272,12 @@ function Tasks() {
   ];
   return (
     <section className="wrap tasks-sec" aria-labelledby="tasks-title">
-      <h2 id="tasks-title" className="h2">
+      <h2 id="tasks-title" className="sr-only">
         {L('What would you like to do?', 'ماذا تودّ أن تفعل؟')}
       </h2>
-      <div className="tasks tints">
+      <div className="tasks">
         {tasks.map(([href, icon, t, d]) => (
-          <a key={href} className="task card" href={href}>
+          <a key={href} className="task" href={href}>
             <span className="roundel" aria-hidden="true">
               <A3Icon name={icon} />
             </span>
@@ -300,9 +304,9 @@ export function EventCard({ e, p = e.parish, hrefOf }) {
   return (
     <article className="card ev">
       <div className={'datebox' + (today ? ' today' : '')} aria-hidden="true">
-        <span>{today ? L('Today', 'اليوم') : new Intl.DateTimeFormat(loc(c), { weekday: 'long' }).format(d)}</span>
+        <span>{today ? L('Today', 'اليوم') : new Intl.DateTimeFormat(loc(c), { weekday: 'short' }).format(d)}</span>
         <b className="time">{digits(c, d.getDate())}</b>
-        <span>{new Intl.DateTimeFormat(loc(c), { month: 'long' }).format(d)}</span>
+        <span>{new Intl.DateTimeFormat(loc(c), { month: 'short' }).format(d)}</span>
       </div>
       <div className="ev-body">
         {e.t ? <span className="tm time">{c.clock(e.t)}</span> : null}
@@ -483,7 +487,7 @@ function Requests({ open, onAsk }) {
   if (!open.length) return null;
   const href = kind => (open.length === 1 ? c.requestURL(open[0].id, kind) : '#requests');
   return (
-    <section id="requests" className="votive dark img-votive" aria-labelledby="requests-title">
+    <section id="requests" className="votive" aria-labelledby="requests-title">
       <div className="votive-shade" aria-hidden="true"></div>
       <div className="wrap votive-inner">
         <h2 id="requests-title" className="votive-title">
@@ -498,6 +502,7 @@ function Requests({ open, onAsk }) {
         <nav aria-label={L('Kinds of request', 'أنواع الطلبات')} className="chips">
           {KINDS.map(([kind, en, ar]) => (
             <a key={kind} className="chip" href={href(kind)} data-request={kind} onClick={e => onAsk(kind, e)}>
+              <RequestIcon kind={kind} />
               {L(en, ar)}
             </a>
           ))}

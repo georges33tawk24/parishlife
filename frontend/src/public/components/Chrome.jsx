@@ -1,5 +1,6 @@
-/* The public site's header and footer (design A3): one white bar with the brand, the homepage's sections,
-   the language and Sign in (no text-size control: owner, 8 December 2026), a menu on narrow screens; a simple dark footer of links.
+/* The public site's header and footer (design "Photo & sheet", 15 December 2026): a floating glass pill with the
+   brand, the homepage's sections, the language and Sign in (no text-size control: owner, 8 December 2026), a menu
+   on narrow screens, and on phones a floating pill menu at the foot of the screen (BottomNav); a soft footer of links.
    Main exports: Header, Footer, BrandArch. */
 import { useEffect, useState } from 'react';
 import { A3Icon } from './a3.jsx';
@@ -36,6 +37,26 @@ function BrandArch() {
       <path d="M1 32.5h26" stroke="#7A1F2E" strokeWidth="2" />
       <circle cx="14" cy="20" r="3.4" fill="#C9962E" />
     </svg>
+  );
+}
+
+/* The phone's floating menu: home, find a parish, ask a parish, sign in. */
+function BottomNav({ T, L }) {
+  const items = [
+    ['public.html', 'church', L('Home', 'الرئيسية')],
+    ['public.html#directory', 'pin', T('directory')],
+    ['public.html#requests', 'mail', L('Ask', 'اطلب')],
+    ['index.html', 'person', T('signIn')]
+  ];
+  return (
+    <nav className="bottom-nav" aria-label={L('Quick links', 'روابط سريعة')}>
+      {items.map(([href, icon, label]) => (
+        <a key={href} href={href}>
+          <A3Icon name={icon} />
+          {label}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -123,7 +144,7 @@ export function Header({ L, lang, onToggleLang }) {
           </a>
         ))}
       </nav>
-      <div className="strip" aria-hidden="true"></div>
+      <BottomNav T={T} L={L} />
     </header>
   );
 }
@@ -132,8 +153,7 @@ export function Footer({ L, lang, onToggleLang }) {
   const T = key => L(...COPY[key]);
   const q = lang === 'ar' ? '?lang=ar' : '?lang=en';
   return (
-    <footer className="site-footer dark">
-      <div className="strip" aria-hidden="true"></div>
+    <footer className="site-footer">
       <div className="wrap footer-main">
         <a className="brand" href="public.html" translate="no">
           ParishLife

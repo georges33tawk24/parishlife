@@ -1,5 +1,5 @@
-/* Sign in and sign up: a church photograph beside a compact form, in the public site's A3 type
-   and colours (the A3 block at the end decides the look). Everything is scoped to .account-auth so the portal's own styles stay apart. */
+/* Sign in and sign up: a church photograph and a compact form on a rounded sheet, in the public site's
+   "Photo & sheet" look (the block near the end decides it). Everything is scoped to .account-auth so the portal's own styles stay apart. */
 @font-face{font-family:"Source Sans 3";src:url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2-variations"),url("/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"Amiri";src:url("/assets/fonts/amiri-arabic-700-normal.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
 
@@ -169,51 +169,72 @@
 @media(prefers-reduced-motion:reduce){.auth-quote,.account-auth.is-first *{animation:none!important}.auth-tabs-ink,.auth-submit,.auth-submit::after{transition:none!important}}
 @media(hover:none){.auth-provider:hover,.auth-submit:hover{transform:none}}
 
-/* ---------- A3 (owner, 28 November 2026: "same as the homepage") ----------
-   The public site's look: a white page under the gold strip, wine headings in the serif, a photograph of a church
-   interior beside the form, fields with a firm border and small corners, the crimson button, plain arrow pointers. */
-.account-auth{--ink:#221A14;--ink-2:#4A3E33;--wine:#7A1F2E;--crimson:#9E1B2C;--crimson-d:#7E1523;--gold:#C9A24D;--gold-cream:#F0D79B;--cream:#F6EAD7;
-  --field-line:#7D6F60;--hair:#E2D2B4;--mist:#FBF6EC;--lapis:#7A1F2E;--danger:#9E1B2C;--hand:pointer;
-  --a-display:"Source Serif 4",Georgia,"Times New Roman",serif;background:#FFFFFF;box-shadow:inset 0 4px 0 var(--gold);cursor:auto;accent-color:var(--wine)}
-[dir=rtl] .account-auth{--a-display:"Noto Sans Arabic","Source Sans 3",system-ui,sans-serif}
-.auth-art{background:#2A1A12 url("/assets/images/church-interior.webp") center 35%/cover no-repeat}
-.auth-art::before{content:"";position:absolute;inset:0 0 auto;z-index:2;height:4px;background:var(--gold)}
-.auth-shade{background:linear-gradient(0deg,rgb(20 12 8 / .9) 0%,rgb(20 12 8 / .45) 50%,rgb(20 12 8 / .2) 100%)}
+/* ---------- "Photo & sheet" (owner, 15 December 2026: the public site's new look) ----------
+   The church photograph, and the form on a rounded sheet laid over its edge (beside it on a computer, below it on a
+   phone); pill fields and buttons, the coral button, Inter, and a dark scheme that follows the device. */
+.account-auth{--ink:#141416;--ink-2:#5F5F67;--wine:#B8361A;--crimson:#B8361A;--crimson-d:#9C2C14;--on-accent:#FFFFFF;--gold:#F5B93B;--gold-cream:#FFD9A8;
+  --field-line:#8A8781;--hair:#E6E4E0;--mist:#F4F3F1;--sheet:#FFFFFF;--lapis:#B8361A;--danger:#B8361A;--hand:pointer;
+  --a-display:"Inter","Segoe UI",system-ui,sans-serif;--a-sans:"Inter","Segoe UI",system-ui,sans-serif;background:#141416;cursor:auto;accent-color:var(--wine);color-scheme:light}
+@media(prefers-color-scheme:dark){
+  .account-auth{--ink:#F4F4F5;--ink-2:#A8A8B0;--wine:#FF7A59;--crimson:#FF7A59;--crimson-d:#FF957A;--on-accent:#1A0A05;--field-line:#7A7B84;--hair:#2C2D33;--mist:#1C1D21;--sheet:#111214;--lapis:#FF7A59;--danger:#FF8F73;color-scheme:dark}
+}
+[dir=rtl] .account-auth{--a-display:"Noto Sans Arabic","Inter",system-ui,sans-serif;--a-sans:"Noto Sans Arabic","Inter",system-ui,sans-serif}
+.auth-art{background:#1A1210 url("/assets/images/church-interior.webp") center 35%/cover no-repeat}
+.auth-shade{background:linear-gradient(180deg,rgb(0 0 0 / .25) 0%,rgb(0 0 0 / .15) 40%,rgb(0 0 0 / .85) 100%)}
 .auth-quote{z-index:1}
-.auth-quote p{font-family:var(--a-display);font-weight:700;line-height:1.2}
-.auth-quote cite{color:var(--gold-cream)}
-.auth-brand span{font-family:var(--a-display);font-weight:700;color:var(--wine)}
-.auth-brand svg{color:var(--wine)}
-.auth-card h1{color:var(--wine);font-family:var(--a-display);font-weight:700;line-height:1.12}
+.auth-quote p{font-family:var(--a-display);font-weight:800;line-height:1.08;letter-spacing:-.035em}
+[dir=rtl] .auth-quote p{letter-spacing:0;line-height:1.4}
+.auth-quote cite{color:#FFFFFF;opacity:.85}
+/* the sheet: on a computer it overlaps the photograph with rounded corners on its photograph side */
+.auth-main{position:relative;z-index:1;margin-inline-start:-40px;border-start-start-radius:40px;border-end-start-radius:40px;background:var(--sheet);box-shadow:-20px 0 60px rgb(0 0 0 / .25)}
+.auth-brand span{font-family:var(--a-sans);font-size:21px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.auth-brand svg{color:var(--ink)}
+.auth-card h1{color:var(--ink);font-family:var(--a-display);font-weight:800;line-height:1.05;letter-spacing:-.04em}
+[dir=rtl] .auth-card h1{letter-spacing:0;line-height:1.35}
 .auth-lede{color:var(--ink-2)}
-.auth-lang{border:2px solid var(--hair);border-radius:6px;background:#FFFFFF;color:var(--ink)}
-.auth-lang:hover{border-color:var(--wine)}
-.auth-tabs{border-radius:8px;background:var(--cream)}
-.auth-tabs button{border-radius:6px;color:var(--ink-2)}
-.auth-tabs button[aria-pressed=true]{color:#FFFFFF}
-.auth-tabs-ink{border-radius:6px;background:var(--wine);box-shadow:none}
+.auth-lang{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--mist);color:var(--ink);font-weight:700}
+.auth-lang:hover{background:var(--hair)}
+.auth-tabs{border-radius:999px;background:var(--mist)}
+.auth-tabs button{border-radius:999px;color:var(--ink-2)}
+.auth-tabs button[aria-pressed=true]{color:var(--ink)}
+.auth-tabs-ink{border-radius:999px;background:var(--sheet);box-shadow:0 2px 10px rgb(0 0 0 / .14)}
 .af-label{color:var(--ink);font-weight:700}
-.af input,.af select{min-height:52px;border:2px solid var(--field-line);border-radius:6px;background-color:#FFFFFF;caret-color:var(--wine)}
-.af input:focus,.af select:focus{border-color:var(--wine);background-color:#FFFFFF;box-shadow:0 0 0 3px rgb(122 31 46 / .16)}
-.af-link,.af-forgot a{color:var(--wine);text-decoration-color:rgb(122 31 46 / .35)}
-.af-link:hover{text-decoration-color:var(--wine)}
-.af-forgot,.auth-error{border-radius:6px}
-.af-forgot{background:var(--mist);border:1px solid var(--hair)}
+.af input,.af select{min-height:54px;padding-inline:20px;border:1.5px solid var(--field-line);border-radius:999px;background-color:var(--sheet);color:var(--ink);caret-color:var(--wine)}
+.af input:focus,.af select:focus{border-color:var(--ink);background-color:var(--sheet);box-shadow:0 0 0 4px var(--mist)}
+.af input::placeholder{color:var(--ink-2)}
+.af-eye{inset-inline-end:8px;width:40px;height:40px}
+.af-eye:hover,.af-eye[aria-pressed=true]{color:var(--ink);background:var(--mist)}
+.af-link,.af-forgot a{color:var(--wine);text-decoration-color:currentColor}
+.af-forgot,.auth-error{border-radius:22px}
+.af-forgot{background:var(--mist);border:0;color:var(--ink-2)}
+.auth-error{background:var(--mist);color:var(--danger)}
 .af-check input{accent-color:var(--wine)}
-.af-rules li.is-met svg{background:#2F5A2A;border-color:#2F5A2A}
-.auth-submit,.auth-submit:hover{border-radius:6px;background:var(--crimson);color:#FFFFFF;text-shadow:none;box-shadow:none}
+.af-rules svg{border-color:var(--field-line)}
+.af-rules li.is-met svg{background:#2F7A55;border-color:#2F7A55}
+.auth-age-ask{border:0;border-radius:24px;background:var(--mist)}
+.auth-submit,.auth-submit:hover{min-height:56px;border-radius:999px;background:var(--crimson);color:var(--on-accent);text-shadow:none;box-shadow:none}
 .auth-submit:hover{background:var(--crimson-d);transform:none}
 .auth-submit::after{display:none}
-.auth-submit:active{box-shadow:none;filter:brightness(.95)}
-.auth-provider{min-height:52px;border:2px solid var(--wine);border-radius:6px;color:var(--wine)}
-.auth-provider svg{color:var(--wine)}
-.auth-provider:hover{border-color:var(--wine);background:var(--mist);transform:none}
-.auth-back{color:var(--wine);text-decoration-color:rgb(122 31 46 / .35)}
-.auth-back:hover{text-decoration-color:var(--wine)}
+.auth-submit:active{box-shadow:none;transform:scale(.98)}
+.auth-or::before,.auth-or::after{background:var(--hair)}
+.auth-provider{min-height:54px;border:0;border-radius:999px;background:var(--mist);color:var(--ink)}
+.auth-provider svg{color:var(--ink)}
+.auth-provider:hover{border-color:transparent;background:var(--hair);transform:none}
+.auth-back{color:var(--ink);text-decoration-color:var(--field-line)}
+.auth-back:hover{text-decoration-color:var(--ink)}
+.auth-note{border:0;border-radius:22px;background:var(--mist)}
 .account-auth :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.account-auth ::selection{background:rgb(201 162 77 / .32)}
+.account-auth ::selection{background:rgb(224 72 42 / .22)}
 @media(pointer:fine){.account-auth{cursor:auto}}
-@media(max-width:900px){.auth-art{background-position:center 40%}.auth-art::after{display:none}}
+/* phones and tablets: the photograph on top, the sheet slides up over its foot with a small handle */
+@media(max-width:900px){
+  .auth-art{height:230px;background-position:center 40%}
+  .auth-art::after{display:none}
+  .auth-quote{bottom:52px}
+  .auth-quote p{font-size:26px}
+  .auth-main{margin-inline-start:0;margin-top:-36px;border-radius:36px 36px 0 0;box-shadow:none;padding-top:30px}
+  .auth-main::before{content:"";position:absolute;top:12px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:9px;background:var(--hair)}
+}
 .af-forgot-row{flex-wrap:wrap;gap:10px 20px}
 /* room under the sign-in buttons: the provider note, the way back, and the terms each stand apart (owner, 29 November 2026) */
 .auth-providers ~ .af-help, .auth-age-ask ~ .af-help{margin-top:12px}

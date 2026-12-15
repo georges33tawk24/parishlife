@@ -1,7 +1,7 @@
-/* A parish's public page (design A3): its photograph with the next Mass beside the name, a bar of what is
-   on the page, then About (its words, four coloured facts, its clergy), Mass times on a walnut panel,
-   Events, Ministries, a candlelit band of requests, News beside its photographs, Visit, and the parishes
-   nearby. A section the parish has not published stays out rather than fill the page with placeholders.
+/* A parish's public page (design "Photo & sheet", 15 December 2026): its photograph with the next Mass beside
+   the name and the rounded sheet over its foot, a row of pills for what is on the page, then About (its words,
+   its facts, its clergy), Mass times, Events, Ministries, the kinds of request as round-icon pills, News beside
+   its photographs, Visit, and the parishes nearby. A section the parish has not published stays out rather than fill the page with placeholders.
    Main parts: ParishPage, Hero, OnPage, About, Times, Events, Ministries, Requests, NewsAndPhotos,
    Lightbox, Visit, Nearby. */
 import { useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { beirutNow as beirut } from '../components/ParishCalendar.jsx';
 import { safeRichText } from '../../lib/rich-text.js';
 import { useSite, Lines, Paragraphs, digits } from '../site.jsx';
 import { A3Icon, Crumbs } from '../components/a3.jsx';
+import { RequestIcon } from '../components/icons.jsx';
 import { GoogleMap } from '../components/GoogleMap.jsx';
 import { EventCard, ParishMark } from './Home.jsx';
 import { Bring, CopyButton, TIME, abroad, directionsURL, evLink, facts, loc, title } from './parish-parts.jsx';
@@ -588,7 +589,7 @@ function Requests({ p, f }) {
   const c = useSite(),
     { L } = c;
   return (
-    <section className="votive dark img-votive" id="sacraments" aria-labelledby="ask-title">
+    <section className="votive" id="sacraments" aria-labelledby="ask-title">
       <div className="votive-shade" aria-hidden="true"></div>
       <div className="wrap votive-inner">
         <h2 id="ask-title" className="votive-title">
@@ -607,6 +608,7 @@ function Requests({ p, f }) {
         <nav aria-label={L('Kinds of request', 'أنواع الطلبات')} className="chips">
           {KINDS.map(([kind, en, ar]) => (
             <a key={kind} className="chip" href={c.requestURL(p.id, kind)}>
+              <RequestIcon kind={kind} />
               {L(en, ar)}
             </a>
           ))}
