@@ -5,8 +5,9 @@
    column, super admins first on a light green row, the verification and authenticator with their dates, the reference kept, and a
    red Suspend button at the end of the row. Reasons are optional and a suspension asks "Are you sure…?" first.
    Every list read is audited by the API. Suspending an account keeps all its records; it ends the account's sessions and stops
-   sign-in until it is reinstated. Operator accounts, and your own, are not suspended, closed or deleted here. A verified account is never
-   deleted: it is closed, by the person in My account or by a super admin here (owner, 10 December 2026).
+   sign-in until it is reinstated. Operator accounts, and your own, are not suspended or deleted here. Each row offers only Suspend (or
+   Reinstate) and Delete (owner, 15 December 2026: "a user can either be suspend or delete"). Delete removes an account that never verified;
+   a verified one is closed for good through the API's closure (signed out, name, email and private notes erased), shown as Deleted.
    Main members: Platform (the tab), accountStatus (the suspend/reinstate form, also used by the people list), superAdmin,
    closeAccount, deleteAccount and PlatformAccounts. */
 import { useState } from 'react';
@@ -23,7 +24,7 @@ const ACCOUNT_STATUS = {
   Active: [L('Active', 'فعّال'), 'success'],
   Suspended: [L('Suspended', 'معلّق'), 'danger'],
   Pending: [L('Registration not finished', 'التسجيل غير مكتمل'), 'warning'],
-  Closed: [L('Closed', 'مغلق'), '']
+  Closed: [L('Deleted', 'محذوف'), '']
 };
 
 const Loading = ({ state }) =>
@@ -70,7 +71,7 @@ export async function accountStatus(accountId, done) {
           : Promise.reject(
               new Error(
                 account.status === 'Closed'
-                  ? L('This account is closed for good.', 'هذا الحساب مغلق نهائياً.')
+                  ? L('This account was deleted for good.', 'حُذف هذا الحساب نهائياً.')
                   : L('This account has not finished registering.', 'لم يُكمل هذا الحساب التسجيل.')
               )
             ),
@@ -102,26 +103,26 @@ async function superAdmin(accountId, done) {
   });
 }
 
-/* Close a verified account for good, as its owner could in My account. The API refuses one that still holds a church, a ministry
+/* Delete a verified account for good (the API's closure), as its owner could in My account. The API refuses one that still holds a church, a ministry
    or an appointment, and says which. */
 async function closeAccount(accountId, done) {
   const { value: account, version } = await A.platformAccount(accountId);
   openForm({
-    title: L('Close the account', 'إغلاق الحساب'),
+    title: L('Delete the account', 'حذف الحساب'),
     sub: account.displayName || account.userName,
     intro: L(
-      'Closing is for good: they are signed out, can no longer sign in, and their name, email and private notes are erased. What parishes recorded about them stays with those parishes. To stop sign-in for a while, suspend instead.',
-      'الإغلاق نهائي: يُسجَّل خروج صاحب الحساب ولا يمكنه الدخول بعدها، ويُمحى اسمه وبريده وملاحظاته الخاصة. ويبقى عند الرعايا ما سجّلته عنه. لوقف الدخول مؤقتاً، علّق الحساب بدلاً من ذلك.'
+      'Deleting is for good and cannot be undone: they are signed out, can no longer sign in, and their name, email and private notes are erased. What parishes recorded about them stays with those parishes. To stop sign-in for a while, suspend instead.',
+      'الحذف نهائي ولا يمكن التراجع عنه: يُسجَّل خروج صاحب الحساب ولا يمكنه الدخول بعدها، ويُمحى اسمه وبريده وملاحظاته الخاصة. ويبقى عند الرعايا ما سجّلته عنه. لوقف الدخول مؤقتاً، علّق الحساب بدلاً من ذلك.'
     ),
     fields: [reasonField, ...proofFields()],
-    label: L('Close the account', 'إغلاق الحساب'),
-    saved: L('Account closed', 'أُغلق الحساب'),
+    label: L('Delete the account', 'حذف الحساب'),
+    saved: L('Account deleted', 'حُذف الحساب'),
     confirm: () => ({
       question: L(
-        'Are you sure you want to close this account? This cannot be undone.',
-        'هل أنت متأكد أنك تريد إغلاق هذا الحساب؟ لا يمكن التراجع عن ذلك.'
+        'Are you sure you want to delete this account? This cannot be undone.',
+        'هل أنت متأكد أنك تريد حذف هذا الحساب؟ لا يمكن التراجع عن ذلك.'
       ),
-      yes: L('Yes, close it', 'نعم، أغلقه')
+      yes: L('Yes, delete it', 'نعم، احذفه')
     }),
     save: v =>
       A.closeAccount(accountId, version, v.reason, {
@@ -162,7 +163,7 @@ const ACTIONS = {
   RemovedSuperAdmin: ['Super admin removed', 'أُزيل المشرف العام'],
   Suspended: ['Suspended', 'عُلّق'],
   Reinstated: ['Reinstated', 'أُعيد تفعيله'],
-  Closed: ['Closed', 'أُغلق'],
+  Closed: ['Deleted', 'حُذف'],
   Deleted: ['Deleted', 'حُذف']
 };
 
@@ -294,22 +295,13 @@ function PlatformAccounts() {
                         : L('Make super admin', 'تعيين مشرفاً عاماً')}
                     </button>
                   ) : null}
-                  {deletable ? (
+                  {deletable || closable ? (
                     <button
                       className="btn btn-danger btn-dense"
                       data-account-delete={a.accountId}
-                      onClick={() => deleteAccount(a.accountId, state.reload).catch(fail)}
+                      onClick={() => (closable ? closeAccount : deleteAccount)(a.accountId, state.reload).catch(fail)}
                     >
                       {L('Delete', 'حذف')}
-                    </button>
-                  ) : null}
-                  {closable ? (
-                    <button
-                      className="btn btn-secondary btn-dense"
-                      data-account-close={a.accountId}
-                      onClick={() => closeAccount(a.accountId, state.reload).catch(fail)}
-                    >
-                      {L('Close', 'إغلاق')}
                     </button>
                   ) : null}
                   {changeable ? (
@@ -329,8 +321,8 @@ function PlatformAccounts() {
       ) : null}
       <p className="help acct-note">
         {L(
-          'Only an account that never verified its email can be deleted. A verified account is suspended (for a while) or closed (for good).',
-          'لا يُحذف إلا حساب لم يوثّق بريده قط. أما الحساب الموثّق فيُعلَّق (مؤقتاً) أو يُغلق (نهائياً).'
+          'Suspend stops sign-in for a while; Reinstate undoes it. Delete is for good and cannot be undone.',
+          'التعليق يوقف الدخول مؤقتاً، وإعادة التفعيل تلغيه. أما الحذف فنهائي ولا يمكن التراجع عنه.'
         )}
       </p>
     </Section>

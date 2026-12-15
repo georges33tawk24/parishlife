@@ -67,12 +67,12 @@ test('a super admin finds people by typing, and the bell in Administration shows
   await page.screenshot({ path: 'test-results/look/organizations.png' });
 
   await page.evaluate(() => (location.hash = '#/workspace/platform'));
-  await page.locator(`[data-account-close="${M.accounts.visitor.id}"]`).click();
+  await page.locator(`[data-account-delete="${M.accounts.visitor.id}"]`).click();
   const form = page.locator('form', { has: page.locator('[name="currentCode"]') });
   await form.locator('[name="currentPassword"]').fill('not-the-password');
   await form.locator('[name="currentCode"]').fill('000000');
   await page.screenshot({ path: 'test-results/look/close.png' });
-  await form.getByRole('button', { name: 'Close the account' }).click();
+  await form.getByRole('button', { name: 'Delete the account' }).click();
   await expect(form.locator('[data-confirm-question]')).toContainText('cannot be undone');
   await page.keyboard.press('Escape');
   await settle(page, state);
