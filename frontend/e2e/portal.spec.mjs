@@ -166,6 +166,24 @@ test('Google sign-up: a double press posts once and reaches Google', async ({ pa
   expect(posts).toHaveLength(1);
 });
 
+/* "Last used" (lib/last-signin.js): the way this device signed in last time is tagged on its button, kept on this device
+   only, and a password sign-in that really entered the portal becomes the new last used (owner, 16 December 2026). */
+test('the sign-in screen tags the way this device last signed in', async ({ page }) => {
+  await client(page, 42);
+  const state = watch(page);
+  await page.addInitScript(() => localStorage.setItem('pl-lang', 'en'));
+  await page.goto(M.baseUrl + '/index.html');
+  await page.evaluate(() => localStorage.setItem('pl-last-signin', 'google'));
+  await page.reload();
+  const googleButton = page.locator('[data-external="google"]');
+  await expect(googleButton.locator('[data-last-used]')).toHaveText('Last used');
+  await expect(googleButton).toHaveAccessibleName('Sign in with Google (last used)');
+  await expect(page.locator('[data-last-used]')).toHaveCount(1);
+  await signIn(page, state, M.accounts.visitor, M.totpSecret, M.password, M.turnstile);
+  expect(await page.evaluate(() => localStorage.getItem('pl-last-signin'))).toBe('password');
+  expect(state.problems, state.problems.join('\n')).toEqual([]);
+});
+
 /* A failed check on that form post comes back to the sign-in screen with a plain message, not a JSON page. */
 test('a failed check on a provider form post shows the sign-in screen with a message', async ({ page }) => {
   await client(page, 41);

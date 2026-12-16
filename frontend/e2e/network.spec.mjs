@@ -66,6 +66,8 @@ test('a wrong password gets a plain message and the form keeps what was typed', 
   if (M.turnstile) await turnstileToken(page);
   await page.locator('button.auth-submit').click();
   await expect(page.locator('[data-error]')).toHaveText(/password do not match/);
+  // an account made with Google or Microsoft has no password here; the message says so without saying whether it exists
+  await expect(page.locator('[data-error]')).toContainText('If you joined with Google or Microsoft');
   await expect(page.locator('input[name="username"]')).toHaveValue(M.accounts.visitor.username);
   await expect(page.locator('button.auth-submit')).toBeEnabled();
 });

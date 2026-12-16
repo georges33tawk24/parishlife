@@ -5,7 +5,9 @@
    provider (GET auth/capabilities). Passkeys, email codes and external providers appear only when the
    capabilities report them. With a delivery provider, a forgotten password is reset here with an emailed code
    (plus the authenticator code for an account that has one); nobody is signed in by it. Signing up, by form or
-   with a provider, needs the "13 or older" box (owner decision, 21 November 2026). */
+   with a provider, needs the "13 or older" box (owner decision, 21 November 2026).
+   The way this device last signed in (passkey, Google or Microsoft) carries a "Last used" tag, and a refused password
+   reminds the person that an account made with Google or Microsoft has no password here (owner, 16 December 2026). */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { signIn, completeTwoFactor, register, requestPasswordReset, confirmPasswordReset } from '../model/api.js';
 import { t, isAr } from '../../lib/i18n.js';
@@ -23,6 +25,7 @@ import {
   postToProvider
 } from '../model/account.js';
 import { mountTurnstile } from '../../lib/turnstile.js';
+import { tryingSignIn, lastSignIn } from '../../lib/last-signin.js';
 
 /* What a provider round trip that did not sign anyone in came back with (ExternalSignInController.Complete). */
 export const externalMessage = status =>
@@ -182,6 +185,13 @@ export function Auth({ enter, error = '', onLanguage }) {
   const [first] = useState(() => !state.shown);
   const [alert, setAlert] = useState(error);
   const [busy, setBusy] = useState({ submit: false, passkey: false, code: false, provider: false });
+  const [last] = useState(lastSignIn); // how this device signed in last time, read once (lib/last-signin.js)
+  const lastTag = (
+    <span className="auth-last" data-last-used aria-hidden="true">
+      {t('Last used', 'آخر استخدام')}
+    </span>
+  );
+  const lastSaid = method => (last === method ? t(' (last used)', ' (آخر استخدام)') : '');
   const [forgot, setForgot] = useState(false);
   const [challenge, setChallenge] = useState(null); // set when the API asks for an authenticator code
   const [verify, setVerify] = useState(null); // set while confirming an email with a code
@@ -318,6 +328,7 @@ export function Auth({ enter, error = '', onLanguage }) {
     if (pending()) return setAlert(notChecked());
     setAlert('');
     setBusy({ ...busy, passkey: true });
+    tryingSignIn('passkey');
     try {
       const result = await signInWithPasskey(check.current?.token);
       check.current?.reset(); // spent, whatever comes next
@@ -349,6 +360,7 @@ export function Auth({ enter, error = '', onLanguage }) {
     if (pending()) return setAlert(notChecked());
     setAlert('');
     setBusy(b => ({ ...b, provider: true }));
+    tryingSignIn(provider);
     try {
       await postToProvider(up ? externalSignUpPath(provider) : externalSignInPath(provider), [
         ...(check.current?.token ? [['turnstileToken', check.current.token]] : []),
@@ -550,7 +562,18 @@ export function Auth({ enter, error = '', onLanguage }) {
           return setBusy({ ...busy, submit: false });
         }
         if (pending()) throw new Error(notChecked());
-        const result = await signIn(q.username, q.password, check.current?.token);
+        tryingSignIn('password');
+        const result = await signIn(q.username, q.password, check.current?.token).catch(err => {
+          // a Google or Microsoft account has no password here: say so, still without saying whether the account exists
+          if (err.status === 401 && features.external.length)
+            err.message +=
+              ' ' +
+              t(
+                'If you joined with Google or Microsoft, use that button below instead.',
+                'إن انضممت عبر Google أو Microsoft، فاستخدم ذلك الزر أدناه بدلاً من ذلك.'
+              );
+          throw err;
+        });
         check.current?.reset(); // spent: "Use another account" after the code step needs a fresh check
         if (result.twoFactor) {
           setChallenge(result.twoFactor);
@@ -942,12 +965,13 @@ export function Auth({ enter, error = '', onLanguage }) {
                       type="button"
                       className="auth-provider"
                       data-passkey
-                      aria-label={t('Sign in with a passkey', 'الدخول باستخدام مفتاح مرور')}
+                      aria-label={t('Sign in with a passkey', 'الدخول باستخدام مفتاح مرور') + lastSaid('passkey')}
                       disabled={busy.passkey || busy.provider}
                       onClick={signInWithKey}
                     >
                       <Key />
                       <span>{t('Passkey', 'مفتاح مرور')}</span>
+                      {last === 'passkey' ? lastTag : null}
                     </button>
                   ) : null}
                   {features.external.map(provider => {
@@ -961,7 +985,7 @@ export function Auth({ enter, error = '', onLanguage }) {
                         aria-label={
                           up
                             ? t(`Sign up with ${name}`, `إنشاء حساب عبر ${name}`)
-                            : t(`Sign in with ${name}`, `الدخول عبر ${name}`)
+                            : t(`Sign in with ${name}`, `الدخول عبر ${name}`) + lastSaid(provider)
                         }
                         aria-expanded={up && ageAsk === provider ? true : undefined}
                         disabled={busy.provider}
@@ -970,6 +994,7 @@ export function Auth({ enter, error = '', onLanguage }) {
                       >
                         <ProviderLogo provider={provider} />
                         <span>{name}</span>
+                        {!up && last === provider ? lastTag : null}
                       </button>
                     );
                   })}

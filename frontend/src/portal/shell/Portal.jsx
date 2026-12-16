@@ -3,6 +3,7 @@
    authentication, parish access and authoritative records; the browser shows them. The bell's mark and list
    follow the live updates (model/live.js), started after sign-in and stopped at sign-out. */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { confirmSignIn } from '../../lib/last-signin.js';
 import { createPortal } from 'react-dom';
 import { Icon } from '../ui/icons.jsx';
 import { t, isAr, lang, setLang, num, matches } from '../../lib/i18n.js';
@@ -847,6 +848,7 @@ export function Portal() {
   };
   const enter = async (parishId = '') => {
     await loadSession();
+    confirmSignIn(); // the way just used becomes "Last used" on the sign-in screen (lib/last-signin.js)
     // An invitation link survives a provider sign-up round trip (kept for this tab only), then is used once.
     let held = null;
     try {

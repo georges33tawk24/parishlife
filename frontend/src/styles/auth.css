@@ -100,6 +100,9 @@
 .auth-provider svg{width:20px;height:20px;color:var(--gilt-ink,#80601C)}
 .auth-provider:hover{border-color:var(--ink);transform:translateY(-1px)}
 .auth-provider:disabled{opacity:.6;cursor:progress;transform:none}
+/* "Last used": how this device signed in last time (lib/last-signin.js), a small rounded tag on the provider's pill */
+.auth-provider{position:relative}
+.auth-last{position:absolute;top:-9px;inset-inline-end:12px;padding:1px 8px;border-radius:999px;background:var(--lapis,#2A4A96);color:#fff;font:600 12px/1.5 var(--a-sans);white-space:nowrap;pointer-events:none}
 .auth-error{margin:0;padding:10px 14px;border-radius:12px;background:rgb(178 58 43 / .08);color:var(--danger);font-weight:600;font-size:17px}
 .auth-error[hidden]{display:none}
 .auth-submit{position:relative;overflow:hidden;overflow:clip;min-height:52px;margin-top:6px;border:0;border-radius:999px;background:var(--gilt);color:#1A1306;font:700 17px var(--a-sans);cursor:var(--hand,pointer);box-shadow:0 14px 30px -14px rgb(215 165 72 / .9);transition:background-color .25s,transform .35s var(--a-ease)}
