@@ -286,6 +286,14 @@ export const closeAccount = (accountId, version, reason, proof) =>
     'POST',
     op({ version, reason: why(reason), confirmation: 'CLOSE', ...proof })
   );
+/* Gives a locked-out person a way back in: body { newPassword, newEmail (optional), removeAuthenticator }; proof: the super admin's own
+   { currentPassword, currentCode }. Refused for one's own account, other super admins, deleted and never-verified accounts. */
+export const resetSignIn = (accountId, version, reason, body, proof) =>
+  api(
+    `administration/accounts/${e(accountId)}/reset-sign-in`,
+    'POST',
+    op({ version, reason: why(reason), ...body, ...proof })
+  );
 /* Only an account that never verified is deleted (nothing in a parish can refer to it); a verified one is suspended or closed. */
 export const deleteAccount = (accountId, version, reason) =>
   api(`administration/accounts/${e(accountId)}/delete`, 'POST', op({ version, reason: why(reason) }));

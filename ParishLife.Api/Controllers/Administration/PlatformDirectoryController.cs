@@ -1,6 +1,7 @@
 // Purpose: platform-operator lists of parishes, archdioceses and sign-in accounts, plus one account's safe view and status changes.
 // Main functions: Parishes, Archdioceses, Accounts, Account, Suspend, Reinstate, MakeSuperAdmin, RemoveSuperAdmin, Close (POST
 // accounts/{id}/close: a verified account, for good), DeleteUnverified (POST accounts/{id}/delete: only an account never verified),
+// ResetSignIn (POST accounts/{id}/reset-sign-in: a new password, optionally a new email and no authenticator, OperatorSignInResetService),
 // StatusHistory, SuperAdmins (the other super admins, for a message) and AccountCandidates (search by name for the forms that name a person) delegate MFA operator authority,
 // audit, versions and the no-credential projections to PlatformDirectoryService and AccountStatusService. Recovery sessions are refused.
 
@@ -16,7 +17,8 @@ using ParishLife.Api.Services.Organizations;
 namespace ParishLife.Api.Controllers.Administration;
 
 [Authorize, ApiController, Route("api/administration")]
-public class PlatformDirectoryController(PlatformDirectoryService directory, AccountStatusService status, AppointmentCandidateService candidates) : ControllerBase
+public class PlatformDirectoryController(PlatformDirectoryService directory, AccountStatusService status, AppointmentCandidateService candidates,
+    OperatorSignInResetService signInReset) : ControllerBase
 {
     [HttpGet("parishes")]
     public async Task<ActionResult<Page<ParishDto>>> Parishes(CancellationToken ct, string? q = null, string? status = null, int size = 50, string? cursor = null)
@@ -65,6 +67,10 @@ public class PlatformDirectoryController(PlatformDirectoryService directory, Acc
     [HttpPost("accounts/{accountId:guid}/delete")]
     public async Task<ActionResult<AccountStatusChangeDto>> DeleteUnverified(Guid accountId, AccountStatusActionDto request, CancellationToken ct)
         => Ok(await status.DeleteUnverifiedAsync(Guard.Id(accountId), request, ct));
+
+    [HttpPost("accounts/{accountId:guid}/reset-sign-in")]
+    public async Task<ActionResult<AccountStatusChangeDto>> ResetSignIn(Guid accountId, OperatorSignInResetDto request, CancellationToken ct)
+        => Ok(await signInReset.ResetAsync(Guard.Id(accountId), request, ct));
 
     [HttpGet("accounts/{accountId:guid}/status-history")]
     public async Task<ActionResult<Page<AccountStatusChangeDto>>> StatusHistory(Guid accountId, CancellationToken ct, int size = 25, string? cursor = null)

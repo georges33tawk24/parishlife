@@ -187,6 +187,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ParishLife.Api.Interfaces.Repositories.Administration.IPlatformDirectory, ParishLife.Api.Repositories.Administration.PlatformDirectory>();
         services.AddScoped<PlatformDirectoryService>();
         services.AddScoped<AccountStatusService>();
+        services.AddScoped<OperatorSignInResetService>();
         services.AddScoped<ParishAuditService>();
         services.AddScoped<ClergyTitleService>();
         services.AddScoped<HomepageService>();

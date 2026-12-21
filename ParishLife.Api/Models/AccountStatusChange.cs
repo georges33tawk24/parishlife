@@ -1,5 +1,5 @@
 // Purpose: one recorded platform-operator suspension or reinstatement of a sign-in account, kept as immutable history in the account's partition.
-// Main members: Id, AccountId, Action (Suspended or Reinstated), Reason, By and At.
+// Main members: Id, AccountId, Action (Suspended, Reinstated, MadeSuperAdmin, RemovedSuperAdmin, Closed, Deleted or SignInReset), Reason, By and At.
 
 namespace ParishLife.Api.Models;
 

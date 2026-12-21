@@ -67,6 +67,27 @@ test('a super admin finds people by typing, and the bell in Administration shows
   await page.screenshot({ path: 'test-results/look/organizations.png' });
 
   await page.evaluate(() => (location.hash = '#/workspace/platform'));
+  // Reset sign-in (owner, 21 December 2026): typed twice, asked "Are you sure", and refused without the super admin's own proof
+  await page.locator(`[data-account-reset="${M.accounts.visitor.id}"]`).click();
+  const reset = page.locator('form', { has: page.locator('[name="newPassword"]') });
+  await expect(reset.locator('[name="newPassword"]')).toHaveAttribute('autocomplete', 'new-password');
+  await reset.locator('[name="newPassword"]').fill('isolated-new-password-one');
+  await reset.locator('[name="confirmNewPassword"]').fill('isolated-new-password-two');
+  await reset.locator('[name="currentPassword"]').fill('not-the-password');
+  await reset.locator('[name="currentCode"]').fill('000000');
+  await reset.getByRole('button', { name: 'Reset sign-in' }).click();
+  await expect(reset.locator('[role="alert"]')).toContainText('do not match');
+  await reset.locator('[name="confirmNewPassword"]').fill('isolated-new-password-one');
+  await page.screenshot({ path: 'test-results/look/reset-sign-in.png' });
+  await reset.getByRole('button', { name: 'Reset sign-in' }).click();
+  await expect(reset.locator('[data-confirm-question]')).toContainText('signed out everywhere');
+  const refused = page.waitForResponse(r => r.url().endsWith('/reset-sign-in'));
+  await reset.getByRole('button', { name: 'Yes, reset it' }).click();
+  expect((await refused).status()).toBe(403);
+  await page.keyboard.press('Escape');
+  await settle(page, state);
+  state.problems.length = 0; // the refused proof is the expected answer here
+  await page.evaluate(() => (location.hash = '#/workspace/platform'));
   await page.locator(`[data-account-delete="${M.accounts.visitor.id}"]`).click();
   const form = page.locator('form', { has: page.locator('[name="currentCode"]') });
   await form.locator('[name="currentPassword"]').fill('not-the-password');

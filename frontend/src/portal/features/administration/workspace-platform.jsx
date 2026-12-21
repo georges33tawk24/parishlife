@@ -8,8 +8,11 @@
    sign-in until it is reinstated. Operator accounts, and your own, are not suspended or deleted here. Each row offers only Suspend (or
    Reinstate) and Delete (owner, 15 December 2026: "a user can either be suspend or delete"). Delete removes an account that never verified;
    a verified one is closed for good through the API's closure (signed out, name, email and private notes erased), shown as Deleted.
+   Reset sign-in (owner, 21 December 2026: "the super admin can change the password of any user … they dont have their gmail"): for a
+   verified account that is not a super admin's or your own, the super admin types a new password, may put in a new email and may remove
+   the authenticator, with their own password and code; the person is signed out everywhere.
    Main members: Platform (the tab), accountStatus (the suspend/reinstate form, also used by the people list), superAdmin,
-   closeAccount, deleteAccount and PlatformAccounts. */
+   resetSignIn, closeAccount, deleteAccount and PlatformAccounts. */
 import { useState } from 'react';
 import { Pill, openDrawer, toast, ListSkeleton, Table } from '../../ui/ui.jsx';
 import { Icon } from '../../ui/icons.jsx';
@@ -103,6 +106,87 @@ async function superAdmin(accountId, done) {
   });
 }
 
+/* Reset sign-in for a person who cannot get in: a new password the super admin types and tells them, a new email when the old one is
+   lost, and no authenticator when they lost that too. The browser is told the password is a new one, so it never fills in your own. */
+async function resetSignIn(accountId, done) {
+  const { value: account, version } = await A.platformAccount(accountId);
+  openForm({
+    title: L('Reset sign-in', 'إعادة ضبط الدخول'),
+    sub: account.displayName || account.userName,
+    intro: L(
+      'For someone who cannot sign in. Only do this once you are sure it is really them. They are signed out everywhere; give them the new password in person or by phone, and ask them to change it in My account.',
+      'لمن لا يستطيع الدخول. لا تفعل ذلك إلا بعد التأكد أنه هو فعلاً. يُسجَّل خروجه من كل مكان؛ أعطه كلمة المرور الجديدة شخصياً أو بالهاتف، واطلب منه تغييرها من «حسابي».'
+    ),
+    fields: [
+      {
+        name: 'newPassword',
+        label: L('New password', 'كلمة المرور الجديدة'),
+        type: 'password',
+        autoComplete: 'new-password',
+        help: L('At least 8 characters.', '٨ أحرف على الأقل.')
+      },
+      {
+        name: 'confirmNewPassword',
+        label: L('New password again', 'كلمة المرور الجديدة مرة أخرى'),
+        type: 'password',
+        autoComplete: 'new-password'
+      },
+      {
+        name: 'newEmail',
+        label: L('New email (optional)', 'بريد إلكتروني جديد (اختياري)'),
+        type: 'email',
+        required: false,
+        help: account.email
+          ? L(
+              `Only if they can no longer use ${account.email}. Leave it empty to keep it.`,
+              `فقط إن لم يعد بإمكانه استخدام ${account.email}. اتركه فارغاً لإبقائه.`
+            )
+          : L('Leave it empty to keep their email.', 'اتركه فارغاً لإبقاء بريده.')
+      },
+      ...(account.twoFactorEnabled
+        ? [
+            {
+              name: 'removeAuthenticator',
+              label: L(
+                'Also remove their authenticator (they lost the app or phone)',
+                'أزل أيضاً تطبيق المصادقة (فقدوا التطبيق أو الهاتف)'
+              ),
+              type: 'check'
+            }
+          ]
+        : []),
+      reasonField,
+      ...proofFields()
+    ],
+    label: L('Reset sign-in', 'إعادة ضبط الدخول'),
+    saved: L('Sign-in reset', 'أُعيد ضبط الدخول'),
+    confirm: v => {
+      if (v.newPassword !== v.confirmNewPassword)
+        throw new Error(L('The two new passwords do not match.', 'كلمتا المرور الجديدتان غير متطابقتين.'));
+      return {
+        question: L(
+          'Are you sure? They will be signed out everywhere and must use the new password.',
+          'هل أنت متأكد؟ سيُسجَّل خروجه من كل مكان وعليه استخدام كلمة المرور الجديدة.'
+        ),
+        yes: L('Yes, reset it', 'نعم، أعد الضبط')
+      };
+    },
+    save: v =>
+      A.resetSignIn(
+        accountId,
+        version,
+        v.reason,
+        {
+          newPassword: v.newPassword,
+          newEmail: (v.newEmail || '').trim() || null,
+          removeAuthenticator: !!v.removeAuthenticator
+        },
+        { currentPassword: v.currentPassword || null, currentCode: v.currentCode }
+      ),
+    done
+  });
+}
+
 /* Delete a verified account for good (the API's closure), as its owner could in My account. The API refuses one that still holds a church, a ministry
    or an appointment, and says which. */
 async function closeAccount(accountId, done) {
@@ -164,6 +248,7 @@ const ACTIONS = {
   Suspended: ['Suspended', 'عُلّق'],
   Reinstated: ['Reinstated', 'أُعيد تفعيله'],
   Closed: ['Deleted', 'حُذف'],
+  SignInReset: ['Sign-in reset', 'أُعيد ضبط الدخول'],
   Deleted: ['Deleted', 'حُذف']
 };
 
@@ -293,6 +378,15 @@ function PlatformAccounts() {
                       {a.platformOperator
                         ? L('Remove super admin', 'إزالة المشرف العام')
                         : L('Make super admin', 'تعيين مشرفاً عاماً')}
+                    </button>
+                  ) : null}
+                  {closable ? (
+                    <button
+                      className="btn btn-secondary btn-dense"
+                      data-account-reset={a.accountId}
+                      onClick={() => resetSignIn(a.accountId, state.reload).catch(fail)}
+                    >
+                      {L('Reset sign-in', 'إعادة ضبط الدخول')}
                     </button>
                   ) : null}
                   {deletable || closable ? (

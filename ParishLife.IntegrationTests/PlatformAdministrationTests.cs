@@ -4,7 +4,9 @@
 // replays exactly, refuses stale versions, self and operator targets, and is reversible only by reinstatement; clergy titles start empty and
 // only operators maintain or assign them; the parish audit trail needs audit.read and omits reasons; HTTP routes enforce the same rules;
 // a verified account is closed for good by a super admin with fresh proof (its sign-in and names gone, its status Closed, unchangeable after);
-// only an account never verified is deleted (by another super admin, audited, its names freed); reasons are optional with a default.
+// only an account never verified is deleted (by another super admin, audited, its names freed); reasons are optional with a default;
+// a super admin resets a locked-out person's sign-in (new password, optional new email and authenticator removal) with fresh proof,
+// never their own, another super admin's, a deleted or never-verified account, and never with an email another account uses.
 
 using System.Net;
 using System.Net.Http.Json;
@@ -393,6 +395,94 @@ public class PlatformAdministrationTests
         var audit = await records.ReadAsync<AuditRecord>(scope, "audit:" + closed.Id, default);
         Assert.Equal(("identity.account_closed_by_operator", f.FirstAdmin), (audit!.Value.Action, audit.Value.ActorId));
         Assert.DoesNotContain(Password, JsonSerializer.Serialize(await records.PageAsync<JsonElement>(scope, "operation", 100, null, default)));
+    }
+
+    [Fact]
+    public async Task A_super_admin_resets_a_locked_out_persons_password_email_and_authenticator_with_fresh_proof()
+    {
+        await using var f = new LocalBackendFixture();
+        await f.InitializeAsync();
+        var users = f.Services.GetRequiredService<ParishUserManager>();
+        var reset = f.Services.GetRequiredService<OperatorSignInResetService>();
+        var status = f.Services.GetRequiredService<AccountStatusService>();
+        var directory = f.Services.GetRequiredService<PlatformDirectoryService>();
+        var records = f.Services.GetRequiredService<IRecordTransactions>();
+        var staff = await f.CreateVerifiedStaffAsync(); // has an authenticator
+        var other = await f.CreateVerifiedMemberAsync();
+        var oldEmail = (await users.FindByIdAsync(staff))!.Email!;
+        var otherEmail = (await users.FindByIdAsync(other))!.Email!;
+        const string NewPassword = "isolated-reset-password-chosen-by-admin";
+        var newEmail = "reset-" + Guid.NewGuid().ToString("N") + "@fixture.example";
+        async Task<string> VersionAsync(string id) => (await directory.AccountAsync(id, default)).Version;
+        OperatorSignInResetDto Reset(string version, string? email = null, bool removeAuthenticator = false) => new()
+        {
+            OperationId = Guid.NewGuid(), Version = version, Reason = "Lost their mailbox", NewPassword = NewPassword, NewEmail = email,
+            RemoveAuthenticator = removeAuthenticator, CurrentPassword = Password, CurrentCode = TestAuthenticator.Code()
+        };
+        async Task<string> RefusedAsync(string id, OperatorSignInResetDto request) =>
+            (await Assert.ThrowsAsync<DomainException>(() => reset.ResetAsync(id, request, default))).Code;
+
+        f.As(f.FirstAdmin);
+        var version = await VersionAsync(staff);
+        foreach (var denied in Denied(f, other))
+        {
+            denied();
+            await Assert.ThrowsAnyAsync<DomainException>(() => reset.ResetAsync(staff, Reset(version), default));
+        }
+
+        // wrong proof, one's own, another super admin's, stale, never verified, too short, or an email in use: refused, nothing changed
+        f.As(f.FirstAdmin);
+        var wrong = Reset(version);
+        wrong.CurrentPassword = "incorrect-isolated-password";
+        Assert.Equal("credentials_invalid", await RefusedAsync(staff, wrong));
+        Assert.Equal("independent_operator_required", await RefusedAsync(f.FirstAdmin, Reset("any")));
+        Assert.Equal("operator_account_protected", await RefusedAsync(f.SecondAdmin, Reset(await VersionAsync(f.SecondAdmin))));
+        Assert.Equal("write_conflict", await RefusedAsync(staff, Reset("\"stale\"")));
+        var unverified = await UnverifiedAccountAsync(f);
+        Assert.Equal("invalid_state", await RefusedAsync(unverified, Reset(await VersionAsync(unverified))));
+        var tooShort = Reset(version);
+        tooShort.NewPassword = "short";
+        Assert.Equal("invalid_password", await RefusedAsync(staff, tooShort));
+        Assert.Equal("email_unavailable", await RefusedAsync(staff, Reset(version, otherEmail.ToUpperInvariant())));
+        var unchanged = (await users.FindByIdAsync(staff))!;
+        Assert.True(await users.CheckPasswordAsync(unchanged, Password));
+        Assert.True(unchanged.TwoFactorEnabled);
+        Assert.Equal(staff, (await users.FindByEmailAsync(oldEmail))?.Id);
+        Assert.Equal(other, (await users.FindByEmailAsync(otherEmail))?.Id);
+
+        // reset: the new password works and the old one does not, the new email signs in and the old one is freed, the authenticator is
+        // gone, every session ended (new stamp); the same request replays; the history says what changed, never the password or email
+        var stamp = unchanged.SecurityStamp;
+        var request = Reset(version, newEmail, removeAuthenticator: true);
+        var done = await reset.ResetAsync(staff, request, default);
+        Assert.Equal(("SignInReset", f.FirstAdmin), (done.Action, done.By));
+        Assert.Equal("Lost their mailbox (password set, authenticator removed, email changed)", done.Reason);
+        Assert.Equal(done.Id, (await reset.ResetAsync(staff, request, default)).Id);
+        var user = (await users.FindByIdAsync(staff))!;
+        Assert.True(await users.CheckPasswordAsync(user, NewPassword));
+        Assert.False(await users.CheckPasswordAsync(user, Password));
+        Assert.Equal((false, null, null), (user.TwoFactorEnabled, user.AuthenticatorKey, user.ProtectedRecoveryCodes));
+        Assert.NotEqual(stamp, user.SecurityStamp);
+        Assert.Equal((newEmail, true), (user.Email, user.EmailConfirmed));
+        Assert.Equal(staff, (await users.FindByEmailAsync(newEmail))?.Id);
+        Assert.Equal(staff, (await users.FindByNameAsync(newEmail))?.Id);
+        Assert.Null(await users.FindByEmailAsync(oldEmail));
+        Assert.Contains(await HistoryAsync(status, staff), c => c.Action == "SignInReset");
+        var scope = new RecordScope { Area = RecordArea.Account, OwnerId = staff };
+        var audit = await records.ReadAsync<AuditRecord>(scope, "audit:" + done.Id, default);
+        Assert.Equal(("identity.sign_in_reset_by_operator", f.FirstAdmin), (audit!.Value.Action, audit.Value.ActorId));
+        var operations = JsonSerializer.Serialize(await records.PageAsync<JsonElement>(scope, "operation", 100, null, default))
+            + JsonSerializer.Serialize(audit);
+        Assert.DoesNotContain(NewPassword, operations);
+        Assert.DoesNotContain(Password, operations);
+        Assert.DoesNotContain(newEmail, operations);
+
+        // a deleted (closed) account cannot be brought back this way
+        await status.CloseAsync(other, new OperatorCloseAccountDto
+        {
+            OperationId = Guid.NewGuid(), Version = await VersionAsync(other), Confirmation = "CLOSE", CurrentPassword = Password, CurrentCode = TestAuthenticator.Code()
+        }, default);
+        Assert.Equal("invalid_state", await RefusedAsync(other, Reset(await VersionAsync(other))));
     }
 
     private static async Task<IReadOnlyList<AccountStatusChangeDto>> HistoryAsync(AccountStatusService status, string account)

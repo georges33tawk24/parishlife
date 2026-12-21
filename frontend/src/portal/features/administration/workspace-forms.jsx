@@ -115,7 +115,9 @@ function field(f) {
               defaultValue={f.value || ''}
               required={f.required !== false}
               inputMode={code ? 'numeric' : undefined}
-              autoComplete={f.type === 'password' ? 'current-password' : code ? 'one-time-code' : 'off'}
+              autoComplete={
+                f.autoComplete || (f.type === 'password' ? 'current-password' : code ? 'one-time-code' : 'off')
+              }
               dir={code || (f.type && f.type !== 'text') ? 'ltr' : undefined}
             />
           )}
