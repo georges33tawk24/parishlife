@@ -75,6 +75,7 @@ public class OperatorSignInResetService(IRecordTransactions records, IPlatformAc
         var userNameFollowsEmail = emailChanges && oldEmail is not null && oldUserName == oldEmail;
         var claimed = new List<(string Kind, string Value)>();
         var store = identities as CosmosIdentityStore;
+        AccountStatusChange change;
         try
         {
             if (emailChanges)
@@ -99,29 +100,31 @@ public class OperatorSignInResetService(IRecordTransactions records, IPlatformAc
             user.AccessFailedCount = 0;
             user.LockoutEnd = null;
             user.SecurityStamp = users.CreateSecurityStamp(); // every session of the person ends at once
-            var change = new AccountStatusChange
+            change = new AccountStatusChange
             {
                 Id = op.Id, AccountId = accountId, Action = "SignInReset", Reason = reason + " (" + string.Join(", ", parts) + ")", By = actor.AccountId, At = op.At
             };
             await records.CommitAsync(scope, op, "identity.sign_in_reset_by_operator", accountId,
                 [RecordChange.Replace("account", "account", user, row.Version), RecordChange.Create("accountStatusChange:" + change.Id, "accountStatusChange", change)],
                 new CommandResult { Id = change.Id, Status = change.Action }, ct, reason);
-            if (store is not null && emailChanges)
-            {
-                if (oldEmail is not null)
-                    await store.ReleaseAliasAsync(user.Id, "email", oldEmail, ct);
-                if (userNameFollowsEmail)
-                    await store.ReleaseAliasAsync(user.Id, "username", oldUserName!, ct);
-            }
-            return Project(change);
         }
         catch
         {
+            // only before the commit: the new names are given back when the account never took them
             if (store is not null)
                 foreach (var alias in claimed)
                     await store.ReleaseAliasAsync(user.Id, alias.Kind, alias.Value, CancellationToken.None);
             throw;
         }
+        // after the commit the account uses the new names; a failed release of the old ones leaves only an index the sign-in lookups ignore
+        if (store is not null && emailChanges)
+        {
+            if (oldEmail is not null)
+                await store.ReleaseAliasAsync(user.Id, "email", oldEmail, ct);
+            if (userNameFollowsEmail)
+                await store.ReleaseAliasAsync(user.Id, "username", oldUserName!, ct);
+        }
+        return Project(change);
     }
 
     private static string Email(string value)
